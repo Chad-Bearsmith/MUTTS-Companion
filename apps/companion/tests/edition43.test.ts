@@ -102,3 +102,44 @@ test('C481 · only an official Tag grants immunity to reduction',()=>{
     }
   }
 })
+
+test('Edition 45 · renamed Restriction links and TXT bindings keep IDs, values and custom text',()=>{
+  const sheet=emptySheet()
+  const only=tag('restriction.source-only'),condition=tag('restriction.if-source-x',{X:'Blind'})
+  only.label='Source Only'
+  condition.label='If Source X'
+  const custom={...only,id:crypto.randomUUID(),reference:undefined}
+  const wrapped={...tag('restriction.x-activation',{X:'Source Only'}),nestedTag:only}
+  const on=tag('trigger.on-x',{X:'If Source Blind'})
+  sheet.skills=[action(wrapped,condition,custom,on)]
+  assert.equal(refreshSheetRules(sheet),true)
+  assert.equal(wrapped.nestedTag.label,'Initiator Only')
+  assert.equal(wrapped.variables[0].value,'Initiator Only')
+  assert.equal(condition.label,'If Initiator X')
+  assert.equal(condition.variables[0].value,'Blind')
+  assert.equal(on.variables[0].value,'If Initiator Blind')
+  assert.equal(custom.label,'Source Only')
+  assert.equal(refreshSheetRules(sheet),false)
+  for(const old of ['Source Only','If Source Blind','On If Source Blind']){
+    const [current]=textTagCandidates(old,()=>true,new Map(),()=>crypto.randomUUID())
+    assert.ok(current)
+    assert.doesNotMatch(JSON.stringify([current.label,current.variables]),/Source/)
+  }
+})
+
+test('Edition 45 · migrate untyped When references only when the linked Restriction is unambiguous',async()=>{
+  const {tagMatches}=await import('@mutts/core/library/when-variables')
+  const sheet=emptySheet()
+  const only=tag('restriction.source-only')
+  only.label='Source Only'
+  const bound=tag('flaw.n-when-x',{N:'5',X:'Source Only'})
+  const named={...structuredClone(bound),id:crypto.randomUUID(),whenTarget:{kind:'Skill'}}
+  sheet.skills=[action(only)]
+  sheet.flaws=[{id:crypto.randomUUID(),name:'Test',flawPoints:null,magnitude:null,description:'',tags:[bound,named],bane:null}]
+  const value=(t:typeof bound)=>t.variables.find(v=>v.name==='X')?.value
+  refreshSheetRules(sheet)
+  assert.equal(value(bound),'Initiator Only')
+  assert.equal(value(named),'Source Only')
+  assert.ok(tagMatches('If Initiator Blind','If Source Blind','Restriction'))
+  assert.equal(tagMatches('Source Only','Initiator Only','Bane'),false)
+})

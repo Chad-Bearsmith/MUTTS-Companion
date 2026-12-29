@@ -438,7 +438,9 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
         if(!replacement||!inputs.eventTags.some(k=>['defend','oppose'].includes(k)))throw new Error('Review Interpose.')
         inputs.interpose=await selectionId(parent,replacement.uuid)
       }
-      inputs.linkTargets=await reactionTargets(parent,triggerEvent,roller,declaration.targets,inputs.declaredTargets)
+      if(declaration.role)inputs.reactionRole=declaration.role
+      if(declaration.roleOptions)inputs.roleOptions=declaration.roleOptions
+      inputs.linkTargets=await reactionTargets(parent,triggerEvent,roller,declaration.targets,inputs.declaredTargets,declaration.role)
     }
     if(inputs.effects.some(e=>e.action==='remove')){
       inputs.removals=await removals.snapshot(id,declaration?.targets??[],inputs.declaredTargets)

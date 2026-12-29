@@ -26,3 +26,5 @@ body > .assisted-prompt{position:fixed;z-index:1000;right:2vw;bottom:2dvh;max-he
 .dialog-body > .assisted-prompt > :is(header,.dialog-body){padding:10px}
 .linked-values>span{display:grid;text-align:right;font-variant-numeric:tabular-nums}
 .linked-values>span>span{white-space:nowrap}
+.sheet-dialog .reaction-role{padding:8px 10px;border-inline-start:3px solid var(--accent);overflow-wrap:anywhere}
+.sheet-dialog .reaction-role small{display:block;margin-top:5px;color:var(--muted)}

@@ -108,7 +108,7 @@ function isRemoval(value: unknown): value is NonNullable<PaidSkillUse['removal']
 }
 
 function isPaidUse(value: unknown): value is PaidSkillUse {
-  if (!isObject(value) || !containsOnly(value, ['table','redirectNames','redirects','removalOutcomes','eventRound','triggerId','eventTags','reactedTo','declared','reactionTrigger','deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen','turnsLeft', 'roll','rollMode', 'paymentReceipt']) ||
+  if (!isObject(value) || !containsOnly(value, ['table','redirectNames','redirects','removalOutcomes','eventRound','reactionRole','triggerId','eventTags','reactedTo','declared','reactionTrigger','deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen','turnsLeft', 'roll','rollMode', 'paymentReceipt']) ||
       (value.redirectNames!==undefined&&(!Array.isArray(value.redirectNames)||!value.redirectNames.every(r=>
         hasShape(r,['id','name']) && isNamed(r.id) && isNamed(r.name)))) ||
       (value.redirects!==undefined&&(!Array.isArray(value.redirects)||!value.redirects.every(r=>
@@ -130,6 +130,7 @@ function isPaidUse(value: unknown): value is PaidSkillUse {
       (value.deploymentSpent !== undefined && value.deploymentSpent !== true) ||
       (value.declared!==undefined&&(!Array.isArray(value.declared)||!value.declared.every(isNamed)))||
       (value.eventRound!==undefined&&!Number.isSafeInteger(value.eventRound))||
+      (value.reactionRole!==undefined && value.reactionRole!=='Initiator' && value.reactionRole!=='Recipient')||
       (value.triggerId!==undefined&&!isNamed(value.triggerId))||
       (value.eventTags!==undefined&&(!Array.isArray(value.eventTags)||!value.eventTags.every(isNamed)))||
       (value.reactedTo!==undefined&&(!Array.isArray(value.reactedTo)||!value.reactedTo.every(isNamed)))||

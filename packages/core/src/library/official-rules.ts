@@ -1,5 +1,6 @@
 import { manifest as originalManifest, officialCharges, publishedConditions, publishedCore } from '@mutts/data'
 import { previousRulesRevisions } from '@mutts/data/rulebook'
+import { bareName, tagDisplayName } from '../domain/bound-name.ts'
 import type { Character } from '../domain/character.ts'
 import type { Effect } from '../domain/play.ts'
 import type { CharacterSheet, Flaw, Skill, ManualTag, PackLock } from '../domain/sheet.ts'
@@ -32,11 +33,63 @@ function isRetiredStunt(tag: ManualTag | undefined) {
 export function refreshWhenNames(skills: readonly Skill[], flaws: readonly Flaw[]) {
   let changed=false
   for(const flaw of flaws)for(const tag of flaw.tags){
+    // Older TXT sheets have no typed When binding. Migrate only an unambiguous
+    // reference to an official Restriction used by this sheet.
+    if(!tag.whenTarget && tag.reference?.packId===corePin.packId && tag.reference.definitionId.startsWith('flaw.n-when-x')){
+      const binding=tag.variables.find(v=>v.name==='X')
+      if(binding && currentRestriction(binding.value)!==binding.value){
+        const old=bareName(binding.value).toLowerCase()
+        const name=currentRestriction(old).toLowerCase()
+        const entries=skills.flatMap(s=>s.tags)
+        if(!skills.some(s=>bareName(s.name).toLowerCase()===old) &&
+            !entries.some(t=>t.reference?.packId!==corePin.packId && tagDisplayName(t).toLowerCase()===old) &&
+            entries.some(t=>t.reference?.packId===corePin.packId &&
+              ['restriction.source-only','restriction.if-source-x'].includes(t.reference.definitionId) &&
+              currentRestriction(tagDisplayName(t)).toLowerCase()===name)){
+          binding.value=currentRestriction(binding.value)
+          changed=true
+        }
+      }
+    }
     if(tag.whenTarget?.kind!=='Skill' || !tag.whenTarget.id)continue
     const name=skills.find(s=>s.id===tag.whenTarget?.id)?.name
     const x=tag.variables.find(v=>v.name==='X')
     if(name?.trim() && x && x.value!==name){
       x.value=name
+      changed=true
+    }
+  }
+  return changed
+}
+
+// Edition 45 · Portable definition IDs stay stable. Match complete Restriction
+// names only, including bound X values on older sheets and TXT imports.
+export function currentRestriction(name:string){
+  return name.replace(/^(\[?)Source Only(\]?)$/i,'$1Initiator Only$2')
+    .replace(/^(\[?)If Source (?=\S)/i,'$1If Initiator ')
+}
+
+export function currentBinding(id:string,value:string,kind?:string){
+  if(['trigger.on-x','restriction.x-activation','independent.x-summon'].includes(id) ||
+      (id.startsWith('flaw.n-when-x') && kind==='Restriction'))return currentRestriction(value)
+  return value
+}
+
+function refreshRestriction(item:ManualTag){
+  const ref=item.reference
+  if(!ref || ref.packId!==corePin.packId)return false
+  let changed=false
+  const binding=item.variables.find(v=>v.name==='X')
+  if(binding && (!item.nestedTag || item.nestedTag.reference?.packId===corePin.packId)){
+    const value=currentBinding(ref.definitionId,binding.value,item.whenTarget?.kind)
+    if(binding.value!==value){binding.value=value;changed=true}
+  }
+  if(['restriction.source-only','restriction.if-source-x'].includes(ref.definitionId) &&
+      (ref.contentVersion===corePin.contentVersion || needsRefresh(ref,corePin))){
+    const definition=definitions.get(ref.definitionId)
+    if(definition && (item.label!==definition.label||ref.snapshot.label!==definition.label)){
+      item.label=definition.label
+      item.reference={...corePin,definitionId:ref.definitionId,snapshot:tagSnapshot(definition,attribution)}
       changed=true
     }
   }
@@ -64,6 +117,7 @@ export function refreshSheetRules(sheet: CharacterSheet) {
         if (binding) binding.value = ''
         changed = true
       }
+      if(refreshRestriction(item))changed=true
       const ref = item.reference
       if (!ref) continue
       const spelling = ref.packId === corePin.packId && ref.definitionId === 'unique.unreducable' &&
@@ -99,6 +153,7 @@ export function refreshRuleLinks(record: Pick<Character, 'sheet' | 'play' | 'rul
   if (record.play) {
     for (const state of [record.play.root, ...record.play.independent.map(entry => entry.state)]) {
       for (const use of state.skillUses ?? []) {
+        for(const tag of use.deferredTags??[])if(refreshRestriction(tag))changed=true
         const delay = use.removal?.delay ?? use.combat?.delay
         if (delay && !/^Start of your turn after \d+ turn/i.test(delay.when) && delay.when !== 'Indefinitely') {
           delay.when = use.dueWhen = 'Indefinitely'

@@ -3,7 +3,8 @@ import {tableRoll,tableOutcomes} from './transfer-rules.js'
 import {outstanding,rollExpired} from './roll-status.js'
 import {interruptedZones,finishInterruptedZone} from './zone-recovery.js'
 import {waitingResponse,requireResponses} from './responses.js'
-import {correctionLinks,linkedRolls} from './reaction-events.js'
+import {roleControl} from './reaction-role.js'
+import {correctionLinks,linkedRolls,reactionEvent} from './reaction-events.js'
 import {reactionTotals} from '@mutts/core/library/reactions'
 import {confirmRemovals,groupKey,removalId,removalOptions,selectableGroups} from './removal.js'
 import {captureCardPosition} from './card-scroll.js'
@@ -620,7 +621,10 @@ export function resolutionView(message,roll,scope,open){
     if(card)restore?.(card)
     pane.closest('.mutts-chat')?.querySelector('[data-flaw-events]')?.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))
   }
-  function pickRecipients(){
+  async function pickRecipients(){
+    const parent=roll.roleOptions?.length===2&&globalThis.game.messages.get(roll.triggerMessage)
+    const source=parent&&(await reactionEvent(parent))?.source
+    let role=roll.reactionRole??roll.roleOptions?.[0]
     const dialog=sheetDialog('Edit Targets',roll.name)
     dialog.dataset.sceneRecipients=''
     const list=el('div'),edits=new Map()
@@ -633,7 +637,7 @@ export function resolutionView(message,roll,scope,open){
       const label=el('label')
       label.className='mutts-check'
       label.append(correction,el('span','GM Correction'))
-      correction.onchange=()=>{edits.clear();rendered=undefined;populate()}
+      correction.onchange=()=>{role=roll.reactionRole??roll.roleOptions?.[0];edits.clear();rendered=undefined;populate()}
       dialog.append(label)
     }
     const hint=el('small')
@@ -677,16 +681,23 @@ export function resolutionView(message,roll,scope,open){
       }
       const focused=list.contains(document.activeElement)?document.activeElement.value:null
       list.replaceChildren()
-      for(const {doc,label} of rows){
+      for(const {doc,label,token} of rows){
         const line=el('label'),box=el('input')
         line.className='mutts-check'
         box.type='checkbox';box.value=doc.uuid
         box.disabled=locked(doc.uuid)||frozen()
         box.checked=locked(doc.uuid) || (edits.get(doc.uuid)??enrolled(doc.uuid))
-        box.onchange=()=>{if(!frozen())edits.set(doc.uuid,box.checked);apply.disabled=!valid()}
+        box.onchange=()=>{if(!frozen())edits.set(doc.uuid,box.checked);apply.disabled=!valid();if(source&&token===source){rendered=undefined;populate()}}
         line.append(box,el('span',label))
         if(locked(doc.uuid))line.append(el('small','Resolved'))
         list.append(line)
+        if(source&&source===token&&box.checked&&!box.disabled)
+          list.append(roleControl(label,role,value=>{
+            role=value
+            edits.set(doc.uuid,true)
+            rendered=undefined
+            populate()
+          },!!roll.interpose))
         if(doc.uuid===focused && !box.disabled)box.focus()
       }
       apply.disabled=!valid()
@@ -727,7 +738,7 @@ export function resolutionView(message,roll,scope,open){
       if(roll.triggerMessage && correction.checked && globalThis.game.user.isGM){
         const added=rows.filter(r=>edits.get(r.doc.uuid)&&r.token).map(r=>({target:r.token}))
         const removed=rows.filter(r=>!edits.get(r.doc.uuid)&&r.token).map(r=>selectionIds.get(r.token))
-        Object.assign(changes,await correctionLinks(message,roll,[...absent,...removed],added))
+        Object.assign(changes,await correctionLinks(message,roll,[...absent,...removed],added,undefined,role))
       }
       if(!valid()||absent.join()!==unavailableSelections().join()||rows.some(r=>locked(r.doc.uuid)))
         throw new Error('Review the pending targets.')

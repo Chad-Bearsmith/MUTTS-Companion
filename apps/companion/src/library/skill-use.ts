@@ -105,7 +105,7 @@ export function skillRange(skill: Skill) {
   return self ? 'self' : others ? 'others' : 'any'
 }
 
-export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string,interpose=false, compulsion?:string) {
+export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string,interpose=false, compulsion?:string,reactionRole?:PaidSkillUse['reactionRole']) {
   const state = entityPlay(play, owner?.id)
   const plan = skillCostPlan(skill, play, owner, payment, pool, false, roll && (() => defeatLimit(roll.sheet, state, owner)))
   if (plan.restriction) throw new Error(plan.restriction)
@@ -143,6 +143,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   }
   let use: PaidSkillUse = { id: skill.id,
     ...(triggerId && {triggerId}),
+    ...(reactionRole && {reactionRole}),
     ...(reactedTo.size && {reactedTo:[...reactedTo]}),
     ...((round && useId || combat && linkKind(keys) || removal?.delay?.deferred || combat?.delay?.deferred) && {eventTags:keys}),
     ...(round && declared?.length && {declared:[...declared]}),

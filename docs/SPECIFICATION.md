@@ -382,3 +382,10 @@ Approved against SRD 44, Damage & Defeat, Independent Skills, Reaction Skills, S
 - Foundry rechecks eligibility before rolling, including after a payment choice. Stamina cannot grant AP while Defeated. A recovery expires unclaimed manual Stamina awards from older builds that lack an eligibility check. Keep applied receipts, verified rolls and the separate turn checks.
 - [Use N X] previews and receipts show the effective Magnitude before and after payment, including [X Activation]. Exclude depleted sources from the calculation and preserve Static baselines.
 - Both Reaction dialogs distinguish **Requires Stunt Ignore** from **Requires Ignore**. Declare the omission and review its penalty before rolling.
+
+### Edition 45 · Reaction targeting and Restriction names
+
+- Check each event-wide requirement independently. A selected recipient must personally satisfy every applicable recipient restriction. The same entity can qualify as the initiator and a recipient, but still occupies one target slot.
+- For [Defend], [Oppose], [Support] and [Interpose], choose a role when both are legal and the scope differs. Initiator covers the pending recipients. Recipient covers only the selected recipient. With both [Initiator Only] and [Recipient Only], require both qualifications and allow either role. [Automatic] defaults to Initiator when both qualify and the GM can change it before rolling.
+- Keep the role with the declaration through nested Reactions, delayed releases, reloads and hosted play. GM corrections in Foundry rebuild the pending links. Successful Opposition is still required to redirect effects.
+- Keep the portable IDs of [Initiator Only] and [If Initiator X]. Refresh official links, restriction bindings and legacy text imports while preserving custom Tags, Skill names and variable values.

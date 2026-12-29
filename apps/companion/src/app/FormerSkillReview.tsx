@@ -11,7 +11,8 @@ import { targetDetails, type Order, type OrderActor } from '../shared/model'
 import { heldEvent } from '../shared/responses'
 import type { TaskCommand } from '../shared/turn-review'
 import type { Picks } from '../library/removal-declaration'
-import { TargetPicker } from './TargetPicker'
+import {useRole} from './useRole'
+import {TargetPicker,RoleChoice} from './TargetPicker'
 import { RemovalChoices } from './RemovalChoices'
 
 export function FormerSkillReview({
@@ -37,6 +38,7 @@ export function FormerSkillReview({
   const { roll, combat, removal } = use
   const delay = removal?.delay ?? combat?.delay
   const rules = formerRules(room, item)
+  const role=useRole(use.useId,rules,use.reactionTrigger,use.eventTags)
   const rows = [
     ...targetDetails(room.actors),
     ...(room.zones ?? []).filter((z) => rules.reasons.has(z.id)).map((z) => ({ key: z.id, name: z.name })),
@@ -63,7 +65,7 @@ export function FormerSkillReview({
     }
     void send(
       delay
-        ? { ...base, action: 'release-former', targets, picks, compulsion }
+        ? { ...base, action: 'release-former', reactionRole:role.read(targets), targets, picks, compulsion }
         : {
             ...base,
             action: 'complete',
@@ -120,7 +122,7 @@ export function FormerSkillReview({
             </label>
           )}
           {possible ? (
-            <TargetPicker
+            <TargetPicker role={role}
               caption={item.label}
               rows={rows}
               rules={rules}
@@ -135,6 +137,7 @@ export function FormerSkillReview({
           ) : (
             <small>No eligible targets.</small>
           )}
+          <RoleChoice role={role} ids={targets} nameOf={id=>rows.find(r=>r.key===id)?.name??'Target'} disabled={busy}/>
           {!impossible && removal?.delay && (
             <RemovalChoices
               rule={{ ...removal, targets }}

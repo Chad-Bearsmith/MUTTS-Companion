@@ -259,7 +259,7 @@ export function dueFormer(a: OrderActor) {
 }
 
 // A GM releases the original receipt. No temporary combatant, new roll or second payment.
-export type FormerChoices = { targets: string[]; picks?: Picks; compulsion?: string }
+export type FormerChoices = { reactionRole?:PaidSkillUse['reactionRole']; targets: string[]; picks?: Picks; compulsion?: string }
 export function formerRules(room: Order, item: FormerSkill) {
   const { use, source, fn, side, zone } = item
   const skill: Skill = {
@@ -291,7 +291,8 @@ function formerLabels(room: Order, use: PaidSkillUse) {
 }
 
 export function releaseFormer(room: Order, item: FormerSkill, choices: FormerChoices): FormerSkill {
-  const { use, source } = item
+  const { source } = item
+  let use=item.use
   const delay = use.removal?.delay ?? use.combat?.delay
   const { targets, picks = [], compulsion } = choices
   if (!delay || !Array.isArray(targets) || (!delay.deferred && targets.length))
@@ -302,6 +303,8 @@ export function releaseFormer(room: Order, item: FormerSkill, choices: FormerCho
       return { ...item, indefinite: false, use: failDeferred(use, room.round), recipients: [] }
     const problem = rules.problem(targets, item.fn !== 'Expertise')
     if (problem) throw new Error(problem)
+    const role=rules.roleFor(targets,choices.reactionRole)
+    if(role)use={...use,reactionRole:role}
   }
   const next = use.removal
     ? releaseRemoval(

@@ -15,6 +15,7 @@ export interface TargetFacts {
   state?: Pick<EntityPlay, 'effects'> & Partial<Pick<EntityPlay, 'damage' | 'defeated'>>
   removed?: boolean
 }
+export type ReactionRole = 'Initiator' | 'Recipient'
 export type Trigger = { source: string; recipients: string[]
   targetlessFailure?: true
   initial?: number
@@ -35,11 +36,11 @@ export function targeting(
   const has = (id: string) => tags.some((t) => t.id === id)
   const count = (id: string) =>
     Math.max(1, ...tags.filter((t) => t.id === id).map((t) => Number(tagVariableValue(t.tag, 'N')) || 1))
-  // SRD 42 · If Recipient X / If Source X. Unknown private conditions
+  // SRD 42 · If Recipient X / If Initiator X. Unknown private conditions
   // remain for the controller or GM to verify at the table.
-  function conditions(key:string,rule:string){
+  function conditions(key:string,rule:string,only?:typeof tags[number]){
     const state=rows.find(r=>r.key===key)?.state
-    return !state||tags.filter(t=>t.id===rule).every(({tag})=>{
+    return !state||tags.filter(t=>t.id===rule && (!only || only===t)).every(({tag})=>{
       const x=norm(String(tagVariableValue(tag,'X')??''))
       return state.effects.some(e=>isEffectActive(e)&&[norm(effectDisplayName(e)),norm(effectDisplayName(e)+' '+e.kind)].includes(x))
     })
@@ -75,9 +76,34 @@ export function targeting(
   // A failed release has a source but no recipient. Source and Dynamic
   // responses still have to satisfy their own restrictions.
   const targetless = trigger?.targetlessFailure && !trigger.recipients.length
+  // Edition 45 · Different recipients can satisfy separate event requirements.
+  // Only targeting a specific recipient requires all tests on that recipient.
+  const meetsEvent = !trigger || (
+    (!has('restriction.if-success') || !!trigger.outcomes?.success.length) &&
+    (!has('restriction.if-failure') || !!trigger.outcomes?.failure.length) &&
+    tags.filter(t=>t.id==='restriction.if-recipient-x').every(t=>
+      trigger.recipients.some(key=>conditions(key,t.id!,t))))
+  const recipientOnly=has('restriction.recipient-only')
+  const initiatorOnly=has('restriction.source-only')
+  function roles(key:string):ReactionRole[] {
+    if(!trigger)return []
+    const source=key===trigger.source
+    const recipient=trigger.recipients.includes(key) && qualified(key)
+    const result:ReactionRole[]=[]
+    if(source && (!recipientOnly || (initiatorOnly && recipient)))result.push('Initiator')
+    if(recipient && (!initiatorOnly || (recipientOnly && source)))result.push('Recipient')
+    return result
+  }
+  // Only one entity per event can have both roles. Keep a single target ID.
+  function roleFor(ids:string[], choice?:ReactionRole):ReactionRole|undefined {
+    if(!trigger || !ids.includes(trigger.source) || !trigger.recipients.includes(trigger.source))return
+    const options=roles(trigger.source)
+    if(choice!==undefined && !options.includes(choice))throw new Error('Review the Reaction role.')
+    return choice ?? options[0]
+  }
   const triggerProblem = trigger && (!conditions(trigger.source,'restriction.if-source-x') ||
     (targetless ? has('restriction.if-recipient-x') || has('restriction.recipient-only') || has('restriction.if-success')
-      : !trigger.recipients.some(qualified))) ? 'Trigger Condition Required' : ''
+      : !meetsEvent)) ? 'Trigger Condition Required' : ''
   function reason(t: TargetFacts) {
     const self = source.key === t.key
     if (triggerProblem) return triggerProblem
@@ -102,10 +128,7 @@ export function targeting(
       !has('unique.dynamic') &&
       !(self && has('unique.target-self'))
     ) {
-      if (!(
-        (trigger.source === t.key && (!has('restriction.recipient-only') || trigger.recipients.includes(t.key)&&qualified(t.key))) ||
-        (!has('restriction.source-only') && trigger.recipients.includes(t.key) && qualified(t.key))
-      ))
+      if (!roles(t.key).length)
         return 'Outside Trigger'
     }
     // A Zone has no Damage or Defeated state, even if its effects are private.
@@ -207,13 +230,14 @@ export function targeting(
     if (automatic && eligible.some(t => !ids.includes(t.key))) return 'Include every eligible target.'
     return ''
   }
-  return { hasEligible: eligible.length > 0, automatic, manualTrigger, area, explosive, limit, expand, toggle, choices, problem, reasons, triggerProblem }
+  const adjustment=has('opposition.defend') || has('opposition.oppose') || has('effect.support')
+  return { adjustment, roles, roleFor, hasEligible: eligible.length > 0, automatic, manualTrigger, area, explosive, limit, expand, toggle, choices, problem, reasons, triggerProblem }
 }
 
 // SRD · Reaction Skills and [Interpose]. Only an opposed, still-pending
 // Skill can change recipients. A Reaction may also have unrelated targets.
-export function redirectTargets(source:string, pending:string[], opposed:string[], guard:string) {
-  const all=opposed.includes(source)
+export function redirectTargets(source:string, pending:string[], opposed:string[], guard:string, role?:ReactionRole) {
+  const all=role!=='Recipient' && opposed.includes(source)
   const from=pending.filter(key=>key!==guard && (all||opposed.includes(key)))
   return {all,from,replace:(key:string)=>from.includes(key)?guard:key}
 }

@@ -1504,3 +1504,33 @@ test('End of Turn reduces a temporary Disable when a permanent source keeps the 
   assert.equal(a.play.root.effects.find(e=>e.source==='Hex')?.current,2)
   assert.equal(a.play.root.effects.find(e=>e.automatic)?.current,5)
 })
+
+test('Edition 45 · hosted Interpose keeps the paid role when the initiator is also hit',async()=>{
+  const {interposed}=await import('../src/shared/targets.ts')
+  for(const role of ['Recipient','Initiator'] as const){
+    const {a,b,c,room,bite,pay}=reactionEncounter('trigger.on-attack','opposition.defend','unique.interpose','range.any')
+    a.sheet.skills[0].tags.push(tag('unique.n-targets',{N:'2'}))
+    applyCommand(room,'gm',{...bite,targets:[a.id,c.id]})
+    const guard=pay(b,60,a,bite.useId)
+    applyCommand(room,'player',{...guard,interpose:true,reactionRole:role})
+    applyCommand(room,'player',{type:'combat-resolve',id:b.id,skill:guard.skill,useId:guard.useId,input:{target:a.id,mode:'apply',fdos:20,bindings:{}}})
+    const actors=structuredClone(room.actors)
+    const parent=a.play.root.skillUses![0]
+    assert.equal(b.play.root.skillUses![0].reactionRole,role)
+    assert.deepEqual(interposed(actors,parent,a.id).combat!.remaining,role==='Recipient'?[b.id,c.id]:[b.id])
+    const links=reactionLinks(actors,parent,a.id)
+    assert.equal(reactionTotals(links,b.id).opposing,20)
+    assert.equal(reactionTotals(links,c.id).opposing,role==='Recipient'?0:20)
+  }
+})
+
+test('Edition 45 · only the host can override an Automatic Reaction’s initiator default',()=>{
+  const {a,b,c,room,bite,pay,offers}=reactionEncounter('trigger.on-attack','opposition.defend','restriction.automatic','range.any')
+  a.sheet.skills[0].tags.push(tag('unique.n-targets',{N:'2'}))
+  applyCommand(room,'gm',{...bite,targets:[a.id,c.id]})
+  const request={...pay(b,60,a,bite.useId),targets:[a.id,c.id],reactionRole:'Recipient' as const}
+  assert.equal(offers().find(r=>r.self===b.id)?.gmRole,true)
+  assert.throws(()=>applyCommand(room,'player',request),/Only the GM/)
+  applyCommand(room,'gm',request)
+  assert.equal(b.play.root.skillUses![0].reactionRole,'Recipient')
+})

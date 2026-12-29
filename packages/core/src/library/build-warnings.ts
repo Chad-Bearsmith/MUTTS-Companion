@@ -109,7 +109,7 @@ function checkConflicts(linked: readonly LinkedTag[], prefix: 'restriction' | 'f
         }
       }
       if (definitions.has('restriction.reactive') && definitions.has('restriction.source-only'))
-        warnings.add('[Reactive] and [Source Only] contradict each other when targeting only yourself.')
+        warnings.add('[Reactive] and [Initiator Only] contradict each other when targeting only yourself.')
       if (definitions.has('restriction.if-not-targeted') && definitions.has('restriction.recipient-only'))
         warnings.add('[If Not Targeted] and [Recipient Only] contradict each other when targeting only yourself.')
     }

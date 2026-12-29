@@ -9,7 +9,8 @@ import {InterposeOption} from './InterposeOption'
 import {declareDelayedInterpose,delayedInterpose,interposePreview} from '../shared/targets'
 import {waitingOn,requireResponses,committedResponse} from '../shared/responses'
 import {reactionLinks,checkReactions,interposed} from '../shared/targets'
-import {TargetPicker} from './TargetPicker'
+import {useRole} from './useRole'
+import {TargetPicker,RoleChoice} from './TargetPicker'
 import {waitingForDelay} from '../shared/turn-review'
 import {eligibility,reactionEvents} from '../shared/targets'
 import {availableTarget} from '../library/combat-targets.ts'
@@ -97,6 +98,7 @@ function RedirectHistory({use}:{use:PaidSkillUse}){
     {use.combat?.resolved?.map(r=>r.opposing||r.support ? <small key={r.id}>
       {r.name} · {[r.opposing?'Opposition −'+r.opposing:'',r.support?'Support +'+r.support:''].filter(Boolean).join(' · ')}
     </small> : null)}
+    {use.reactionRole&&<small>Targeted as {use.reactionRole}</small>}
     {!!use.declared?.length&&<details><summary>Targets at Roll</summary>{use.declared.map(name).join(', ')}</details>}
   </div>
 }
@@ -176,6 +178,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const rules=eligibility(pending?.deferredTags ? {...skill,tags:pending.deferredTags} : skill,
     participants,selfKey,payment==='deployment'||review==='deployment',trigger,shared?.view.zones??zones,tracked,{removal:pending?.removal})
   const declared=rules.automatic&&(shared||inTracker)?rules.expand([]):selection
+  const role=useRole(pending?.useId||triggerId,rules,trigger,pending?.eventTags)
+  const selectedRole=role.read(range==='self'?[selfKey]:declared)
   const removal=removalRule(skill,declared)
   const delayed=!!mandatory || flexible && delay
   const deferred=delayed && later
@@ -245,7 +249,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const requireTrigger=tracked && !!round && round>1 && skill.function==='Reaction' && (plan.automatic||reactionMode(participants)!=='Manual')
   const preview=!deferred && skill.tags.some(t=>t.reference?.definitionId==='unique.interpose') &&
     skill.tags.some(t=>['opposition.defend','opposition.oppose'].includes(t.reference?.definitionId??'')) &&
-    interposePreview(participants,triggerId,selfKey,declared)
+    interposePreview(participants,triggerId,selfKey,declared,selectedRole)
   const nameOf=(id:string)=>targetRows.find(t=>t.key===id)?.name??'Unavailable'
   const invalidTarget=!deferred && ((tracked&&!expertise&&!declared.length)||declared.some(id=>!declaredOptions.some(t=>t.key===id)))
   const remaining = shared?.view.actors.find(row => row.id === character.id)?.targets[skillUseKey(skill.id, owner?.id,pending?.useId)] ?? []
@@ -345,16 +349,17 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       const issue=liveRules.triggerProblem||!deferred&&(inTracker||shared||chosen.length)&&liveRules.problem(chosen,tracked&&!expertise)
       if(triggerId&&!deferred&&!chosen.length)throw new Error('Choose a trigger participant.')
       if(issue)throw new Error(issue)
+      const reactionRole=liveRules.roleFor(chosen,selectedRole)
       const timing=delayed?{when:mandatory||'Indefinitely',deferred}:undefined
       const selected=picks.filter(p=>chosen.includes(p.target))
       const removal=declareRemoval(skill,chosen,selected,timing,capacity,[character,...roster],liveZones)
       const waiting=removal?.delay || removal?.pending?.length
       const prepared=prepareCombatUse(printed,draft,damage?.id??'',rollTotal,chosen,liveZones.map(zone=>zone.id),timing,capacity)
-      if(shared)await shared.send({type:'combat-pay',compulsion,interpose,triggerId:triggerId||undefined,entry,useId,rollMode,difficulty,otherTarget:context==='other-target',assistedRemove:true,picks:selected,timing,id:character.id,owner:owner?.id,skill:skill.id,payment,pool,stunt:draft,damageId:damage?.id??'',targets:chosen})
+      if(shared)await shared.send({type:'combat-pay',reactionRole,compulsion,interpose,triggerId:triggerId||undefined,entry,useId,rollMode,difficulty,otherTarget:context==='other-target',assistedRemove:true,picks:selected,timing,id:character.id,owner:owner?.id,skill:skill.id,payment,pool,stunt:draft,damageId:damage?.id??'',targets:chosen})
       else {
         let table=false
         await onChange(current=>{
-          const next=paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal,useId,round,rollMode,roll,chosen,trigger,triggerId,interpose,compulsion)
+          const next=paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal,useId,round,rollMode,roll,chosen,trigger,triggerId,interpose,compulsion,reactionRole)
           table=!!entityPlay(next,owner?.id).skillUses?.some(u=>u.useId===useId && u.table)
           return next
         },character.revision)
@@ -446,17 +451,19 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const impossible=tracked&&delayInfo?.deferred&&skill.function!=='Expertise'&&!rules.hasEligible
   const [deferredTargets,selectDeferred]=useState<string[]>([])
   const releaseTargets=impossible?[]:range==='self'?[selfKey]:rules.automatic?rules.expand([]):deferredTargets
-  const releasePreview=pending&&delayedInterpose(participants,pending,selfKey,releaseTargets)
+  const releaseRole=delayInfo?.deferred?role.read(releaseTargets):undefined
+  const releasing=pending&&releaseRole?{...pending,reactionRole:releaseRole}:pending
+  const releasePreview=releasing&&delayedInterpose(participants,releasing,selfKey,releaseTargets)
   function release(){
-    if(!pending||!delayInfo||waitingForTurn)return
+    if(!pending||!releasing||!delayInfo||waitingForTurn)return
     const targets=releaseTargets
     void commit(async()=>{
       const issue=!impossible&&delayInfo.deferred&&rules.problem(targets,tracked)
       if(issue)throw new Error(issue)
       const swap=!!releasePreview && interpose
-      const declaration=swap&&!shared?declareDelayedInterpose(await listCombat(),pending,selfKey,targets):pending
+      const declaration=swap&&!shared?declareDelayedInterpose(await listCombat(),releasing,selfKey,targets):releasing
       const next=impossible?failDeferred(pending,round):releaseDelayed(declaration,selfKey,targets,candidates,round,compulsion)
-      if(shared)await shared.send({type:'release-delay',interpose:swap,compulsion,id:character.id,owner:owner?.id,skill:pending.id,useId:pending.useId,targets})
+      if(shared)await shared.send({type:'release-delay',reactionRole:releaseRole,interpose:swap,compulsion,id:character.id,owner:owner?.id,skill:pending.id,useId:pending.useId,targets})
       else await onChange(p=>editEntity(p,owner?.id,s=>replaceUse(s,next)),character.revision)
       selectDeferred([])
       if(next.result)setOpen(false)
@@ -494,8 +501,9 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     {waiting?(<div role="status" className="reaction-hold">Awaiting Reaction</div>):selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:waitingForTurn?<p>Delayed Skill · Waiting for the declared turn.</p>:delayInfo?<div className="target-step"><b>Delayed Skill</b><small>{delayInfo.when}</small>
       {impossible?<><small>No eligible targets.</small>{button('Record Failure',release,true)}</>:<>
       {compulsionField}
-      {delayInfo.deferred&&range!=='self'&&<TargetPicker trigger={trigger} oppose={skill.tags.some(t=>t.category==='Opposition')} table={!tracked} caption={skill.name} rows={candidates} rules={rules} busy={busy}
+      {delayInfo.deferred&&range!=='self'&&<TargetPicker role={role} trigger={trigger} oppose={skill.tags.some(t=>t.category==='Opposition')} table={!tracked} caption={skill.name} rows={candidates} rules={rules} busy={busy}
         value={releaseTargets} change={ids=>{replaceTarget(false);selectDeferred(ids)}}/>}
+      {delayInfo.deferred&&<RoleChoice role={role} ids={releaseTargets} nameOf={nameOf} interpose={interpose} disabled={busy||!!shared&&!shared.view.gm&&rules.automatic}/>}
       {releasePreview&&<InterposeOption preview={releasePreview} interpose={interpose} replaceTarget={replaceTarget} nameOf={nameOf} guard={owner?.name??character.name}/>}
       {button('Release Skill',release,true,missingCompulsion||tracked&&delayInfo.deferred&&range!=='self'&&!rules.automatic&&!deferredTargets.length)}</>}</div>:pending?.table&&!pending.removal?.delay ? <section className="sheet-fields" aria-label="Manual Resolution">
         <strong>Manual Resolution</strong>
@@ -576,9 +584,10 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       </select></label>}
       {!deferred && <div className="target-step">
         {range==='self'?<div className="roll-pair"><b>Targets</b><small>{owner?.name??character.name}</small></div>:
-          <TargetPicker trigger={trigger} oppose={skill.tags.some(t=>t.category==='Opposition')} table={!tracked} caption={skill.name} rows={targetRows} rules={rules} value={declared} busy={busy}
+          <TargetPicker role={role} trigger={trigger} oppose={skill.tags.some(t=>t.category==='Opposition')} table={!tracked} caption={skill.name} rows={targetRows} rules={rules} value={declared} busy={busy}
             change={ids=>{setPicks(picks.filter(p=>ids.includes(p.target)));replaceTarget(false);setDeclared(ids)}}/>}
       </div>}
+      {!deferred&&<RoleChoice role={role} ids={range==='self'?[selfKey]:declared} nameOf={nameOf} interpose={interpose} disabled={busy||!!shared&&!shared.view.gm&&rules.automatic}/>}
       {preview&&<InterposeOption preview={preview} interpose={interpose} replaceTarget={replaceTarget} nameOf={nameOf} guard={owner?.name??character.name}/>}
       {removal && !deferred && <RemovalChoices rule={removal} mode={mode} actors={[character,...roster]} zones={shared?.view.zones??zones} picks={picks} onPick={setPicks}/>}
       </div>

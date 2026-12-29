@@ -79,6 +79,7 @@ export function linkKind(keys:string[] = []) {
 }
 export interface ReactionLink {
   source: string
+  recipientOnly?: boolean
   results: {target:string; value:number}[]
   keys:string[]
   pending:boolean
@@ -90,7 +91,7 @@ export function reactionTotals(links:ReactionLink[], key:string) {
     const kind=linkKind(link.keys)
     if (!kind||link.pending) continue
     // A single Skill targeting both the initiator and recipient counts once.
-    const row=link.results.find(r=>r.target===link.source)??link.results.find(r=>r.target===key)
+    const row=(!link.recipientOnly ? link.results.find(r=>r.target===link.source) : undefined)??link.results.find(r=>r.target===key)
     if(row) totals[kind]+=Math.max(0,row.value)
   }
   return totals
@@ -149,7 +150,7 @@ export function reactionHints(skill:Skill) {
   const tags=new Set(linked(skill).map(t=>t.id))
   return [
     tags.has('range.self-only') && 'Self Only',
-    tags.has('restriction.source-only') && 'Source Only',
+    tags.has('restriction.source-only') && 'Initiator Only',
     tags.has('restriction.recipient-only') && 'Recipient Only',
     tags.has('unique.interpose') && 'Interpose',
   ].filter(Boolean).join(' · ')

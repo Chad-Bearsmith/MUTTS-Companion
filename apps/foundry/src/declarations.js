@@ -187,9 +187,11 @@ export function delayControl(message,roll){
         }
         if(impossible)return message.update({...changes,'flags.mutts.rollCard.delay.noEligibleTargets':true})
         if(compulsion)changes['flags.mutts.rollCard.effects']=declareCompulsion(roll.effects,compulsion.value)
-        const {targets:chosen,interpose}=targets.read(declaration,false,true,entry)
+        const {targets:chosen,interpose,role,roleOptions}=targets.read(declaration,false,true,entry)
         const ids=await Promise.all(chosen.map(row=>selectionId(message,row.target)))
-        if(parent)changes['flags.mutts.rollCard.linkTargets']=await reactionTargets(parent,declaration.trigger,caster,chosen,ids)
+        if(role)changes['flags.mutts.rollCard.reactionRole']=role
+        if(roleOptions)changes['flags.mutts.rollCard.roleOptions']=roleOptions
+        if(parent)changes['flags.mutts.rollCard.linkTargets']=await reactionTargets(parent,declaration.trigger,caster,chosen,ids,role)
         if(removals){
           const seen=removals.signature()
           review()
@@ -199,7 +201,7 @@ export function delayControl(message,roll){
         if(interpose){
           const guard=tokenFor(globalThis.fromUuidSync(roll.roller))?.uuid
           const fresh=await getTrigger()
-          const plan=interposePlan(fresh,guard,chosen,roll.eventTags)
+          const plan=interposePlan(fresh,guard,chosen,roll.eventTags,role)
           if(!plan || JSON.stringify(fresh.pending)!==JSON.stringify(declaration.trigger.pending)){
             if(fresh){declaration.trigger=fresh;review()}
             throw new Error('Review Interpose. The opposed targets changed.')

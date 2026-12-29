@@ -245,11 +245,11 @@ export function linkedRolls(message) {
 
 // An initiating target opposes every recipient. Token identities are always
 // translated between the two cards, including when targets are declared late.
-export async function reactionTargets(parent,event,roller,targets,ids){
+export async function reactionTargets(parent,event,roller,targets,ids,role){
   const pairs=await Promise.all(targets.map(async({target},i)=>{
     const token=target===roller.uuid?tokenFor(roller)?.uuid:target
     if(!token)throw new Error('Review the reacting token.')
-    const all=token===event.source||parent.flags.mutts.movement?.effect
+    const all=(token===event.source && role!=='Recipient')||parent.flags.mutts.movement?.effect
     return [ids[i],all?'all':await selectionId(parent,token)]
   }))
   return Object.fromEntries(pairs)
@@ -257,15 +257,17 @@ export async function reactionTargets(parent,event,roller,targets,ids){
 
 // GM corrections change only pending slots. Resolve the original initiator
 // even when a vanished recipient prevents reconstruction of the full event.
-export async function correctionLinks(message,roll,removed,added,scene=reactionScene()){
+export async function correctionLinks(message,roll,removed,added,scene=reactionScene(),role=roll.reactionRole??roll.roleOptions?.[0]){
   const parent=globalThis.game.messages.get(roll.triggerMessage)
   const {movement,rollCard}=parent?.flags?.mutts??{}
   if(!movement&&!rollCard)throw new Error('Original trigger unavailable.')
   const {origin}=eventParticipants(scene,movement,rollCard)
   if(!origin)throw new Error('Original initiator unavailable.')
   const ids=await Promise.all(added.map(t=>selectionId(message,t.target)))
-  const links=await reactionTargets(parent,{source:origin.token},{uuid:roll.roller},added,ids)
+  if(role && roll.roleOptions && !roll.roleOptions.includes(role))throw new Error('Review the Reaction role.')
+  const links=await reactionTargets(parent,{source:origin.token},{uuid:roll.roller},added,ids,role)
   const changes={}
+  if(role && added.some(t=>t.target===origin.token))changes['flags.mutts.rollCard.reactionRole']=role
   for(const id of removed)if(!Object.hasOwn(links,id))changes['flags.mutts.rollCard.linkTargets.-='+id]=null
   for(const [id,value] of Object.entries(links))changes['flags.mutts.rollCard.linkTargets.'+id]=value
   return changes

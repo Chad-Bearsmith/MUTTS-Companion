@@ -1,4 +1,5 @@
 // SRD · Targeting. Freeze eligible recipients when the declaration is paid.
+import {roleControl} from './reaction-role.js'
 import {targetOffer} from './reaction-preview.js'
 import {recentEvents,reactionEvent,eventOffer,eligibleEvent} from './reaction-events.js'
 import {eventTags,relevantEvent,triggerRole} from '@mutts/core/library/reactions'
@@ -11,11 +12,11 @@ import {selectionId} from './card-history.js'
 
 // Interpose is a selection. Deferred cards keep the original trigger for
 // targeting, but can redirect only recipients still pending at release.
-export function interposePlan(event,guard,targets,keys){
+export function interposePlan(event,guard,targets,keys,role){
   if(!event || !guard || !keys?.includes('x:interpose') ||
       !keys.some(k=>k==='defend'||k==='oppose'))return
   if(event.recipients.includes(guard)&&!event.pending?.includes(guard))return
-  const plan=redirectTargets(event.source,event.pending??[],targets.map(t=>t.target),guard)
+  const plan=redirectTargets(event.source,event.pending??[],targets.map(t=>t.target),guard,role)
   if(plan.from.length)return plan
 }
 
@@ -44,7 +45,12 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
   offer.hidden=true
   offer.className='mutts-check'
   const preview=el('small')
-  area.append(offer,preview)
+  const roleArea=el('div')
+  let chosenRole,role,roleOptions
+  area.append(roleArea,offer,preview)
+  function scoped(event){
+    return event?.recipients.length>1 && (rules.adjustment || profile.eventTags?.some(k=>['defend','oppose','support'].includes(k)))
+  }
   interpose.onchange=onChange
   function refreshTriggers(){
     if(!trigger || !allEvents || !entry)return
@@ -83,6 +89,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     if(rules.triggerProblem)throw new Error(rules.triggerProblem)
     if(declaration){
       const ids=targetsSelf(profile)?available.map(r=>r.token??r.doc.uuid):declaration.targets.map(r=>r.target)
+      if(rules.roleFor(ids,declaration.role)!==declaration.role)throw new Error('Review the Reaction role.')
       const issue=rules.problem(ids,tracked())
       if(issue)throw new Error(issue)
     }
@@ -97,7 +104,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
       if(trigger.value)onChange()
     })
     triggerArea.append(triggerSummary)
-    trigger.onchange=()=>{interpose.checked=false;manual=false;onChange()}
+    trigger.onchange=()=>{chosenRole=undefined;interpose.checked=false;manual=false;onChange()}
   }
   function rows(all=false){
     const native=nativeTargets()
@@ -114,7 +121,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
       ? {key:roller.uuid,zone:profile.delay.origin?.zone,side:profile.delay.origin?.side}
       : {key:token?.uuid??roller.uuid,zone:zoneOf(token),side:tokenSide(token),state:currentScope(live).state}
     const facts=options.map(r=>targetFacts(r,currentScope,deployment))
-    // Self/Source Only responses can still require a condition on a Zone
+    // Self/Initiator Only responses can still require a condition on a Zone
     // that isn't selectable by this Skill.
     if(event && entry?.tags.some(t=>t.reference?.definitionId==='restriction.if-recipient-x')){
       for(const row of eventRows(reactionScene(),event)){
@@ -149,7 +156,17 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     count=targets.length
     const event=events?.get(trigger?.value)??profile.trigger
     const guard=tokenFor(profile.delay?globalThis.fromUuidSync(roller.uuid):roller)?.uuid
-    const swap=interposePlan(event,guard,targets,profile.delay?profile.eventTags:entry&&eventTags(entry))
+    const ids=targets.map(t=>t.target===roller.uuid?guard:t.target)
+    const options=event?rules.roles(event.source):[]
+    roleOptions=scoped(event)&&event.recipients.includes(event.source)&&options.length?options:undefined
+    role=rules.roleFor(ids,options.includes(chosenRole)?chosenRole:undefined)
+    roleArea.hidden=!(role && roleOptions?.length===2)
+    if(!roleArea.hidden){
+      roleArea.replaceChildren()
+      const label=available.find(r=>r.token===event.source)?.label??roller.name
+      roleArea.append(roleControl(label,role,value=>{chosenRole=value;onChange()},interpose.checked,rules.automatic&&!globalThis.game.user.isGM,ids.length>1,ids.length>1))
+    }
+    const swap=interposePlan(event,guard,ids.map(target=>({target})),profile.delay?profile.eventTags:entry&&eventTags(entry),role)
     offer.hidden=!swap
     if(offer.hidden)interpose.checked=false
     preview.hidden=!interpose.checked
@@ -178,7 +195,8 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     heading.append(total,hintRow)
     dialog.append(heading)
     const event=trigger?.value?events.get(trigger.value):profile.trigger
-    if(event && !rules.reasons.get(event.source) && rules.reasons.has(event.source) &&
+    let draftRole=chosenRole
+    if(event && rules.roles(event.source).includes('Initiator') && !rules.reasons.get(event.source) && rules.reasons.has(event.source) &&
       (entry?.tags.some(t=>t.category==='Opposition')||profile.eventTags?.some(k=>['defend','oppose'].includes(k))))
       dialog.append(el('small','Oppose the initiator to protect all unresolved targets.'))
     function populate(){
@@ -203,9 +221,12 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
           }
           line.append(box,el('span',zone?label+' · Zone '+zone:label))
           const role=event&&triggerRole(event,token)
-          if(role)line.append(el('small',role))
+          const showRoles=box.checked && token===event?.source && scoped(event) && rules.roles(token).length===2
+          if(role&&!showRoles)line.append(el('small',rules.roles(token).join(' · ')||role))
           if(reason)line.append(el('small',reason))
           list.append(line)
+          if(showRoles)
+            list.append(roleControl(label,draftRole??'Initiator',value=>{draftRole=value;populate()},false,false,draft.size>1))
         }
       }
       if(!list.childElementCount)list.append(el('small',all.length?'No eligible targets.':'No visible tokens in this scene.'))
@@ -217,7 +238,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
         populate();throw new Error('A target is no longer visible. Review the selection.')
       }
       const issue=rules.problem([...draft],true);if(issue)throw new Error(issue)
-      manual=true;interpose.checked=false;selected=draft;onChange();dialog.close()
+      manual=true;chosenRole=draftRole;interpose.checked=false;selected=draft;onChange();dialog.close()
     })
     const hint=profile.tags?.filter(t=>/^(?:Multitarget |Explosive |\d+ Targets?$|Automatic$)/.test(t)).join(' · ')
     if(hint)dialog.append(el('small',hint))
@@ -240,7 +261,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     const issue=rules.problem(targetsSelf(profile)
       ? available.map(r=>r.token??r.doc.uuid) : targets.map(t=>t.target),tracked())
     if(issue)throw new Error(issue)
-    return {targets,context,interpose:!offer.hidden&&interpose.checked}
+    return {targets,context,role,roleOptions,interpose:!offer.hidden&&interpose.checked}
   }
   function targets(){
     if(area.hidden || !profile?.effects?.some(e=>e.action==='remove'))return []

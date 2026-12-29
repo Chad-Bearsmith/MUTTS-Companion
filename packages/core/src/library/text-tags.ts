@@ -6,7 +6,7 @@ import { officialCharges } from '@mutts/data'
 import { hasTagBinding, isReferenceTag, tagSnapshot } from '@mutts/core/library/reference'
 import type { ReferenceTag } from '@mutts/core/library/reference'
 import { usesNestedCost } from '@mutts/core/library/build-cost'
-import { coreReference } from './official-rules.ts'
+import { coreReference, currentRestriction, currentBinding } from './official-rules.ts'
 
 const { manifest, tags } = coreReference
 const attribution = [manifest.source.title, manifest.source.attribution, manifest.source.license].filter(Boolean).join(' · ')
@@ -43,7 +43,7 @@ export function namedCondition(name: string, kind: 'Bane' | 'Boon', nextId: () =
 // Prefer exact labels, then the most specific template with a compatible X.
 export function textTagCandidates(raw: string, eligible: (t: ReferenceTag) => boolean, named: ConditionNames,
   nextId: () => string, depth = 0, referenced = false): ManualTag[] {
-  const text = raw.trim().replace(/^Unreducable$/i, 'Unreducible').replace(/^Self-Only$/i, 'Self Only').replace(/^1 Charge$/i, '1 Charges')
+  const text = currentRestriction(raw.trim()).replace(/^Unreducable$/i, 'Unreducible').replace(/^Self-Only$/i, 'Self Only').replace(/^1 Charge$/i, '1 Charges')
   const matches: { tag: ManualTag; score: number }[] = []
   for (const { definition, slots, regex, literals } of patterns) {
     if (definition.category === 'Function' || !eligible(definition)) continue
@@ -59,7 +59,9 @@ export function textTagCandidates(raw: string, eligible: (t: ReferenceTag) => bo
     })
     if (!valid) continue
     let nested: ManualTag[] = []
-    const x = variables.find(v => v.name === 'X')?.value
+    const binding=variables.find(v=>v.name==='X')
+    if(binding)binding.value=currentBinding(definition.id,binding.value)
+    const x = binding?.value
     if (x) {
       const kinds = knownKinds(x, named)
       const parameter = definition.parameters.find(p => p.name === 'X')

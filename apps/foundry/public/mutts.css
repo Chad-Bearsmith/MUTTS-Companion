@@ -328,3 +328,5 @@ dialog.mutts-prompt .mutts-recipient-list{display:grid;gap:5px;margin-block:8px}
 dialog.mutts-prompt .mutts-recipient-list label.mutts-check{border:1px solid var(--line);background:var(--panel);padding:6px 9px;border-radius:5px}
 dialog.mutts-prompt .mutts-recipient-list .mutts-check:has(:checked){background:color-mix(in srgb,var(--accent) 12%,var(--panel));border-color:var(--accent)}
 dialog.mutts-prompt .mutts-recipient-list .mutts-check:has(:disabled){cursor:default;color:var(--muted)}
+dialog.mutts-prompt .mutts-role-choice{padding:8px 10px;border-inline-start:3px solid var(--accent);overflow-wrap:anywhere}
+dialog.mutts-prompt .mutts-role-choice .mutts-damage-choices button{flex:1}

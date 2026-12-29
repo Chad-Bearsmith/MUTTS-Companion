@@ -97,6 +97,7 @@ export interface PaidSkillUse {
   removalOutcomes?: { target:string; group:string; failed:boolean; keys:string[] }[]
   eventTags?:string[]
   eventRound?:number
+  reactionRole?:'Initiator'|'Recipient'
   triggerId?:string
   reactedTo?:string[]
   declared?:string[]

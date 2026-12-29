@@ -429,3 +429,36 @@ test('Disable always blocks On Move, even with Automatic or Ignore',async t=>{
   skill.tags.push(tag('restriction.automatic'))
   assert.ok(!offer())
 })
+
+test('Edition 45 · choosing a dual role scopes deferred adjustments, GM corrections and Interpose',async t=>{
+  const {reactionTargets,freezeTrigger,thawTrigger,linkedRolls,correctionLinks}=await import('../src/reaction-events.js')
+  const {reactionTotals}=await import('@mutts/core/library/reactions')
+  const {interposeTargets}=await import('../src/responses.js')
+  const {interposePlan}=await import('../src/roll-targets.js')
+  const parent={id:'attack',flags:{mutts:{rollCard:{roller:'mara'}}}}
+  const event={source:'mara',recipients:['mara','felix']}
+  const scene=event.recipients.map(token=>({token,doc:{uuid:token}}))
+  const restored=await thawTrigger(parent,await freezeTrigger(parent,event),scene)
+  const previous=globalThis.game
+  t.after(()=>{globalThis.game=previous})
+  for(const role of ['Initiator','Recipient']){
+    const all=role==='Initiator'
+    const added=[{target:'mara'}]
+    const linkTargets=await reactionTargets(parent,restored,{uuid:'guard'},added,['q'],role)
+    const expected=all?'all':await selectionId(parent,'mara')
+    assert.equal(linkTargets.q,expected)
+    const eventTags=['defend','x:interpose']
+    const roll={roller:'guard',reactionRole:role,roleOptions:['Initiator','Recipient'],triggerMessage:parent.id,eventTags,linkTargets,
+      effects:[{action:'degrees',tagName:'Defend'}]}
+    const child={id:'reply',visible:true,isContentVisible:true,flags:{mutts:{rollCard:roll,selectedRecipients:{q:true},
+      history:{q:{key:'reply_0',effectOutcome:'success',selectionIds:['q'],reactionValue:10}}}}}
+    const messages=[child]
+    messages.get=()=>parent
+    globalThis.game={messages}
+    assert.equal(reactionTotals(linkedRolls(parent),await selectionId(parent,'felix')).opposing,all?10:0)
+    assert.deepEqual(interposeTargets(child,roll),[expected])
+    assert.deepEqual(interposePlan({...event,pending:event.recipients},'guard',added,eventTags,role).from,all?event.recipients:['mara'])
+    const correction=await correctionLinks(child,roll,[],added,scene)
+    assert.equal(correction['flags.mutts.rollCard.linkTargets.'+await selectionId(child,'mara')],expected)
+  }
+})

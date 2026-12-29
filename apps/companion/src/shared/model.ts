@@ -70,8 +70,8 @@ export interface Room extends Encounter {
 export type InitiativeEntry={id:string;initiative:number;surprise:boolean;tie:number;roll?:RollEntry;revision?:number}
 export type OrderCommand={type:'order'; mode:'start'|'edit'|'arrivals'; entries:InitiativeEntry[]}
 export type Command = {type:'gm-critical';id:string;useId:string;choice:string} | ZoneCommand | RemoveCommand
-  | { type:'release-delay';interpose?:boolean;compulsion?:string;id:string;owner?:string;skill:string;useId?:string;targets:string[] }
-  | { type:'release-removal';interpose?:boolean; compulsion?:string; id:string;owner?:string;skill:string;useId?:string;targets:string[];picks:Picks }
+  | { type:'release-delay';interpose?:boolean;reactionRole?:'Initiator'|'Recipient';compulsion?:string;id:string;owner?:string;skill:string;useId?:string;targets:string[] }
+  | { type:'release-removal';interpose?:boolean;reactionRole?:'Initiator'|'Recipient'; compulsion?:string; id:string;owner?:string;skill:string;useId?:string;targets:string[];picks:Picks }
   | { type: 'add'; sheet: Character; quantity: number; initiative?: number }
   | OrderCommand
   | Advance | TaskCommand | { type: 'end' }
@@ -81,7 +81,7 @@ export type Command = {type:'gm-critical';id:string;useId:string;choice:string} 
   | { type: 'activation'; id: string; owner?: string; revision: number; choice: ActivationChoice }
   | { type: 'play'; id: string; play: PlayState }
   | { type: 'pay'; id: string; owner?: string; skill: string; useId?:string; payment: string; pool: string; targets: string[] }
-  | { type:'combat-pay'; compulsion?:string; triggerId?:string;interpose?:boolean; entry?:import('../library/rolls.ts').RollEntry; rollMode?:string; difficulty?:number;otherTarget?:boolean;assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;useId?:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
+  | { type:'combat-pay'; compulsion?:string; triggerId?:string;interpose?:boolean;reactionRole?:'Initiator'|'Recipient'; entry?:import('../library/rolls.ts').RollEntry; rollMode?:string; difficulty?:number;otherTarget?:boolean;assistedRemove?:true;picks?:Picks;timing?:Timing; id:string;owner?:string;skill:string;useId?:string;payment:string;pool:string;targets:string[];stunt:StuntDraft;damageId:string }
   | { type:'combat-resolve';id:string;owner?:string;skill:string;useId?:string;input:ResolutionInput }
   | { type: 'resolve'; id: string; owner?: string; skill: string; useId?:string; mode: 'apply' | 'table' | 'miss'; target: string; option: string; amount: number; binding: string }
 
@@ -537,14 +537,20 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         check(paid&&delay&&(!room.turn||!waitingForDelay(paid,room.round,actor.surprise,room.turn===actor.id)),'Review the declared timing.')
         const source=actor.id+(cmd.owner?'/'+cmd.owner:'')
         let failed=false
+        let selected=paid
         if(delay.deferred){
           const rules=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,source,false,paid.reactionTrigger,room.zones,true,{removal:paid.removal})
           const required=printed.function!=='Expertise'
           failed=required&&!rules.hasEligible&&cmd.targets.length===0
           const issue=!failed&&rules.problem(cmd.targets,required)
           check(!issue,issue||'Choose eligible targets.')
+          const role=rules.roleFor(cmd.targets,cmd.reactionRole)
+          if(role){
+            check(!rules.automatic||gm||role===rules.roleFor(cmd.targets),'Only the GM can change the Automatic role.')
+            selected={...paid,reactionRole:role}
+          }
         }
-        const declaration=cmd.interpose?declareDelayedInterpose(room.actors,paid,source,cmd.targets):paid
+        const declaration=cmd.interpose?declareDelayedInterpose(room.actors,selected,source,cmd.targets):selected
         const next=failed?failDeferred(paid,room.round):cmd.type==='release-delay'
           ? releaseDelayed(declaration,source,cmd.targets,targetDetails(room.actors),room.round,cmd.compulsion)
           : releaseRemoval({...declaration,eventRound:room.round,...(delay.deferred&&{declared:cmd.targets})},source,cmd.targets,cmd.picks,room.actors,room.zones??[],cmd.compulsion)
@@ -602,8 +608,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         if(skill.function==='Reaction'&&room.turn&&!deciding&&
           (reactionMode(room.actors)!=='Manual'||skill.tags.some(t=>t.reference?.definitionId==='restriction.automatic')))
           check(triggerId,'Choose a recorded trigger.')
-        if(cmd.type==='combat-pay'&&cmd.interpose&&!deciding)
-          check(!cmd.timing?.deferred && interposePreview(room.actors,triggerId,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets),'Review Interpose.')
+        let role=cmd.type==='combat-pay'?cmd.reactionRole:undefined
         const liveTrigger=triggerId&&skill.function==='Reaction'?reactionEvents(room.actors,room.round,skill,actor.id+(cmd.owner?'/'+cmd.owner:'')).find(e=>e.id===triggerId)?.trigger:undefined
         // Existing rooms may already have lost the triggering combatant.
         // Only the GM replay of an accepted roll can use its frozen declaration.
@@ -618,6 +623,11 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
           const rules=eligibility(skill,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.payment==='deployment',trigger,room.zones)
           const issue=cmd.type==='combat-pay'&&cmd.timing?.deferred ? rules.triggerProblem : rules.problem(cmd.targets,printed.function!=='Expertise')
           check(!issue,issue||'Choose eligible targets.')
+          role=rules.roleFor(cmd.targets,role)
+          if(cmd.type==='combat-pay'){
+            check(!rules.automatic||gm||role===rules.roleFor(cmd.targets),'Only the GM can change the Automatic role.')
+            if(cmd.interpose)check(!cmd.timing?.deferred && interposePreview(room.actors,triggerId,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.targets,role),'Review Interpose.')
+          }
         }
         if(!gm && printed.tags.some(t=>t.reference?.definitionId==='restriction.automatic')){
           check(cmd.type==='combat-pay'&&roll&&cmd.useId&&isId(cmd.useId),'Enter the D100 result.')
@@ -627,13 +637,13 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
             if(!cmd.timing?.deferred)declareCompulsion(skillEffectOptions(skill,[]),cmd.compulsion)
             check(skillCostPlan(skill,actor.play!,independent,cmd.payment,cmd.pool).available,'Review the current resources.')
             check(!cmd.entry?.choice&&cmd.payment!=='critical','Only the GM may choose this Critical outcome.')
-            actor.review={...actor.review,gmRoll:{reserved:true,command:structuredClone(cmd),...(trigger&&{trigger:{source:trigger.source,recipients:trigger.recipients}}),name:skill.name,options:rolled.options,degrees:rolled.deg}}
+            actor.review={...actor.review,gmRoll:{reserved:true,command:structuredClone({...cmd,...(role&&{reactionRole:role})}),...(trigger&&{trigger:{source:trigger.source,recipients:trigger.recipients}}),name:skill.name,options:rolled.options,degrees:rolled.deg}}
             actor.revision++
             return
           }
         }
         update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool,prepared?.combat,removal,cmd.useId,
-          room.round,cmd.type==='combat-pay'?cmd.rollMode:undefined,roll,cmd.targets,trigger,triggerId,cmd.type==='combat-pay'&&cmd.interpose,cmd.type==='combat-pay'?cmd.compulsion:undefined))
+          room.round,cmd.type==='combat-pay'?cmd.rollMode:undefined,roll,cmd.targets,trigger,triggerId,cmd.type==='combat-pay'&&cmd.interpose,cmd.type==='combat-pay'?cmd.compulsion:undefined,role))
         const pending = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id && u.useId===cmd.useId)
         const self = actor.id + (cmd.owner ? '/' + cmd.owner : '')
         check(cmd.targets.every(t => pending?.range === 'self' ? t === self : pending?.range !== 'others' || t !== self), 'Check the Skill range.')

@@ -49,10 +49,12 @@ export function Reactions({actors,round,edit,send,zones}:{
     !actors.some(a=>a.review?.gmRoll?.command.triggerId===r.event.id)&&
     (!pending||r.event.id===pending.id||depth(r.event.id)>depth(pending.id)))
     .sort((a,b)=>depth(b.event.id)-depth(a.event.id)||Number(b.automatic)-Number(a.automatic))
-  const first=eligible.find(r=>controls(r.actor))
+  // The GM chooses the scope of an ambiguous Automatic adjustment before rolling.
+  const canRoll=(r:Response)=>shared&&r.gmRole?shared.view.gm:controls(r.actor)
+  const first=eligible.find(canRoll)
   const group=eligible.filter(r=>r.key===first?.key)
   const mandatory=group.some(r=>r.automatic)
-  const options=group.filter(r=>controls(r.actor)&&(!mandatory||r.automatic))
+  const options=group.filter(r=>canRoll(r)&&(!mandatory||r.automatic))
   if(picked&&!options.some(r=>keyOf(r)===picked))pick('')
   const selected=mandatory&&options.length===1?options[0]:options.find(r=>keyOf(r)===picked)
   function renderRoll(a:OrderActor,row:SkillRow,key:string,resumeId?:string,offer?:Response){

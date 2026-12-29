@@ -181,10 +181,10 @@ export function reactionLinks(actors: Positioned[], parent:Pick<PaidSkillUse,"us
   if(!parent.useId)return []
   return receipts(actors).filter(({use})=>use.triggerId===parent.useId&&!use.combat?.delay&&!use.removal?.delay)
     .map(({use,label,source:responder})=>({
-      source,label,useId:use.useId,keys:use.eventTags??[],pending:!use.result,
+      source,label,recipientOnly:use.reactionRole==='Recipient',useId:use.useId,keys:use.eventTags??[],pending:!use.result,
       results:(use.combat?.resolved??[]).filter(r=>r.mode==='apply' && (r.link??r.fdos)>=0 &&
         !r.effects?.some(e=>e.failed && e.keys.some(k=>k==='defend'||k==='oppose'||k==='support')))
-        .map(r=>({target:use.eventTags?.includes("interposing") && r.id!==source ? responder : r.id,value:r.link??r.fdos})),
+        .map(r=>({target:use.eventTags?.includes("interposing") && (r.id!==source || use.reactionRole==='Recipient') ? responder : r.id,value:r.link??r.fdos})),
     }))
 }
 
@@ -235,12 +235,12 @@ export function redirectable(parent:PaidSkillUse) {
   return [...new Set([...(parent.combat?.remaining??[]),...(parent.removal?.targets??[])])].filter(k=>!done.has(k))
 }
 
-export function interposePreview(actors:Positioned[],id:string|undefined,guard:string,opposed:string[]){
+export function interposePreview(actors:Positioned[],id:string|undefined,guard:string,opposed:string[],role?:PaidSkillUse['reactionRole']){
   const origin=id&&receipts(actors).find(r=>r.use.useId===id)
   if(!origin)return
   const parent=interposed(actors,origin.use,origin.source)
   if(parent.combat?.resolved?.some(r=>r.id===guard)||parent.removalOutcomes?.some(r=>r.target===guard))return
-  const plan=redirectTargets(origin.source,redirectable(parent),opposed,guard)
+  const plan=redirectTargets(origin.source,redirectable(parent),opposed,guard,role)
   if(plan.from.length)return plan
 }
 
@@ -252,7 +252,7 @@ export function delayedInterpose(actors:Positioned[],use:PaidSkillUse,guard:stri
       !keys?.includes('x:interpose') || !keys.some(key=>key==='defend'||key==='oppose'))return
   const [root,child]=guard.split('/')
   if(!actors.some(a=>a.id===root && availableTarget(a,child)))return
-  return interposePreview(actors,use.triggerId,guard,targets)
+  return interposePreview(actors,use.triggerId,guard,targets,use.reactionRole)
 }
 
 export function declareDelayedInterpose(actors:Positioned[],use:PaidSkillUse,guard:string,targets:string[]){
@@ -278,7 +278,7 @@ export function interposed(actors:Positioned[],parent:PaidSkillUse,source:string
        use.combat?.delay||use.removal?.delay||parent.redirects?.some(r=>r.reaction===reaction))continue
     if(!actors.some(a=>a.id===guard.split('/')[0]&&availableTarget(a,guard.split('/')[1])))continue
     if(parent.combat?.resolved?.some(r=>r.id===guard)||parent.removalOutcomes?.some(r=>r.target===guard))continue
-    const {from,replace}=redirectTargets(source,redirectable(parent),successfulOpposition(use),guard)
+    const {from,replace}=redirectTargets(source,redirectable(parent),successfulOpposition(use),guard,use.reactionRole)
     if(!from.length)continue
     const unique=(keys:string[])=>[...new Set(keys.map(replace))]
     const {combat,removal}=parent

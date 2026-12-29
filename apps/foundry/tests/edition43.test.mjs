@@ -272,3 +272,19 @@ test('Deferred Interpose uses the paid Tags and current pending recipients',asyn
     assert.equal(interposePlan(event,'guard',[{target:'a'}],['x:interpose','support']),undefined)
   }
 })
+
+test('Edition 45 · native Items and imported linked Tags retain stable IDs and custom text',()=>{
+  const entry=readItem(newItem('skill','Guard','Reaction')).entry
+  const first=printedTag('Source Only',['Restriction']), second=printedTag('If Source Blind',['Restriction'])
+  for(const t of [first,second]){
+    t.id=globalThis.crypto.randomUUID()
+    t.label=t.label.replace('Initiator','Source')
+    t.reference.contentVersion='1.1.44'
+  }
+  entry.tags=[first,second,{...first,id:globalThis.crypto.randomUUID(),reference:undefined}]
+  const opened=readItem(itemSource(entry,0)).entry
+  assert.deepEqual(opened.tags.map(t=>t.label),['Initiator Only','If Initiator X','Source Only'])
+  assert.equal(opened.tags[1].variables[0].value,'Blind')
+  assert.equal(opened.tags[0].reference.definitionId,'restriction.source-only')
+  assert.equal(opened.tags[1].reference.definitionId,'restriction.if-source-x')
+})

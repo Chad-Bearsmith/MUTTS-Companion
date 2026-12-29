@@ -294,3 +294,28 @@ test('tracked numeric range needs a known distance for non-self targets',()=>{
   assert.ok(!rule('range.distance-4',caster,other,false))
   assert.ok(!rule('range.distance-1',caster,{key:'zone',coverage:[3,5]}))
 })
+
+test('Edition 45 · dual roles, forced roles and independent event requirements',()=>{
+  const event={source:'me',recipients:['me','friend','near'],outcomes:{success:['near'],failure:['me','friend']}}
+  const role=(...ids:string[])=>targeting(counter('effect.support','range.any',...ids),source,rows,false,event)
+  assert.deepEqual(role().roles('me'),['Initiator','Recipient'])
+  assert.deepEqual(role('restriction.source-only').roles('me'),['Initiator'])
+  assert.deepEqual(role('restriction.recipient-only').roles('me'),['Recipient'])
+  assert.deepEqual(role('restriction.recipient-only','restriction.source-only').roles('me'),['Initiator','Recipient'])
+  assert.throws(()=>role('restriction.recipient-only').roleFor(['me'],'Initiator'),/role/)
+  const automatic=role('restriction.automatic','restriction.if-success')
+  assert.deepEqual(automatic.expand([]),['me','near'])
+  assert.deepEqual(automatic.roles('me'),['Initiator'])
+  assert.equal(role('restriction.automatic').roleFor(['me','friend','near']),'Initiator')
+  assert.equal(role('restriction.automatic').roleFor(['me','friend','near'],'Recipient'),'Recipient')
+  const mixed=counter('range.any','effect.recover','restriction.if-success')
+  mixed.tags.push(tag('restriction.if-recipient-x',{X:'Blind'}))
+  const roster=structuredClone(rows)
+  roster[1].state=emptyPlay().root
+  roster[1].state.effects.push({id:crypto.randomUUID(),kind:'Bane',name:'Blind',static:false,active:true,baseline:null,current:5,source:'Test'})
+  const result=targeting(mixed,source,roster,false,event)
+  assert.equal(result.problem(['me']),'')
+  assert.ok(result.problem(['friend']))
+  assert.ok(result.problem(['near']))
+  assert.deepEqual(result.roles('me'),['Initiator'])
+})
