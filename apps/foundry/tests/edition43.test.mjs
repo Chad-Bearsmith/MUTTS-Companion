@@ -115,3 +115,68 @@ test('Deferred release with no eligible targets closes the card only after criti
   assert.equal(pendingEffects('card',{...roll,criticalChoiceRequired:true},{},[]),true)
   assert.equal(pendingEffects('card',{...roll,delay:{released:true}},{},[]),true)
 })
+
+// SRD 43 · Delay, If Failure and N When X Failure.
+test('A failed release has a source, no invented recipient and one failed Skill outcome', async()=>{
+  const {reactionEvent,freezeTrigger,thawTrigger}=await import('../src/reaction-events.js')
+  const {skillOutcome,matchesUse}=await import('../src/flaw-triggers.js')
+  const roll={roller:'Actor.a',skillName:'Edict',name:'Edict',eventTags:['action','bane'],
+    delay:{released:false,noEligibleTargets:true},degrees:34,effects:[{action:'condition.bane.compel-x'}]}
+  const message={id:'one',visible:true,isContentVisible:true,flags:{mutts:{rollCard:roll}}}
+  const rows=[{token:'Token.a',doc:{uuid:'Actor.a'},label:'Caster'}]
+  assert.equal(await reactionEvent(message,rows),undefined)
+  roll.delay.released=true
+  const event=await reactionEvent(message,rows)
+  assert.equal(event.targetlessFailure,true)
+  assert.equal(event.source,'Token.a')
+  assert.deepEqual(event.recipients,[])
+  assert.deepEqual(event.pending,[])
+  const frozen=await freezeTrigger(message,event)
+  const restored=await thawTrigger(message,frozen,rows)
+  assert.equal(restored.targetlessFailure,true)
+  assert.deepEqual(restored.recipients,[])
+  for(const effects of [roll.effects,[]]){
+    const outcome=skillOutcome({...roll,effects},[],true)
+    assert.equal(outcome,'failure')
+    assert.equal(matchesUse('flaw.n-when-x-failure','Edict',roll,outcome),true)
+    assert.equal(matchesUse('flaw.n-when-x-success','Edict',roll,outcome),false)
+  }
+})
+
+test('An action lock cannot re-enable an invalid form after a rejected submission',async t=>{
+  const {button}=await import('../src/controls.js')
+  const {document,ui,EventTarget,Event}=globalThis
+  t.after(()=>{globalThis.document=document;globalThis.ui=ui})
+  globalThis.document={createElement:()=>new EventTarget()}
+  const notice=Promise.withResolvers()
+  globalThis.ui={notifications:{error:notice.resolve}}
+  let calls=0
+  const submit=button('Release Skill',async()=>{
+    calls++
+    await Promise.resolve()
+    submit.disabled=true
+    throw new Error('Review the delay.')
+  })
+  submit.dispatchEvent(new Event('click'))
+  submit.dispatchEvent(new Event('click'))
+  assert.equal(await notice.promise,'Review the delay.')
+  assert.equal(calls,1)
+  assert.equal(submit.inert,false)
+  assert.equal(submit.disabled,true)
+})
+
+test('Arrival and removal notify open scene pickers and embedded delayed target sections',async t=>{
+  const {watchSceneRecipients}=await import('../src/scene-recipients.js')
+  const {document,requestAnimationFrame}=globalThis
+  t.after(()=>{globalThis.document=document;globalThis.requestAnimationFrame=requestAnimationFrame})
+  const hooks=new Map(),seen=[]
+  globalThis.document={querySelectorAll(selector){
+    assert.match(selector,/\[data-scene-recipients\]:not\(dialog\)/)
+    return [{dispatchEvent:e=>seen.push(e.type)}]
+  }}
+  globalThis.requestAnimationFrame=fn=>fn()
+  watchSceneRecipients({on:(event,handler)=>hooks.set(event,handler)})
+  hooks.get('createToken')()
+  hooks.get('deleteToken')()
+  assert.deepEqual(seen,['mutts-recipients-changed','mutts-recipients-changed'])
+})

@@ -19,9 +19,13 @@ export function button(label, action) {
   const node = el('button', label)
   node.type = 'button'
   node.addEventListener('click', async () => {
-    node.disabled = true
+    // Only the form owns disabled. A refresh during the action may have
+    // invalidated the target, payment or selection.
+    if (node.disabled || node.ariaBusy === 'true') return
+    node.ariaBusy = 'true'
+    node.inert = true
     try { await action() } catch (error) { globalThis.ui.notifications.error(error.message) }
-    finally { node.disabled = false }
+    finally { node.inert = false; node.ariaBusy = null }
   })
   return node
 }

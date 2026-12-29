@@ -99,7 +99,7 @@ export interface PaidSkillUse {
   triggerId?:string
   reactedTo?:string[]
   declared?:string[]
-  reactionTrigger?: { source:string; recipients:string[]; outcomes?: {success:string[]; failure:string[]} }
+  reactionTrigger?: { targetlessFailure?:true; source:string; recipients:string[]; outcomes?: {success:string[]; failure:string[]} }
   deferredTags?:import('./sheet.ts').ManualTag[]
   // id remains the portable Skill id. Legacy records had one use per Skill.
   useId?: string

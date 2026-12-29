@@ -303,3 +303,10 @@ In Build, right-align the BP steppers for standard Health and Stamina and omit *
 - Companion retains paid delays and scheduled effects at the former Initiative position when a combatant fails Recovery critically or a Summon leaves. The GM sees adjusted Final Degrees of Success for each remaining recipient. Missing recipients count as failures for Reactions.
 - Shared Combat keeps the next Deployment confirmation disabled until the previous command finishes. Live browser verification waits for the deployed Worker version to serve two consecutive requests.
 - The private editor restores **Saved** when a change is undone before autosave and the draft matches the saved revision.
+
+### Delayed Skills and draft safeguards · Companion 212 and Foundry 0.15.238
+
+- Former caster resolution shows separate GM outcomes for each effect. The server rechecks the original Remove selections, locks failures for missing groups, and uses per-effect results for Reactions.
+- Record Failure on a targetless release allows eligible After Resolution responses and counts for failure-based Flaws. No recipient is added.
+- Foundry refreshes open delayed declarations on scene recipient changes. Buttons prevent repeat submissions while allowing validation to keep an action disabled.
+- The private SRD editor writes queued edits in revision order, warns before leaving with a save in progress, and refreshes the status when a chapter rename is undone.

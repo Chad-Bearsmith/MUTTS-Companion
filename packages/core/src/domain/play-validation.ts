@@ -132,7 +132,9 @@ function isPaidUse(value: unknown): value is PaidSkillUse {
       (value.triggerId!==undefined&&!isNamed(value.triggerId))||
       (value.eventTags!==undefined&&(!Array.isArray(value.eventTags)||!value.eventTags.every(isNamed)))||
       (value.reactedTo!==undefined&&(!Array.isArray(value.reactedTo)||!value.reactedTo.every(isNamed)))||
-      (value.reactionTrigger!==undefined&&(!isObject(value.reactionTrigger)||!containsOnly(value.reactionTrigger,['source','recipients','outcomes'])||
+      (value.reactionTrigger!==undefined&&(!isObject(value.reactionTrigger)||!containsOnly(value.reactionTrigger,['source','recipients','outcomes','targetlessFailure'])||
+        (value.reactionTrigger.targetlessFailure!==undefined && (value.reactionTrigger.targetlessFailure!==true ||
+          !Array.isArray(value.reactionTrigger.recipients) || value.reactionTrigger.recipients.length!==0 || !value.reactionTrigger.outcomes))||
         (value.reactionTrigger.outcomes!==undefined&&(!hasShape(value.reactionTrigger.outcomes,['success','failure'])||
           !Array.isArray(value.reactionTrigger.outcomes.success)||!value.reactionTrigger.outcomes.success.every(isNamed)||
           !Array.isArray(value.reactionTrigger.outcomes.failure)||!value.reactionTrigger.outcomes.failure.every(isNamed)))||

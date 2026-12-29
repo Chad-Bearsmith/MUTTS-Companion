@@ -30,29 +30,40 @@ function accept(state) {
     state.kept?.length ? 'Updated to the published edition. Kept your private edits to ' + state.kept.join(', ') + '.' : '');
   status(conflict ? 'Review needed' : 'Saved');
 }
+function pendingEdits() {
+  // Undo can match the last saved draft while its replacement is in flight.
+  return !!saving || advancedInvalid || dirty();
+}
 function changed() {
   clearTimeout(timer);
   if (advancedInvalid) return;
-  if (!dirty() && !saving && !conflict) { status('Saved'); return; }
-  status(conflict ? 'Review needed' : 'Unsaved edits');
-  timer = setTimeout(save, 550);
+  if (conflict) { status('Review needed'); return; }
+  if (!dirty() && !saving) { status('Saved'); return; }
+  status('Unsaved edits');
+  if (!saving) timer = setTimeout(save, 550);
 }
 async function save() {
-  if (saving) { await saving; return; }
+  if (saving) return saving;
   if (!dirty() || conflict || busy || advancedInvalid) return;
-  const snapshot = structuredClone(draft);
+  clearTimeout(timer);
   saving = (async () => {
-    try {
-      status('Saving…');
-      const response = await api('/api/book', 'PUT', { sha, revision, draft: snapshot });
-      revision = response.revision; saved = snapshot; note(''); status('Saved');
-    } catch (error) {
-      conflict = error.status === 409;
-      note(error.message); status('Unsaved edits');
+    // Drain subsequent edits in revision order. A reverted draft needs
+    // its own write if the server just accepted the intermediate text.
+    while (dirty() && !conflict && !busy && !advancedInvalid) {
+      const snapshot = structuredClone(draft);
+      try {
+        status('Saving…');
+        const response = await api('/api/book', 'PUT', { sha, revision, draft: snapshot });
+        revision = response.revision; saved = snapshot; note('');
+      } catch (error) {
+        conflict = error.status === 409;
+        note(error.message); status(conflict ? 'Review needed' : 'Unsaved edits');
+        return;
+      }
     }
+    if (!advancedInvalid && !conflict) status(dirty() ? 'Unsaved edits' : 'Saved');
   })();
-  await saving; saving = null;
-  if (!same(draft, snapshot) && !conflict) changed();
+  try { await saving; } finally { saving = null; }
 }
 const expandedPages = new Set();
 const librarySectionOpen = { tags: new Map(), conditions: new Map() };
@@ -282,7 +293,7 @@ function chapterSettings() {
     const heading = '# ' + item.title;
     if (item.body === heading || item.body.startsWith(heading + '\n')) item.body = '# ' + title + item.body.slice(heading.length);
     item.title = title;
-    dialog.close(); render(); if (dirty()) changed();
+    dialog.close(); render(); changed();
   };
   name.setCustomValidity('');
   name.oninput = () => name.setCustomValidity('');
@@ -539,7 +550,7 @@ by('create').onclose=()=>{
   selected=id;mode='edit';by('find').value='';if(contentsDialog.open)contentsDialog.close();render();changed();
 };
 by('export').onclick=()=>{if(!draft)return;const url=URL.createObjectURL(new Blob([JSON.stringify({format:'mutts-rulebook-draft/1',draft},null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download='mutts-rulebook-draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-by('reload').onclick=()=>{if((!dirty()&&!advancedInvalid)||confirm('Replace local edits with the saved draft?'))locked(async()=>{if(saving)await saving;await open();advancedInvalid=false;});};
+by('reload').onclick=()=>{if(!pendingEdits()||confirm('Replace local edits with the saved draft?'))locked(async()=>{if(saving)await saving;await open();advancedInvalid=false;});};
 by('restore').onclick=()=>{if(!draft||!confirm('Replace your private draft with the published version?'))return;locked(async()=>{if(saving)await saving;await api('/api/restore','POST',{revision});advancedInvalid=false;await open();});};
 by('import').onclick=()=>by('file').click();
 by('file').onchange=()=>locked(async()=>{
@@ -549,11 +560,14 @@ by('file').onchange=()=>locked(async()=>{
   if(saving)await saving;
   await api('/api/book','PUT',{revision,sha,draft:backup.draft});advancedInvalid=false;await open();
 });
-window.addEventListener('beforeunload',event=>{if(dirty()||advancedInvalid)event.preventDefault();});
+window.addEventListener('beforeunload',event=>{
+  if(pendingEdits()){event.preventDefault();event.returnValue=true;}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden && dirty())void save();});
 window.addEventListener('online',()=>{if(dirty()&&!conflict)save();});
 window.addEventListener('focus',async()=>{
   if(!draft||busy||saving||dirty()||advancedInvalid||by('settings').open)return;
   const was=revision;
-  try{const state=await api('/api/book');if(was===revision&&!dirty()&&!advancedInvalid&&!busy&&!by('settings').open&&(revision!==state.revision||published.sha!==state.published.sha)){accept(state);render();}}catch(e){note(e.message);}
+  try{const state=await api('/api/book');if(was===revision&&!pendingEdits()&&!busy&&!by('settings').open&&(revision!==state.revision||published.sha!==state.published.sha)){accept(state);render();}}catch(e){note(e.message);}
 });
 await locked(async()=>{catalog=await api('/api/catalog');await open();});

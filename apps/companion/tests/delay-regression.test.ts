@@ -497,3 +497,136 @@ test('A departed caster with no eligible deferred target can finish without choo
   })
   assert.equal(b.review!.former!.length, 0)
 })
+
+// SRD 43 · If Success / If Failure qualify the relevant effects independently.
+test('Former caster · Fire succeeds, Compel fails and only the failed Bane triggers', () => {
+  const { a, b, room, skill, pay, remove, watcher } = encounter()
+  const damage = tag('damage.fire')
+  skill.tags.push(tag('effect.attack'), damage)
+  b.play!.root.effects = [
+    {
+      id: crypto.randomUUID(),
+      kind: 'Boon',
+      name: 'Reduce Bane',
+      current: 90,
+      source: 'Spell',
+      active: true,
+      static: false,
+      baseline: null,
+      catalog: { ...conditionPin, definitionId: 'condition.boon.reduce-bane' },
+    },
+  ]
+  applyCommand(room, 'gm', { ...pay, damageId: damage.id })
+  remove(a.id)
+  const key = b.review!.former![0].key,
+    task = { type: 'turn-task' as const, id: b.id, key, round: room.round }
+  applyCommand(room, 'gm', { ...task, revision: b.revision, action: 'release-former', targets: [] })
+  const item = dueFormer(b)[0]
+  assert.equal(item.kind, 'skill')
+  const results = formerResults(room, item)
+  assert.deepEqual(
+    results.map((r) => r.success),
+    [true, false],
+  )
+  assert.equal(results[0].final - results[1].final, 90)
+  applyCommand(room, 'gm', {
+    ...task,
+    revision: b.revision,
+    action: 'complete',
+    recipients: [b.id],
+    failedEffects: [results[1].key],
+  })
+  assert.deepEqual(b.review!.formerEvents![0].outcomes, { success: [b.id], failure: [b.id] })
+  for (const outcome of ['success', 'failure']) {
+    const probe = {
+      ...watcher,
+      tags: [tag('trigger.on-bane'), tag('restriction.if-' + outcome), tag('range.self-only')],
+    }
+    assert.equal(reactionEvents(room.actors, room.round, probe, b.id).length, outcome === 'failure' ? 1 : 0)
+  }
+})
+
+test('Former Remove checks the bound group again, including after Interpose', () => {
+  const { a, b, room, skill, pay, remove, add } = encounter()
+  const guard = add('guard')
+  skill.tags[1] = tag('effect.remove-bane')
+  const blind = {
+    id: crypto.randomUUID(),
+    kind: 'Bane' as const,
+    name: 'Blind',
+    current: 8,
+    source: 'Spell',
+    active: true,
+    static: false,
+    baseline: null,
+    catalog: { ...conditionPin, definitionId: 'condition.bane.blind' },
+  }
+  b.play!.root.effects = [blind]
+  applyCommand(room, 'gm', { ...pay, picks: [{ target: b.id, group: conditionKey(blind) }] })
+  remove(a.id)
+  const holder = room.actors.find((actor) => actor.id === room.turn)!
+  const task = {
+    type: 'turn-task' as const,
+    id: holder.id,
+    key: holder.review!.former![0].key,
+    round: room.round,
+  }
+  applyCommand(room, 'gm', { ...task, revision: holder.revision, action: 'release-former', targets: [] })
+  const item = dueFormer(holder)[0]
+  assert.equal(item.kind, 'skill')
+  assert.equal(formerResults(room, item)[0].success, true)
+  const redirected = structuredClone(item)
+  redirected.use.removal!.targets = [guard.id]
+  redirected.use.removal!.pending![0].target = guard.id
+  assert.equal(formerResults(room, redirected)[0].missing, true)
+  b.play!.root.effects = []
+  assert.equal(formerResults(room, item)[0].missing, true)
+  applyCommand(room, 'gm', {
+    ...task,
+    revision: holder.revision,
+    action: 'complete',
+    recipients: [b.id],
+    failedEffects: [],
+  })
+  assert.deepEqual(holder.review!.formerEvents![0].outcomes, { success: [], failure: [b.id] })
+})
+
+for (const former of [false, true])
+  test('No target · after-resolution failure without a fictional recipient · former ' + former, () => {
+    const { room, a, b, pay, skill, remove, watcher, release } = encounter()
+    skill.tags.push(tag('restriction.if-target-defeated'))
+    applyCommand(room, 'gm', { ...pay, targets: [], timing: { ...pay.timing, deferred: true } })
+    if (former) {
+      remove(a.id)
+      applyCommand(room, 'gm', {
+        type: 'turn-task',
+        id: b.id,
+        key: b.review!.former![0].key,
+        round: room.round,
+        revision: b.revision,
+        action: 'release-former',
+        targets: [],
+      })
+    } else applyCommand(room, 'gm', release)
+    const failure = {
+      ...watcher,
+      tags: [
+        tag('trigger.on-attack'),
+        tag('restriction.if-failure'),
+        tag('unique.dynamic'),
+        tag('range.self-only'),
+      ],
+    }
+    const events = reactionEvents(room.actors, room.round, failure, b.id)
+    assert.equal(events.length, 1)
+    assert.deepEqual(events[0].trigger.recipients, [])
+    assert.equal(events[0].trigger.targetlessFailure, true)
+    assert.equal(reactionEvents(room.actors, room.round, watcher, b.id).length, 0)
+    b.sheet!.skills = [failure]
+    b.play!.root.ap = 3
+    const [offer] = responses(room.actors, room.round)
+    assert.equal(offer.stage, 'After Resolution')
+    assert.deepEqual(offer.targets, [b.id])
+    failure.tags.push(tag('restriction.recipient-only'))
+    assert.equal(responses(room.actors, room.round).length, 0)
+  })

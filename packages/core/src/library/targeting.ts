@@ -16,6 +16,7 @@ export interface TargetFacts {
   removed?: boolean
 }
 export type Trigger = { source: string; recipients: string[]
+  targetlessFailure?: true
   initial?: number
   outcomes?: { success: string[]; failure: string[] }
   innateChain?: string[]
@@ -71,8 +72,12 @@ export function targeting(
   const positions = new Map(rows.map(t => [
     t.key, (t.coverage ?? (t.zone ? [t.zone] : [])).filter(z => inRange(t.key === source.key, z)),
   ]))
+  // A failed release has a source but no recipient. Source and Dynamic
+  // responses still have to satisfy their own restrictions.
+  const targetless = trigger?.targetlessFailure && !trigger.recipients.length
   const triggerProblem = trigger && (!conditions(trigger.source,'restriction.if-source-x') ||
-    !trigger.recipients.some(qualified)) ? 'Trigger Condition Required' : ''
+    (targetless ? has('restriction.if-recipient-x') || has('restriction.recipient-only') || has('restriction.if-success')
+      : !trigger.recipients.some(qualified))) ? 'Trigger Condition Required' : ''
   function reason(t: TargetFacts) {
     const self = source.key === t.key
     if (triggerProblem) return triggerProblem

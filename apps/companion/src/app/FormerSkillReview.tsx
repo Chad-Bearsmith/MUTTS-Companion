@@ -47,7 +47,10 @@ export function FormerSkillReview({
   const recipients = formerRecipients(room, current)
   const missing = !impossible && use.options.some(needsCompulsion)
   const held = use.useId && heldEvent(room.actors, room.round, use.useId, room.zones)
-  const results = formerResults(room, current).map((r) => ({ ...r, success: outcomes[r.id] ?? r.success }))
+  const results = formerResults(room, current).map((r) => ({
+    ...r,
+    success: !r.missing && (outcomes[r.key] ?? r.success),
+  }))
   function submit() {
     if (!send) return
     report('')
@@ -65,7 +68,7 @@ export function FormerSkillReview({
             ...base,
             action: 'complete',
             recipients: recipients.ids,
-            failed: results.filter((r) => !r.success).map((r) => r.id),
+            failedEffects: results.filter((r) => !r.success).map((r) => r.key),
           },
     ).catch((e) => report(e.message))
   }
@@ -151,15 +154,15 @@ export function FormerSkillReview({
         <>
           <small>Resolve the original roll with the GM.</small>
           {results.map((r) => (
-            <div className="pr-pair" key={r.id}>
+            <div className="pr-pair" key={r.key}>
               <span>
-                {r.name} · {r.breakdown ?? r.final + ' FDoS'}
+                {r.name} · {r.missing ? 'Missing condition' : r.final + ' FDoS'}
               </span>
               <select
                 aria-label={r.name + ' Outcome'}
-                disabled={busy || !send || !!held}
+                disabled={busy || !send || !!held || r.missing}
                 value={r.success ? 'Success' : 'Failure'}
-                onChange={(e) => record({ ...outcomes, [r.id]: e.target.value === 'Success' })}
+                onChange={(e) => record({ ...outcomes, [r.key]: e.target.value === 'Success' })}
               >
                 <option>Success</option>
                 <option>Failure</option>

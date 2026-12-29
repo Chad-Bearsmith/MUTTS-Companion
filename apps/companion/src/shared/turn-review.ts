@@ -62,7 +62,7 @@ export type TaskCommand = { type: 'turn-task'; id: string; revision: number; rou
   | { action: 'deploy'; choice: ActivationChoice; placement: Placement }
   | { action: 'pass'; key: string }
   | ({action:'release-former';key:string} & FormerChoices)
-  | { action: 'complete'; key: string; failed?:string[]; recipients?: string[]; entry?: RollEntry; difficulty?: number }
+  | { action: 'complete'; key: string; failed?:string[]; failedEffects?:string[]; recipients?: string[]; entry?: RollEntry; difficulty?: number }
 )
 export type Advance = { type: 'advance'; fulfilled?: string[] }
 export function allies(a: OrderActor, b: OrderActor) {
@@ -403,7 +403,8 @@ export function complete(room: Order, cmd: TaskCommand) {
       throw new Error('Review the delayed Skill.')
     const released=releaseFormer(room,item,cmd)
     if(released.use.result?.title==='Failed'){
-      save(a,p=>p,{...a.review,former:queue.filter(d=>d!==item)})
+      const event={...released,outcomes:{success:[],failure:[]}}
+      save(a,p=>p,{...a.review,former:queue.filter(d=>d!==item),formerEvents:[...a.review?.formerEvents??[],event]})
       return begin(room)
     }
     return save(a,p=>p,{...a.review,former:[released,...queue.filter(d=>d!==item)]})
@@ -495,11 +496,20 @@ export function complete(room: Order, cmd: TaskCommand) {
         if(pendingReaction(room.actors,item.use.useId))throw new Error('Resolve the pending Reaction first.')
         requireResponses(room.actors,room.round,item.use.useId,room.zones)
         const {ids,unavailableIds}=formerRecipients(room,item)
-        const failed=cmd.failed??formerResults(room,item).filter(r=>!r.success).map(r=>r.id)
-        if(!Array.isArray(failed)||failed.some(id=>!ids.includes(id)))throw new Error('Review the outcomes.')
-        const outcomes={success:ids.filter(id=>!failed.includes(id)),failure:[...failed,...unavailableIds]}
+        const rows=formerResults(room,item)
+        const {failed,failedEffects}=cmd
+        if(failed!==undefined && (!Array.isArray(failed)||failed.some(id=>!ids.includes(id))) ||
+          failedEffects!==undefined && (!Array.isArray(failedEffects)||failedEffects.some(key=>!rows.some(r=>r.key===key))))
+          throw new Error('Review the outcomes.')
+        const effects=rows.map(row=>({target:row.id,keys:row.keys,
+          failed:!!row.missing || (failedEffects?.includes(row.key) ?? failed?.includes(row.id) ?? !row.success)}))
+        for(const target of unavailableIds)effects.push({target,keys:item.use.eventTags??[],failed:true})
+        const outcomes={
+          success:ids.filter(id=>effects.some(e=>e.target===id&&!e.failed)),
+          failure:[...new Set(effects.filter(e=>e.failed).map(e=>e.target))],
+        }
         const use={...item.use,result:{title:'Resolved',detail:'Recorded by GM'}}
-        formerEvents=[...formerEvents??[],{...item,use,outcomes}]
+        formerEvents=[...formerEvents??[],{...item,use,outcomes,effects}]
       }
     }
     if (item.kind === 'effect') {

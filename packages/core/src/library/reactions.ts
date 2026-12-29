@@ -55,7 +55,7 @@ export function acceptsEvent(skill: Skill, self: string, event: Trigger, sourceS
   if (ids.has('restriction.if-initial-success') && !(event.initial !== undefined && event.initial >= 0) ||
       ids.has('restriction.if-initial-failure') && !(event.initial !== undefined && event.initial < 0) ||
       ids.has('restriction.if-success') && !event.outcomes?.success.length ||
-      ids.has('restriction.if-failure') && !event.outcomes?.failure.length) return false
+      ids.has('restriction.if-failure') && !event.targetlessFailure && !event.outcomes?.failure.length) return false
   let matches = false
   for (const { id, tag } of linked(skill)) {
     if (id === 'restriction.reactive' && own || id === 'restriction.self-active' && !own ||

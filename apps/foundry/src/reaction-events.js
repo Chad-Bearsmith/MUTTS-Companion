@@ -34,7 +34,7 @@ export async function reactionEvent(message, rows = reactionScene()) {
   const { movement, rollCard: roll } = message.flags?.mutts ?? {}
   if (!movement && (!roll || !roll.declaredTargets?.length && !roll.eventTags || rollExpired(roll))) return
   if (roll && (outstanding(message,roll) || roll.criticalChoiceRequired&&!roll.criticalChoice)) return
-  if (roll?.delay && (!roll.delay.released || roll.delay.noEligibleTargets)) return
+  if (roll?.delay && !roll.delay.released) return
   const {tokens,origin}=eventParticipants(rows,movement,roll)
   if (!origin) return
   if(movement?.cancelled)return
@@ -49,6 +49,11 @@ export async function reactionEvent(message, rows = reactionScene()) {
       recipients: [origin.token],
       label: origin.label + ' · Move ' + movement.from + ' → ' + movement.end,
     }
+  if(roll.delay?.noEligibleTargets)return {
+    source:origin.token, recipients:[], pending:[], targetlessFailure:true,
+    initial:roll.degrees, outcomes:{success:[],failure:[]},
+    label:origin.label+' · '+roll.name+' · Failed · No eligible targets',
+  }
   const selections=message.flags.mutts.selectedRecipients
   const declared = new Set(selections?Object.keys(selections).filter(id=>selections[id]):roll.declaredTargets)
   const recipients = []
@@ -244,7 +249,7 @@ export async function correctionLinks(message,roll,removed,added,scene=reactionS
 // qualified participants without putting private UUIDs or labels onto chat.
 export async function freezeTrigger(message,event){
   const ids=keys=>Promise.all(keys.map(k=>selectionId(message,k)))
-  return {source:await selectionId(message,event.source),recipients:await ids(event.recipients),
+  return {...(event.targetlessFailure&&{targetlessFailure:true}),source:await selectionId(message,event.source),recipients:await ids(event.recipients),
     ...(event.outcomes&&{outcomes:{success:await ids(event.outcomes.success),failure:await ids(event.outcomes.failure)}})}
 }
 export async function thawTrigger(message,snapshot,scene=reactionScene()){
@@ -253,6 +258,6 @@ export async function thawTrigger(message,snapshot,scene=reactionScene()){
   // Unavailable participants aren't selectable. Keep their event identity for
   // source-only/recipient-only qualifications without revealing their names.
   const key=id=>names.get(id)??'unavailable/'+id
-  return {source:key(snapshot.source),recipients:snapshot.recipients.map(key),
+  return {...(snapshot.targetlessFailure&&{targetlessFailure:true}),source:key(snapshot.source),recipients:snapshot.recipients.map(key),
     ...(snapshot.outcomes&&{outcomes:{success:snapshot.outcomes.success.map(key),failure:snapshot.outcomes.failure.map(key)}})}
 }

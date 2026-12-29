@@ -244,32 +244,78 @@ test('chapter draft preserves unfinished bold and offers context-specific catalo
   } finally { await browser.close(); }
 });
 
+async function openEditor(page, beforeReply) {
+  const tags = json('../../packages/data/tags/unique.json');
+  const conditions = json('../../packages/data/conditions/reference.json').conditions;
+  const catalog = { tagCategories:['Unique'], conditionKinds:['Bane','Boon'],
+    tags:Object.fromEntries(tags.map(definition => [definition.id,{definition,file:'tags/unique.json'}])),
+    conditions:Object.fromEntries(conditions.map(c => [c.id,c])) };
+  const original = { chapters, tags:{}, conditions:{} };
+  let draft = structuredClone(original), revision = 1;
+  await page.route('https://editor.test/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/catalog') return route.fulfill({json:catalog});
+    if (path === '/api/book') {
+      if (route.request().method() === 'PUT') {
+        const update=route.request().postDataJSON();
+        assert.equal(update.revision,revision);
+        draft = update.draft;
+        await beforeReply?.(revision);
+        return route.fulfill({json:{revision:++revision}});
+      }
+      return route.fulfill({json:{draft,revision,sha:'test',published:{draft:original,sha:'test',edition:13,rulesRevision:release.rulesRevision}}});
+    }
+    const file = { '/':'editor.html', '/author.js':'generated/author.js.txt', '/desktop-layout.css':'generated/desktop-layout.css.txt',
+      '/preview':'reader.html', '/preview.js':'generated/reader.js.txt', '/preview.css':'generated/reader.css.txt' }[path];
+    return file ? route.fulfill({body:readFileSync(local(file)),contentType:path==='/'||path==='/preview'?'text/html':path.endsWith('.js')?'text/javascript':'text/css'}) : route.fulfill({status:404});
+  });
+  await page.goto('https://editor.test/');
+  await page.locator('#bodyText').waitFor();
+  return {tags, conditions, saved:()=>draft, revision:()=>revision};
+}
+
+test('Undo a chapter rename and guard the tab while an earlier edit is saving', async () => {
+  const browser = await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH});
+  const held = Promise.withResolvers();
+  try {
+    const page = await browser.newPage({viewport:{width:360,height:800}});
+    const book = await openEditor(page, revision=>revision===1 ? held.promise : undefined);
+    const body = page.locator('#bodyText');
+    const original = await body.inputValue();
+    await page.evaluate(()=>{
+      const by=id=>document.getElementById(id);
+      by('chapterSettings').click();
+      const old=by('chapterName').value;
+      by('chapterName').value=old+' edited';
+      by('settingsForm').requestSubmit();
+      by('chapterSettings').click();
+      by('chapterName').value=old;
+      by('settingsForm').requestSubmit();
+    });
+    assert.equal(await page.locator('#state').innerText(),'Saved');
+    assert.equal(book.revision(),1);
+    await body.click();
+    await Promise.all([page.waitForRequest(r=>r.method()==='PUT'),body.fill(original+' first')]);
+    await body.fill(original);
+    assert.equal(await page.locator('#state').innerText(),'Unsaved edits');
+    const blocked=()=>page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true})));
+    assert.equal(await blocked(),true);
+    const restored=page.waitForResponse(r=>r.request().method()==='PUT' &&
+      r.request().postDataJSON().revision===2);
+    held.resolve();
+    await restored;
+    await page.locator('#state:text-is("Saved")').waitFor();
+    assert.equal(book.revision(),3);
+    assert.equal(book.saved().chapters[0].body,original);
+    assert.equal(await blocked(),false);
+  } finally {held.resolve();await browser.close();}
+});
+
 test('catalog removals can be canceled, saved, reopened and reviewed', async () => {
   const browser = await chromium.launch({ executablePath: process.env.MUTTS_CHROMIUM_PATH });
   try {
     const page = await browser.newPage({viewport:{width:1024,height:768}});
-    const tags = json('../../packages/data/tags/unique.json');
-    const conditions = json('../../packages/data/conditions/reference.json').conditions;
-    const catalog = { tagCategories:['Unique'], conditionKinds:['Bane','Boon'],
-      tags:Object.fromEntries(tags.map(definition => [definition.id,{definition,file:'tags/unique.json'}])),
-      conditions:Object.fromEntries(conditions.map(c => [c.id,c])) };
-    const original = { chapters, tags:{}, conditions:{} };
-    let draft = structuredClone(original), revision = 1;
-    await page.route('https://editor.test/**', async route => {
-      const path = new URL(route.request().url()).pathname;
-      if (path === '/api/catalog') return route.fulfill({json:catalog});
-      if (path === '/api/book') {
-        if (route.request().method() === 'PUT') {
-          draft = route.request().postDataJSON().draft;
-          return route.fulfill({json:{revision:++revision}});
-        }
-        return route.fulfill({json:{draft,revision,sha:'test',published:{draft:original,sha:'test',edition:13,rulesRevision:release.rulesRevision}}});
-      }
-      const file = { '/':'editor.html', '/author.js':'generated/author.js.txt', '/desktop-layout.css':'generated/desktop-layout.css.txt',
-        '/preview':'reader.html', '/preview.js':'generated/reader.js.txt', '/preview.css':'generated/reader.css.txt' }[path];
-      return file ? route.fulfill({body:readFileSync(local(file)),contentType:path==='/'||path==='/preview'?'text/html':path.endsWith('.js')?'text/javascript':'text/css'}) : route.fulfill({status:404});
-    });
-    await page.goto('https://editor.test/');
+    const {tags,conditions,saved}=await openEditor(page);
     for (const [key, item, kind] of [
       ['tags',tags.find(t => t.id === 'unique.stunt'),'Tag'],
       ...['Bane','Boon'].map(kind => ['conditions',conditions.find(c => c.kind === kind),kind]),
@@ -285,7 +331,7 @@ test('catalog removals can be canceled, saved, reopened and reviewed', async () 
       assert.equal(await entry.count(),1);
       page.once('dialog',d => d.accept());
       await Promise.all([page.waitForResponse(r=>r.request().method()==='PUT'),remove.click()]);
-      assert.equal(draft[key][item.id],null);
+      assert.equal(saved()[key][item.id],null);
       assert.equal(await entry.count(),0);
       await page.reload();
       await page.locator('#bodyText').waitFor();

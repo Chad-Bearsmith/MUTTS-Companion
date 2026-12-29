@@ -81,7 +81,7 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
       const skills = owner?.entity?.skills ?? actor.sheet.skills
       for (const use of entityPlay(actor.play, owner?.id).skillUses ?? []) {
         if (!use.useId || !use.roll || (use.eventRound??use.round) !== round || use.combat?.delay || use.removal?.delay) continue
-        if(use.result?.title==='Failed' && !use.declared?.length)continue
+        const targetlessFailure=use.result?.title==='Failed' && !use.declared?.length
         if(actor.review?.closedEvents?.includes(use.useId))continue
         const current=interposed(actors,use,source)
         // A mixed Skill has one trigger. The combat order excludes Environmental
@@ -95,9 +95,10 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
           ...(current.removal?.targets ?? []),
           ...(current.removalOutcomes ?? []).map(r => r.target),
         ])]
-        const recipients=targets?.length?targets:[source]
+        const recipients=targetlessFailure?[]:targets.length?targets:[source]
         if(pendingReaction(actors,use.useId,all)) continue
         const trigger:Trigger={source,recipients,initial:use.roll.degrees}
+        if(targetlessFailure)trigger.targetlessFailure=true
         if(use.result){
           const rows=use.combat?.resolved?.filter(r=>r.mode==='apply')??[]
           const removals=use.removalOutcomes??[]
@@ -134,6 +135,8 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
     const recipients=[...new Set([...(active.combat?.remaining??[]),...(active.removal?.targets??[])])]
     const trigger:Trigger={source,recipients:recipients.length?recipients:active.declared??[],initial:use.roll.degrees}
     if(item.outcomes)trigger.outcomes=item.outcomes
+    if(item.effects)trigger.effects=item.effects
+    if(use.result?.title==='Failed'&&!trigger.recipients.length)trigger.targetlessFailure=true
     if(acceptsEvent(skill,self,trigger,use.id,use.eventTags??[]))
       events.push({id:use.useId,label,trigger:relevantEvent(skill,trigger)})
   }

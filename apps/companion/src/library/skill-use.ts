@@ -143,6 +143,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     ...(round && declared?.length && {declared:[...declared]}),
     ...(reactionTrigger && (combat?.delay?.deferred||removal?.delay?.deferred) && {reactionTrigger:{
       source:reactionTrigger.source,recipients:reactionTrigger.recipients,
+      ...(reactionTrigger.targetlessFailure&&{targetlessFailure:true}),
       ...(reactionTrigger.outcomes&&{outcomes:reactionTrigger.outcomes}),
     }}),
     ...((combat?.delay?.deferred||removal?.delay?.deferred)&&{deferredTags:skill.tags.filter(t=>['Range','Restriction','Unique','Effect'].includes(t.category??'')).map(t=>{const tag={...t};Reflect.deleteProperty(tag,'stuntPrice');return tag})}),...(dueWhen&&{dueWhen}), ...(turns && {turnsLeft:Number(turns[1])}), rollMode, paymentReceipt, ...(useId && {useId,sequence:(prior?.sequence ?? (prior ? 1 : 0))+1}),

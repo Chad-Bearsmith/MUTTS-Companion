@@ -229,6 +229,11 @@ function bindEffect(row: ReturnType<typeof calculate>, recipient: Recipient, fie
 }
 
 // All effects read the same pre-application state (Skill Rules, Order of Operations).
+// Use identical Trigger Tag keys for live resolution and former Initiative slots.
+export function outputKeys(combat: CombatDeclaration, effect: Output) {
+  return effectKeys(effect.kind,outputName(effect),combat.modifiers?.find(m=>m.id===effect.id)?.names)
+}
+
 export function previewUse(use: PaidSkillUse, recipient: Recipient, self: string, input: ResolutionInput) {
   const combat = use.combat!
   const play = resolveCorePlay(recipient.sheet.play ?? emptyPlay(), recipient.sheet.sheet!)
@@ -296,8 +301,7 @@ export function resolveUse(
     const rows = results.map((r) => r.row)
     const link = reactionFinal(input.fdos,use.roll)
     primaryFinal=rows[0]?.fdos??final?.fdos??link
-    const effects=rows.map(row=>({keys:effectKeys(row.effect.kind,outputName(row.effect),
-      combat.modifiers?.find(m=>m.id===row.effect.id)?.names),failed:row.failed}))
+    const effects=rows.map(row=>({keys:outputKeys(combat,row.effect),failed:row.failed}))
     if(final)effects.push({keys:['move'],failed:final.failed})
     if(linkKind(use.eventTags))effects.push({keys:use.eventTags!.filter(k=>['defend','oppose','support'].includes(k)),failed:link<0||!!use.roll?.choice&&use.roll.degrees<0})
     outcome={effects,success:effects.some(e=>!e.failed),failure:effects.some(e=>e.failed),...(linkKind(use.eventTags)&&{link})}

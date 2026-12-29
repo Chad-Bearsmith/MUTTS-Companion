@@ -5,9 +5,9 @@ import type { Order, OrderActor } from './model.ts'
 import { availableTarget } from '../library/combat-targets.ts'
 import { position, side } from './movement.ts'
 import { availableSkills } from '@mutts/core/library/shared-skills'
-import { reactionFinal, reactionTotals } from '@mutts/core/library/reactions'
-import { previewUse, failDeferred, releaseDelayed } from '../library/fdos.ts'
-import { releaseRemoval, type Picks } from '../library/removal-declaration.ts'
+import { linkKind, reactionFinal, reactionTotals } from '@mutts/core/library/reactions'
+import { outputKeys, outputName, previewUse, failDeferred, releaseDelayed } from '../library/fdos.ts'
+import { removalTarget, releaseRemoval, type Picks } from '../library/removal-declaration.ts'
 import type { Skill } from '@mutts/core/domain/sheet'
 import { eligibility, interposed, reactionLinks, receipts } from './targets.ts'
 
@@ -26,6 +26,7 @@ export type FormerDelay = Slot & {
         use: PaidSkillUse
         recipients: string[]
         indefinite?: boolean
+        effects?: { target: string; keys: string[]; failed: boolean }[]
         outcomes?: { success: string[]; failure: string[] }
         fn?: 'Reaction' | 'Action' | 'Expertise'
         side?: 'Character' | 'Enemy'
@@ -73,33 +74,77 @@ export function formerResults(room: Order, item: FormerSkill) {
   const { roll } = use
   const recipients = formerRecipients(room, item)
   const links = reactionLinks(room.actors, use, source)
-  return recipients.ids.map((id, i) => {
+  return recipients.ids.flatMap((id, i) => {
     const { opposing, support } = reactionTotals(links, id)
     const degrees = roll?.degrees ?? 0
     const fdos = (roll?.weak && degrees > 0 ? Math.ceil(degrees / 2) : degrees) + support - opposing
+    const final = reactionFinal(fdos, roll)
+    const success = final >= 0 && !(roll?.choice && roll.degrees < 0)
     const name = recipients.active[i]
     const [root, child] = id.split('/')
     const sheet = room.actors.find((a) => a.id === root)
     const owner = sheet?.sheet?.skills.find((s) => s.id === child)
+    const effects: {
+      key: string
+      label: string
+      keys: string[]
+      final: number
+      success: boolean
+      missing?: boolean
+    }[] = []
     if (sheet?.sheet && use.combat?.remaining.includes(id)) {
       const target = { key: id, name, sheet, owner: owner?.function === 'Independent' ? owner : undefined }
       const preview = previewUse(use, target, source, { target: id, mode: 'apply', fdos, bindings: {} })
-      const effects = preview.results.map((r) => r.row)
-      if (preview.final) effects.push(preview.final)
-      if (effects.length)
-        return {
-          id,
-          name,
-          final: effects[0].fdos,
-          success: effects.some((e) => !e.failed),
-          breakdown:
-            new Set(effects.map((e) => e.fdos)).size > 1
-              ? effects.map((e) => e.effect.name + ' ' + e.fdos + ' FDoS').join(' · ')
-              : undefined,
-        }
+      for (const { row } of preview.results)
+        effects.push({
+          key: row.effect.id,
+          label: outputName(row.effect),
+          keys: outputKeys(use.combat, row.effect),
+          final: row.fdos,
+          success: !row.failed,
+        })
+      if (preview.final)
+        effects.push({
+          key: 'move',
+          label: 'Move',
+          keys: ['move'],
+          final: preview.final.fdos,
+          success: !preview.final.failed,
+        })
+      const link = linkKind(use.eventTags)
+      if (link)
+        effects.push({
+          key: 'link',
+          label: link === 'support' ? 'Support' : 'Opposition',
+          keys: use.eventTags!.filter((k) => ['defend', 'oppose', 'support'].includes(k)),
+          final,
+          success,
+        })
     }
-    const final = reactionFinal(fdos, roll)
-    return { id, name, final, success: final >= 0 && !(roll?.choice && roll.degrees < 0) }
+    // Interpose can change the recipient but never the declared group.
+    if (use.removal?.targets.includes(id)) {
+      const groups = removalTarget(id, use.removal, room.actors, room.zones ?? [])?.groups ?? []
+      const picks = use.removal.pending?.filter((p) => p.target === id)
+      for (const pick of picks ?? [undefined]) {
+        const missing = pick ? !groups.some((g) => g.key === pick.group) : !groups.length
+        effects.push({
+          key: 'remove/' + (pick?.group ?? ''),
+          label: pick ? 'Remove ' + pick.name : use.removal.label,
+          keys: (use.eventTags ?? []).filter((k) => k.startsWith('remove')),
+          final,
+          success: success && !missing,
+          missing,
+        })
+      }
+    }
+    if (!effects.length)
+      effects.push({ key: 'skill', label: 'Skill', keys: use.eventTags ?? [], final, success })
+    return effects.map((e) => ({
+      ...e,
+      id,
+      key: JSON.stringify([id, e.key]),
+      name: effects.length > 1 ? name + ' · ' + e.label : name,
+    }))
   })
 }
 

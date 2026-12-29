@@ -11,6 +11,7 @@ export { matchesIncoming, matchesUse } from '@mutts/core/library/flaw-events'
 
 // A mixed, incomplete or private resolution does not establish a single Skill-wide outcome.
 export function skillOutcome(roll,results,complete){
+  if(roll.delay?.released && roll.delay.noEligibleTargets)return 'failure'
   if(roll.tableOutcome)return ['Success','Failure'].includes(roll.tableOutcome)?roll.tableOutcome.toLowerCase():undefined
   if(!roll.effects?.length)return Number.isFinite(roll.degrees)?(roll.degrees<0?'failure':'success'):undefined
   if(!complete || !results.length)return
