@@ -305,3 +305,31 @@ test('Player placement without a GM stops before Zone selection and cannot submi
   await pending
   assert.equal(writes.length,0)
 })
+
+test('Transferable preserves removal, deployment and recovery state across owners',async t=>{
+  const {transferPlacement,transferAvailable}=await import('../src/reward-transfer.js')
+  const {summonLock}=await import('../src/independent-token.js')
+  const {child,combat,entry,prior}=deployed(t)
+  const to={getFlag:()=> 'new-owner'}
+  class ForcedDeletion {}
+  globalThis.foundry.data={operators:{ForcedDeletion}}
+  const before={},after={},key='flags.mutts.placements.test.children.'+entry.id
+  for (const zone of [3,null]) {
+    prior.children[entry.id]=zone
+    transferPlacement(child,{},to,[combat],before,after)
+    assert.ok(before[key] instanceof ForcedDeletion)
+    assert.equal(after[key],zone)
+    assert.equal(transferAvailable(child,[combat]),zone!==null)
+  }
+  assert.equal(summonLock(child),undefined)
+  const lock={revision:'initial',combat:'test'}
+  child.getFlag=(_,k)=>k==='recoveryLock'?lock:undefined
+  const copy={flags:{mutts:{recoveryLock:lock}}}
+  transferPlacement(child,copy,to,[combat],before,after)
+  assert.deepEqual(copy.flags.mutts.recoveryLock,{revision:'new-owner',combats:['test']})
+  assert.match(summonLock(child),/cannot recover/)
+  const raw=JSON.parse(child.system.portable)
+  raw.entry.tags.push(tag('independent.revive'))
+  child.system.portable=JSON.stringify(raw)
+  assert.equal(summonLock(child),undefined)
+})

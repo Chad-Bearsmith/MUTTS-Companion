@@ -1,8 +1,9 @@
+import { bareName } from '@mutts/core/domain/bound-name'
 import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import { entityPlay } from '@mutts/core/domain/play'
 import { gameplayBackup, adjusted, currentScope, defeatIssue } from './play.js'
-import { entryCard, universalRoll } from './sheet-model.js'
+import { entryCard } from './sheet-model.js'
 import { readItem, reference } from './exchange.ts'
 import { evaluateSkillRoll, markCritical, cardData } from './roll.js'
 import { rollProfile } from './chat-card.js'
@@ -26,7 +27,6 @@ export function contributions(actor,context='ordinary') {
   function add(key,label,value,doc=actor,mark=actor) {
     if (Number.isSafeInteger(value.total)) options.push({key,label,value,doc,mark})
   }
-  for (const id of play.root.defeated ? ['health'] : ['health','stamina']) add(id,id==='health'?'Health':'Stamina',universalRoll(sheet,play.root,id,context))
   function collect(owner,doc=actor) {
     const state = entityPlay(play,owner?.id)
     // Contributing to a group check is voluntary, never an Automatic Reaction.
@@ -34,25 +34,33 @@ export function contributions(actor,context='ordinary') {
     const prefix = owner ? owner.name+' · ' : ''
     const skills = availableSkills(sheet.skills,owner)
     const expended = owner ? lostRewards(reference,skills,state) : lost
+    const first = options.length
     for (const skill of skills) {
       if (expended.has(skill.id) || lost.has(skill.id)) continue
-      if (['Passive','Independent'].includes(skill.function)) continue
+      if (skill.function !== 'Expertise') continue
       const card = entryCard(skill,skill.id,{sheet,state,editable:true})
       if (!card.rollable) continue
       const mark = owner && owner.entity?.skills.some(s => s.id===skill.id) ? doc : actor
       const value = card.inspect(context)
       if (mark !== doc) value.profile = rollProfile(skill,{...state,improvement:play.root.improvement},sheet.sheetType)
-      add(JSON.stringify([owner?.id,skill.id]),prefix+skill.name,value,doc,mark)
+      add(JSON.stringify([owner?.id,skill.id]),skill.name,value,doc,mark)
     }
+    // Only eligible names within the same Character or Independent can collide.
+    const groups = new Map()
+    for (const option of options.slice(first)) {
+      const name = bareName(option.label).toLowerCase()
+      if (!groups.has(name)) groups.set(name,[])
+      groups.get(name).push(option)
+    }
+    for (const group of groups.values()) group.forEach((option,index)=>{
+      option.label = prefix + option.label + (group.length > 1 ? ' · Skill ' + (index+1) : '')
+    })
   }
   collect()
   for (const item of actor.items) {
     if (item.type !== 'skill') continue
     const {entry} = readItem(item)
     if (entry.function !== 'Independent' || lost.has(entry.id)) continue
-    const state = entityPlay(play,entry.id)
-    const card = entryCard(entry,item.id,{sheet,state:play.root,editable:true},state.effects)
-    add(JSON.stringify([entry.id,'health']),entry.name+' · Health',card.inspect(context),item,actor)
     collect(entry,item)
   }
   const value = adjusted(25,{id:'untrained'},play.root.effects,context)
@@ -60,12 +68,12 @@ export function contributions(actor,context='ordinary') {
   return options
 }
 
-function inspect(data,user) {
-  if (!user) throw new Error('The contributing user is unavailable.')
-  const actor = characters(user).find(a => a.id === data.actor)
-  if (!actor) throw new Error('Choose a Character you own.')
+function inspect(data,user,existing=false) {
+  const actor = user && characters(user).find(a => a.id === data.actor)
+  if (!actor && !existing) throw new Error('Choose a Character you own.')
   const context = data.context === 'other-target' ? 'other-target' : 'ordinary'
-  const option = contributions(actor,context).find(o => o.key === data.key)
+  const option = actor && contributions(actor,context).find(o => o.key === data.key)
+  if (!option && existing) return {row:{...data,unavailable:true,total:null}}
   if (!option) throw new Error('Choose an available Skill.')
   const row = {actor:actor.id,name:actor.name,key:option.key,label:option.label,user:user.id,
     total:option.value.total,untrained:option.key==='untrained',context}
@@ -79,7 +87,7 @@ async function finish(message,state,check,option,mode) {
   const groups = fortuneGroups(groupsOf(currentScope(doc).state.effects),profile)
   const effective = rollMode(groups,{...profile,...queued},mode)
   const {roll,snapshot} = await evaluateSkillRoll({
-    name:titleOf(state),...(profile.fn==='Independent' && {fn:profile.fn}),skillName:profile.skillName ?? check.roller.label,skillId:profile.skillId,
+    name:titleOf(state),fn:profile.fn??'Untrained',skillName:profile.skillName ?? check.roller.label,skillId:profile.skillId,
     flawTags:profile.flawTags,flawSkillTags:profile.flawSkillTags,
     improvement:profile.improvement,displayTags:[],effects:[],skipAP:true,
     context:check.roller.label,base,roller:doc.uuid,fortune:fortuneTasks(doc,groups,effective),
@@ -99,6 +107,14 @@ async function finish(message,state,check,option,mode) {
     await markCritical(mark,snapshot)
     await message.update({'flags.mutts.rollCard.improvement':snapshot.improvement})
   }
+}
+
+async function refreshRows(message,state) {
+  const fresh = state.rows.map(r=>inspect(r,globalThis.game.users.get(r.user),true))
+  const rows = fresh.map(o=>o.row)
+  if (JSON.stringify(rows)===JSON.stringify(state.rows)) return fresh
+  Object.assign(state,{rows,phase:'open',chosen:state.initiator,revision:state.revision+1})
+  await message.setFlag('mutts','groupRoll',state)
 }
 
 async function execute(data,user) {
@@ -135,14 +151,11 @@ async function execute(data,user) {
     if (state.revision!==data.revision) throw new Error(stale)
     if (data.job==='roll' ? !canRoll(state,user) : !manager || state.phase!=='open') throw new Error('This action is unavailable.')
     if (state.rows.length<2 || state.invites.some(i=>i.pending)) throw new Error('Wait for replies or cancel outstanding requests.')
-    const fresh = state.rows.map(r=>inspect(r,game.users.get(r.user)))
-    const rows = fresh.map(o=>o.row)
-    if (JSON.stringify(rows)!==JSON.stringify(state.rows)) {
-      state.rows=rows
-      state.phase='open'
-      await message.setFlag('mutts','groupRoll',{...state,revision:state.revision+1})
-      throw new Error(stale)
-    }
+    const fresh = await refreshRows(message,state)
+    const rows = state.rows
+    const missing = rows.filter(r=>r.unavailable)
+    if (missing.length) throw new Error(missing.map(r=>r.name+' · '+r.label).join(', ')+' unavailable. Choose an available Skill.')
+    if (!fresh) throw new Error(stale)
     const check = groupCheck(rows,state.initiator,data.job==='roll'?state.chosen:data.chosen,state.difficulty)
     if (!check.roller || (!state.initiator && check.eligible.length>1 && !check.eligible.some(r=>r.actor===data.chosen) && data.job==='finalize'))
       throw new Error('Choose one of the tied rollers.')
@@ -195,4 +208,25 @@ export function participate(data) {
 }
 export function registerParticipation() {
   globalThis.CONFIG.queries[channel]=route
+  // Serialize updates with player replies and recheck pending cards on GM reconnect.
+  function refresh(doc) {
+    if (!globalThis.game.ready || !globalThis.game.user.isActiveGM) return
+    const id = doc?.actor?.id ?? doc?.parent?.id ?? doc?.id
+    const pending = globalThis.game.messages.filter(m=>{
+      const state=m.flags.mutts?.groupRoll
+      return m.author?.isGM && ['open','ready'].includes(state?.phase) &&
+        (!id || state.rows.some(r=>r.actor===id))
+    })
+    if (!pending.length) return
+    queue=queue.then(async()=>{
+      for (const message of pending) {
+        const state=message.getFlag('mutts','groupRoll')
+        if (globalThis.game.user.isActiveGM && ['open','ready'].includes(state?.phase))
+          await refreshRows(message,globalThis.structuredClone(state))
+      }
+    }).catch(error=>globalThis.console.error('MUTTS | Unable to refresh contributions',error))
+  }
+  for (const type of ['Actor','Item','ActiveEffect']) for(const action of ['create','update','delete'])
+    globalThis.Hooks.on(action+type,refresh)
+  globalThis.Hooks.on('ready',()=>refresh())
 }

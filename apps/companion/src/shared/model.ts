@@ -572,7 +572,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         return
       }
       if (cmd.type === 'pay' || cmd.type === 'combat-pay') {
-        check(!cmd.owner||actor.review?.children?.[cmd.owner]!==null,'Deploy this Independent before using a Skill.')
+        check(availableTarget(actor,cmd.owner),cmd.owner ? 'Deploy this Independent before using a Skill.' : 'This combatant has been removed from combat.')
         check(!deploying || cmd.payment==='deployment','Wait until Deployment ends.')
         if(cmd.payment==='deployment'){
           check(room.round===1&&room.actors.find(a=>a.id===room.turn)?.review?.closing&&skillsFor(actor).some(s=>s.available&&s.skill.id===cmd.skill&&s.owner?.id===cmd.owner),'This Deployment use is unavailable.')

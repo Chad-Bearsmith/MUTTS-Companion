@@ -15,6 +15,7 @@ import { independentPools } from '@mutts/core/library/skill-trackers'
 import { coreReference, resolveCorePlay } from './core.ts'
 
 import { combatZones, independentRules } from '@mutts/core/library/combat-zones'
+import { withSummons } from '@mutts/core/library/summon-flaws'
 import { availableTarget } from './combat-targets.ts'
 
 export type Holder = Character & { position?: number; sourceId?: string; review?: { children?: Record<string, number | null> } }
@@ -129,6 +130,22 @@ export function exchange(
   }
   const parcel = take(left, id, options)
   give(right, parcel, options.target)
+  // Combat placement belongs to the encounter, never to the saved library parcel.
+  const independents = parcel.entries.filter(s => s.function === 'Independent')
+  if (combat && independents.length) {
+    const before = { ...left.review?.children }
+    const after = { ...right.review?.children }
+    for (const skill of independents) {
+      const locked = entityPlay(right.play, skill.id).recoveryLocked
+      const zone = before[skill.id]
+      after[skill.id] = locked || zone === null ? null : zone ?? (independentRules(skill).summon ? null : left.position!)
+      delete before[skill.id]
+    }
+    left.review = { ...left.review, children: before }
+    right.review = { ...right.review, children: after }
+    left.play = withSummons(left.play, left.sheet, before)
+    right.play = withSummons(right.play, right.sheet, after)
+  }
   finishTransfer(left)
   if (right !== left) finishTransfer(right)
   return { left, right, parcel }

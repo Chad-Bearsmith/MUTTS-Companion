@@ -1,4 +1,4 @@
-import {mapped,tokenFor,tokenMoves,placement,zoneOf,removed,nearest,at} from './zone-position.js'
+import {mapped,tokenFor,tokenMoves,placement,zoneOf,removed,recoveryRemoved,nearest,at} from './zone-position.js'
 import {combatZones,independentRules} from '@mutts/core/library/combat-zones'
 import { activationPrompt } from './activation.js'
 import { renderSummonPreview, summonOperations, unsummon } from './summoning.js'
@@ -52,14 +52,21 @@ export function placementAction(item,scene=globalThis.canvas?.scene){
   return 'Place Token'
 }
 
+export function summonLock(item){
+  if(recoveryRemoved(item.actor))return 'The owner has been removed from combat.'
+  if(recoveryRemoved(item) && !independentRules(readItem(item).entry).revive)
+    return 'This Independent cannot recover until combat ends.'
+}
+
 function updateButton(b,item){
   const action=placementAction(item)
-  if(b.dataset.placementAction===action && b.dataset.placementName===item.name)return
+  const reason=action==='Summon' && summonLock(item)
+  b.disabled=!!reason
   b.dataset.placementAction=action
   b.dataset.placementName=item.name
   const label=action==='Place Token' ? (b.dataset.place?'Place Token for '+item.name:'Place Token') : action+' '+item.name
-  b.setAttribute('aria-label',label)
-  b.title=label
+  b.title=reason ? label+' · '+reason : label
+  b.setAttribute('aria-label',b.title)
   b.innerHTML=icon(action==='Place Token'?'place':action.toLowerCase())
 }
 
@@ -189,6 +196,8 @@ export async function placeIndependent(item,board,point,requested,{redeploy=fals
 async function requestPlacement(item,board,point,drop=false){
   verify(item,board)
   const scene=board.scene,action=placementAction(item,scene)
+  const blocked=action==='Summon' && summonLock(item)
+  if(blocked)throw new Error(blocked)
   const entry=readItem(item).entry,rules=independentRules(entry)
   const existing=tokenFor(item,scene)
   if(action==='Unsummon'){

@@ -3,6 +3,7 @@ import { counterText, prepareDestination, transferPlan } from '@mutts/core/libra
 import { independentPools } from '@mutts/core/library/skill-trackers'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { skillBase } from '@mutts/core/library/skill-totals'
+import { placement, recoveryRemoved, removed } from './zone-position.js'
 import { sceneRecipients } from './scene-recipients.js'
 import { portableSources } from './conditions.js'
 import { spentSkill } from './spent-skill.js'
@@ -132,11 +133,46 @@ function chat(data) {
     '</small></article>'
   )
 }
+// An Independent can be the Reward itself, or the sender of another Reward.
+// Only participants must be present. Transferring a removed Skill keeps it removed.
+export function transferAvailable(doc, combats) {
+  return !combats.some(combat => removed(doc,combat) || recoveryRemoved(doc.actor ?? doc,combat))
+}
+
+function checkParticipants(from,to) {
+  const combats = casterCombats(from.uuid)
+  if (!transferAvailable(from,combats) || (to && !transferAvailable(to,combats)))
+    throw new Error('Removed combatants cannot transfer or receive Skills.')
+  return combats
+}
+
+export function transferPlacement(child,copy,to,combats,leaving,arriving) {
+  const id=readItem(child).entry.id
+  const activeLocks=[]
+  for (const combat of combats) {
+    const prior=placement(child,combat)
+    const locked=recoveryRemoved(child,combat)
+    if (locked) activeLocks.push(combat.id)
+    if (!prior || !Object.hasOwn(prior.children ?? {},id)) continue
+    const key='flags.mutts.placements.'+combat.id+'.children.'
+    leaving[key+id]=new globalThis.foundry.data.operators.ForcedDeletion()
+    arriving[key+id]=prior.children[id]
+  }
+  // A recovery lock is versioned against its owner's scene cleanup.
+  if (copy.flags?.mutts?.recoveryLock) {
+    if (activeLocks.length) copy.flags.mutts.recoveryLock={
+      revision:to.getFlag('mutts','cleanupRevision')??'initial',combats:activeLocks
+    }
+    else delete copy.flags.mutts.recoveryLock
+  }
+}
+
 function offer(from, to, selection) {
   if (!from?.isOwner || !to?.isOwner || from.uuid === to.uuid) throw new Error('Review both transfer participants.')
   const { id, links, combat, recipientPays, parent, signature } = selection
+  const combats = checkParticipants(from,to)
   const info = describe(from, id, links)
-  if (signature !== info.signature || combat !== casterCombats(from.uuid).length > 0)
+  if (signature !== info.signature || combat !== combats.length > 0)
     throw new Error('The Skill or combat changed. Review the transfer again.')
   const { entries } = info.plan
   if (item(to) && entries.some((s) => s.function === 'Independent'))
@@ -152,7 +188,7 @@ function offer(from, to, selection) {
     target: to.name,
     cost: combat ? pool.name + ' · ' + pool.ap + ' → ' + (pool.ap - 1) + ' AP' : 'Outside Combat · No AP',
   }
-  return { plan: info.plan, destination, payer, pool, data }
+  return { plan: info.plan, destination, payer, pool, data, combats }
 }
 
 async function commit(from, to, selection) {
@@ -161,7 +197,8 @@ async function commit(from, to, selection) {
     selection.ticket,
     'Transfer Skill',
     () => {
-      const { plan, destination, payer, pool, data } = offer(from, to, selection)
+      const { plan, destination, payer, pool, data, combats } = offer(from, to, selection)
+      const leaving={}, arriving={}
       const { entries, remaining } = plan,
         ids = new Set(entries.map((s) => s.id))
       const docs = new Map(),
@@ -201,6 +238,7 @@ async function commit(from, to, selection) {
           raw.entry = { ...s }
           delete raw.entry.name
           copy.system.portable = JSON.stringify(raw)
+          if (s.function === 'Independent') transferPlacement(native,copy,to,combats,leaving,arriving)
           return copy
         })
         operations.push({ action: 'create', documentName: 'Item', parent: to, keepId: !!moving.length, data: copies })
@@ -237,14 +275,14 @@ async function commit(from, to, selection) {
       left.effects = []
       right.effects = []
       for (const [doc, value] of docs)
-        if (doc !== from) operations.push(documentUpdate(doc, { 'system.portable': JSON.stringify(value) }))
+        if (doc !== from) operations.push(documentUpdate(doc, { ...(doc === to && arriving), 'system.portable': JSON.stringify(value) }))
       operations.push({
         action: 'create',
         documentName: 'ChatMessage',
         data: [{ speaker: globalThis.ChatMessage.getSpeaker({ actor: from.actor ?? from }), content: chat(data) }],
       })
       return {
-        changes: { 'system.portable': JSON.stringify(edit(from)) },
+        changes: { ...leaving, 'system.portable': JSON.stringify(edit(from)) },
         operations,
         details: 'Transferred to ' + to.name + ' · ' + data.cost,
       }
@@ -272,6 +310,7 @@ function resolvePair(request, user) {
     throw new Error('Choose a current scene token and a Skill you own.')
   const to = sceneRecipients({ scene: { tokens: [token] } }, true)[0]?.doc
   if (!to || to.uuid === from.uuid) throw new Error('Choose another recipient.')
+  checkParticipants(from,to)
   return { from, to }
 }
 function approval(ticket, data) {
@@ -383,7 +422,8 @@ async function sendRequest(gm, request, info, label) {
 
 export function transferDialog(from, id) {
   if (!from.isOwner) throw new Error('Only an owner can transfer this Skill.')
-  const combat = casterCombats(from.uuid).length > 0,
+  const combats = checkParticipants(from)
+  const combat = combats.length > 0,
     links = {}
   const dialog = sheetDialog('Transfer Skill', from.name)
   dialog.classList.add('reward-dialog')
@@ -395,7 +435,7 @@ export function transferDialog(from, id) {
     parent,
     recipient,
     sequence = 0
-  const targets = () => sceneRecipients().filter((r) => r.doc.uuid !== from.uuid && r.token)
+  const targets = () => sceneRecipients().filter((r) => r.doc.uuid !== from.uuid && r.token && transferAvailable(r.doc,combats))
   function draw() {
     const current = ++sequence
     summary.replaceChildren()

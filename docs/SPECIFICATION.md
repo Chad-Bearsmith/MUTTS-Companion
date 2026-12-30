@@ -445,3 +445,11 @@ Companion v.226 and Foundry 0.15.258 follow Deployment, Independent Tags, Moveme
 - **Transferable.** In local and Shared Combat, check each participant's actual Combat Zone, including a Detached Independent's separate placement. Exclude unsummoned participants in the picker and recheck both placements before charging AP.
 - **Flaw Tags.** Keep saved Universal selections distinct from custom Skills named Health or Stamina. Treat Independent Health as Universal Health for [N When X] and its Success and Failure variants while preserving the Independent's Improvement identity.
 - **Group and Assisting Skill Rolls.** Recheck expended Rewards and lost attachments when collecting contributions, finalizing and rolling. These rolls happen outside combat, so an Independent's deployment does not limit contributions.
+
+## Edition 48 · Expertise, Group rolls and Independent transfers
+
+- Non-combat tasks use relevant [Expertise] Skills or the Untrained fallback, including during combat. Other capabilities can make a roll unnecessary. Preserve separate uses such as Health during Rest.
+- Group and Assisting rolls take place outside combat. Foundry checks the same eligible [Expertise] Skills on the client and GM, including Independent contributions. A Character contributes once. Number duplicate eligible names within the same owner. Keep the bound IDs and show the same numbering in Flaw choices.
+- Group rolls use the lowest adjusted contributed total, including Untrained and ties. With 80 and 25 the total is 25 + 16 = 41. Assisting rolls still use the initiator. If a contribution becomes unavailable, show the Character and Skill, clear the stale result and require a replacement or withdrawal.
+- Removal blocks direct Reaction use and combat transfers as well as queued responses. A Defeated Independent still in combat can use [Automatic] [Innate]. Show the recovery lock before asking where to Summon unless [Revive] allows redeployment.
+- A transferred Independent keeps its placement or removal, including recovery locks. Update temporary Summon bonuses for both owners without adding a Summon event. Preserve accumulated bonuses.

@@ -14,12 +14,19 @@ function skillPicker(parent,actors,row) {
     const previous=skill.value || row?.key
     const options=contributions(selected(),context.value)
     skill.replaceChildren(...options.map(o=>new Option(o.label+' · '+o.value.total,o.key)))
-    if(options.some(o=>o.key===previous))skill.value=previous
+    if(options.some(o=>o.key===previous) && !(row?.unavailable && previous===row.key))skill.value=previous
+    else if(previous || row?.unavailable) {
+      skill.prepend(new Option('Choose a replacement…',''))
+      skill.value=''
+    }
   }
   context.onchange=refresh
   if(actor)actor.onchange=refresh
   refresh()
-  return ()=>({actor:selected().id,key:skill.value,context:context.value})
+  return ()=>{
+    if(!skill.value)throw new Error('Choose an available Skill.')
+    return {actor:selected().id,key:skill.value,context:context.value}
+  }
 }
 
 export function createRoll(actor) {
@@ -83,9 +90,9 @@ function summary(state,check) {
   for(const r of [...state.rows,...state.invites]) {
     const line=el('div'), name=el('b',r.name)
     line.className='group-person'
-    name.append(el('small',r.actor ? r.label+(r===check.roller?' · Roller':'') : r.pending?'Invited':'Declined'))
+    name.append(el('small',r.actor ? r.label+(r.unavailable?' · Unavailable':r===check.roller?' · Roller':'') : r.pending?'Invited':'Declined'))
     line.append(name)
-    if(r.actor)line.append(el('strong',r.total))
+    if(r.actor && !r.unavailable)line.append(el('strong',r.total))
     body.append(line)
   }
   if(!state.rows.length)body.append(el('small','Waiting for contributions.'))
@@ -151,7 +158,7 @@ function groupCard(message,state) {
         }
       }
       action('Finalize Contributions',()=>send('finalize',{chosen:lead?.value??check.roller?.actor}),true).disabled=
-        state.rows.length<2 || invitations.length>0
+        state.rows.length<2 || invitations.length>0 || !check.roller
     }
     if(manager || invited)card.dataset.resolutionPending=''
   }else if(state.phase==='ready'){
@@ -189,7 +196,7 @@ export function registerGroupRolls() {
     const state=message.getFlag('mutts','groupRoll')
     if(!state || !message.author?.isGM)return
     const id=game.user.id
-    const reason=state.phase==='open' ? state.invites.some(i=>i.user===id && i.pending)?'invited':state.creator===id?'creator':''
+    const reason=state.phase==='open' ? state.invites.some(i=>i.user===id && i.pending)?'invited':state.rows.some(r=>r.user===id && r.unavailable)?'replace':state.creator===id?'creator':''
       : state.phase==='ready' && state.rows.some(r=>r.actor===state.chosen && r.user===id)?'roller':''
     const roll=message.getFlag('mutts','rollCard')
     if(state.phase==='result' && roll?.criticalChoiceRequired && (roll.degrees<0 || roll.pendingCritical) && !roll.criticalChoice && game.user.isActiveGM &&

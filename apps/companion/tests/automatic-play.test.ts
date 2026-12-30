@@ -458,3 +458,43 @@ test('Transferable · Detached participants use their own Zone on either side be
   assert.throws(back,/Combat Zone/)
   assert.equal(left.play.root.ap,1)
 })
+
+test('Transferable · an Independent keeps its own deployment and temporary Flaw bonuses on transfer',async()=>{
+  const {exchange,transferZone}=await import('../src/library/transfer.ts')
+  const {availableTarget}=await import('../src/library/combat-targets.ts')
+  const {temporaryMagnitude,withSummons}=await import('@mutts/core/library/summon-flaws')
+  const {processTransfer}=await import('../src/shared/transfers.ts')
+  const {tag:publishedTag}=await import('./activation-fixture.ts')
+  for(const zone of [null,3]){
+    const pet:IndependentSkill={...action('Pet',[tag('independent.summon'),tag('independent.detached'),
+      tag('reward-unique.transferable'),tag('reward-independent.no-improvement')]),function:'Independent',total:50,entity:emptyIndependentBuild()}
+    const row=(name:string)=>({id:crypto.randomUUID(),name,play:emptyPlay(),sheet:emptySheet(),revision:1,createdAt:'',updatedAt:'',
+      position:2,review:{children:{} as Record<string,number|null>},targets:{},initiative:0,pendingInitiative:false,surprise:false,tie:0})
+    const a=row('A'),b=row('B')
+    a.sheet.skills.push(pet)
+    a.review.children[pet.id]=zone
+    for(const owner of [a,b]){
+      owner.sheet.flaws=[{id:crypto.randomUUID(),name:'Bond',description:'',flawPoints:null,magnitude:5,
+        tags:[publishedTag('flaw.n-per-summon',{N:'5'})],bane:tag('flaw-bane.hinder-x',{X:'Health'})}]
+      owner.play=withSummons(resolveCorePlay(owner.play,owner.sheet),owner.sheet,owner.review.children)
+    }
+    a.play.root.ap=2
+    const {left,right}=exchange(a,b,pet.id,true,false)
+    assert.equal(a.review.children[pet.id],zone)
+    assert.equal(left.review?.children?.[pet.id],undefined)
+    assert.equal(right.review?.children?.[pet.id],zone)
+    assert.equal(availableTarget(right,pet.id),zone!==null)
+    assert.equal(transferZone(right,pet.id),zone??undefined)
+    const room={actors:[a,b],gmKey:'gm',owners:{[a.id]:'sender',[b.id]:'receiver'},round:2,turn:a.id,numbers:{},revision:1}
+    const ticket=crypto.randomUUID()
+    processTransfer(room,'sender',{type:'transfer',ticket,id:a.id,to:b.id,skill:pet.id,recipientPays:false})
+    assert.equal(a.review.children[pet.id],zone)
+    assert.equal(a.play.root.ap,2)
+    processTransfer(room,'receiver',{type:'answer-transfer',ticket,answer:'accept'})
+    assert.equal(a.play.root.ap,1)
+    assert.equal(a.play.root.summons,undefined)
+    assert.equal(a.review.children[pet.id],undefined)
+    assert.equal(b.review.children[pet.id],zone)
+    assert.equal(temporaryMagnitude(b.sheet.flaws[0],b.sheet.skills,b.play.root.summons),zone===null?0:5)
+  }
+})

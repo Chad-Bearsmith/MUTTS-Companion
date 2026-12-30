@@ -29,13 +29,14 @@ export function whenChoices(skills: readonly Skill[], stamina: boolean, summonsO
   }
   const counts=new Map<string,number>()
   for(const c of choices)counts.set(normalized(c.label),(counts.get(normalized(c.label))??0)+1)
-  for(const c of choices){
-    if((counts.get(normalized(c.label))??0)>1){
-      const duplicates=choices.filter(x=>x.detail===c.detail && same(c.label,x.label))
-      c.value=c.label+' · '+c.detail+(duplicates.length>1?' '+(duplicates.indexOf(c)+1):'')
-    }
-  }
-  return choices.sort((a,b)=>whenCategories.indexOf(a.detail)-whenCategories.indexOf(b.detail) ||
+  // Compute display text from the original list so numbering one option
+  // cannot affect the remaining options or the stored Skill name.
+  return choices.map(c=>{
+    if(counts.get(normalized(c.label))===1)return c
+    const duplicates=choices.filter(x=>x.detail===c.detail && same(c.label,x.label))
+    const detail=c.detail+(duplicates.length>1?' '+(duplicates.indexOf(c)+1):'')
+    return {...c,detail,value:c.label+' · '+detail}
+  }).sort((a,b)=>whenCategories.indexOf(a.detail)-whenCategories.indexOf(b.detail) ||
     a.label.localeCompare(b.label,undefined,{numeric:true}))
 }
 

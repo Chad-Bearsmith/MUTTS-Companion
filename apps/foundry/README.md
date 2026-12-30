@@ -1,5 +1,9 @@
 # MUTTS for Foundry VTT
 
+## Expertise and transfers in 0.15.266
+
+Edition 48 limits contributions to relevant [Expertise] Skills or Untrained. A Character may use an Independent's relevant [Expertise] Skill as their contribution. Unavailable contributions require a new selection. Removed combatants cannot transfer Rewards. When a [Transferable] Independent changes owners, it keeps its deployment, Zone and recovery state.
+
 ## Player combat and Skill Rolls in 0.15.265
 
 During Deployment, the GM resets AP before the Player receives the prompt. At Start of Turn, apply the Stamina award in the open review or use the roll card in chat. Both controls share one receipt.
@@ -8,7 +12,7 @@ Players without token creation permission can use **Place Token** or **Summon** 
 
 A Critical Failure on recovery withdraws the Summon and ends its temporary Flaw increases. A Defeated Independent still in combat can use eligible [Automatic] [Innate] Reactions. Once removed it cannot respond.
 
-Group and Assisting Skill Rolls exclude expended Rewards and lost attachments. An Independent can still contribute Health outside combat. Its Health roll triggers Flaws bound to Universal Health and keeps Improvement on the Independent. When a custom Skill shares a name with Health or Stamina, the Flaw picker distinguishes **Universal** and **Skill**.
+Group and Assisting Skill Rolls exclude expended Rewards and lost attachments. Before Edition 48, an Independent could also contribute Health outside combat. Its Health roll triggers Flaws bound to Universal Health and keeps Improvement on the Independent. When a custom Skill shares a name with Health or Stamina, the Flaw picker distinguishes **Universal** and **Skill**.
 
 ## Conditions and targeting in 0.15.244
 
@@ -122,7 +126,7 @@ Version 0.15.162 follows SRD edition 35. A Critical on Health or Stamina marks b
 
 As GM, click the group icon to the left of the macro bar to start a **Group Skill Roll**. The button stays available when Carolingian UI hides the macro bar. To start an **Assisting Skill Roll**, use the Character’s Combat or Expertise tab. An active GM coordinates the public card. Add an optional description and Difficulty Modifier. **Create Roll** opens a movable prompt. Use **Request Participation** to invite connected users, or let volunteers choose **Join Roll** from chat. The card shares the Character, contributed Skill name and adjusted total. Other players do not need access to that sheet.
 
-Each Character has one contribution. Choose a relevant Skill, including a subordinate Skill, or Untrained. Participants may decline, edit or withdraw. The organizer can cancel pending requests. **Finalize Contributions** checks the latest totals and prompts the designated roller. Use **Reopen** to revise before rolling. For Group rolls, the lowest relevant Skill rolls, with a choice for ties. When everyone contributes Untrained, choose any participant. For Assisting rolls, the initiator rolls. The result appears on the original card. Apply consequences for the whole group or, when assisting, as directed by the GM.
+Each Character has one contribution. Choose a relevant Expertise Skill, including an Independent's, or Untrained if none applies. Participants may decline, edit or withdraw. The organizer can cancel pending requests. **Finalize Contributions** checks the latest totals and prompts the designated roller. Use **Reopen** to revise before rolling. For Group rolls, the lowest adjusted total rolls, including Untrained. Choose among tied participants. For Assisting rolls, the initiator rolls. The result appears on the original card. Apply consequences for the whole group or, when assisting, as directed by the GM.
 
 For a Critical Success, the designated roller chooses the outcome. The GM chooses on a Critical Failure. Group consequences cover all contributing Characters, including Untrained contributions. For Assisting rolls, the GM checks the affected Characters and confirms. The card lists them and applies any next-roll Advantage, Disadvantage or AP loss once per affected Character. Resolve narrative consequences at the table.
 

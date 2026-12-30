@@ -474,7 +474,7 @@ test('Group and Assisting Rolls recheck expended Rewards and attachments before 
   const {contributions,participate}=await import('../src/group-roll.js')
   const {resolveCorePlay}=await import('@mutts/core/library/official-play')
   const record=exportActor(newActor('character','Scout')).characters[0]
-  const spell=(name,rule)=>({...readItem(newItem('skill',name,'Action')).entry,total:82,tags:[rule,tag('reward-restriction.no-improvement')]})
+  const spell=(name,rule)=>({...readItem(newItem('skill',name,'Expertise')).entry,total:82,tags:[tag('expertise.specific'),rule,tag('reward-restriction.no-improvement')]})
   record.sheet.skills=[spell('Wand',tag('reward.uses',{N:1})),spell('Light',tag('reward-unique.attached-to-x',{X:'Wand'}))]
   record.sheet.skills[0].tags.push(tag('reward-unique.transferable'))
   record.play=resolveCorePlay(record.play,record.sheet)
@@ -507,10 +507,18 @@ test('Group and Assisting Rolls recheck expended Rewards and attachments before 
     setUses(0)
     assert.ok(!contributions(actor).some(o=>['Wand','Light'].includes(o.label)))
     await assert.rejects(perform('finalize'),/available Skill/)
+    assert.equal(state.phase,'open')
+    assert.equal(state.rows[0].unavailable,true)
+    assert.equal(state.rows[0].total,null)
     setUses(1)
+    await participate({id,job:'join',...row})
     await perform('finalize')
+    assert.equal(state.chosen,assisting?actor.id:'B')
     setUses(0)
-    await assert.rejects(perform('roll'),/available Skill/)
+    await assert.rejects(perform('roll'),/Light unavailable/)
+    assert.equal(state.phase,'open')
+    assert.equal(state.rows[0].unavailable,true)
+    await assert.rejects(participate({id,job:'join',...row,key:'health'}),/available Skill/)
   }
 })
 
@@ -542,4 +550,20 @@ test('Recovery · Defeated Automatic Innate responders disappear on removal, eve
   doc.getFlag=()=>undefined
   flags.placements.c.children[child.id]=null
   assert.equal(offers().length,0)
+})
+
+test('Edition 48 · each owner has distinct, eligible Expertise names, totals and IDs',async t=>{
+  const {contributions}=await import('../src/group-roll.js')
+  const {emptyIndependentBuild}=await import('@mutts/core/domain/sheet')
+  const record=exportActor(newActor('character','Scout')).characters[0]
+  const skill=(name,total,fn='Expertise')=>({...readItem(newItem('skill',name,fn)).entry,total,
+    tags:fn==='Expertise'?[tag('expertise.specific')]:[]})
+  const pet={...skill('Glass',60,'Independent'),entity:{...emptyIndependentBuild(),skills:[skill('Seek',40)]}}
+  record.sheet.skills=[skill('Seek',50),skill('Seek',65),skill('Health',60),skill('Health',80,'Action'),pet]
+  const {actor}=combatDoc(t,record)
+  const options=contributions(actor)
+  assert.deepEqual(options.map(o=>o.label),['Seek · Skill 1','Seek · Skill 2','Health','Glass · Seek','Untrained'])
+  assert.deepEqual(options.map(o=>o.value.total),[50,65,60,40,25])
+  assert.equal(new Set(options.map(o=>o.key)).size,5)
+  assert.equal(options[3].doc.name,'Glass')
 })

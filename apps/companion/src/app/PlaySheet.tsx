@@ -1,3 +1,4 @@
+import { availableTarget } from '../library/combat-targets'
 import { inheritedFlaw, ownerFlaw } from '@mutts/core/library/summon-flaws'
 import { disablePools } from '@mutts/core/library/skill-payment'
 import { spendDisable } from '../library/removal'
@@ -215,7 +216,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
   const conditionSummaries = new Map<string, string>()
   const play = resolveCorePlay(character.play ?? emptyPlay(), sheet, { owner: independent?.id, entries: conditionSummaries })
   const state = entityPlay(play, independent?.id)
-  const removed=!!independent&&temporary&&(character as Character & {review?:{children?:Record<string,number|null>}}).review?.children?.[independent.id]===null
+  const removed = temporary && !availableTarget(character, independent?.id)
   const tracked = useContext(TrackedTurn)
   const deploying = !!tracked?.turn && tracked.round===1
   const template = enemy && !temporary

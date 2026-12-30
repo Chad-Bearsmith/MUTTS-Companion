@@ -1827,3 +1827,25 @@ test('Critical Failure on recovery removes a Summon and its bonuses until a Revi
   assert.deepEqual([state().damage,state().defeated,state().recoveryLocked],[0,false,undefined])
   assert.equal(bonus(),before+5)
 })
+
+test('Recovery removal blocks a direct Reaction from the sheet even if the Zone is still recorded',async()=>{
+  const {editEntity,entityPlay}=await import('@mutts/core/domain/play')
+  for(const locked of ['child','owner','neither']){
+    const {b,c,room,bite,pay}=reactionEncounter('trigger.on-attack','opposition.defend','restriction.automatic','unique.innate','restriction.recipient-only','range.any')
+    const watch=b.sheet.skills[0]
+    assert.ok(watch.function==='Reaction')
+    const child={id:crypto.randomUUID(),name:'Wisp',function:'Independent' as const,description:'',buildPoints:null,total:50,
+      tags:[],entity:{...emptyIndependentBuild(),skills:[watch]}}
+    b.sheet.skills=[child]
+    b.play=editEntity(b.play,child.id,s=>({...s,defeated:true,damage:275,...(locked==='child'&&{recoveryLocked:true as const})}))
+    if(locked==='owner')Object.assign(b.play.root,{damage:500,defeated:true,recoveryLocked:true})
+    b.play=resolveCorePlay(b.play,b.sheet)
+    room.actors[1].review!.children![child.id]=2
+    applyCommand(room,'gm',{...bite,targets:[c.id]})
+    assert.equal(reactionEvents(room.actors,3,watch,b.id+'/'+child.id).length,locked==='neither'?1:0)
+    const attempt=()=>applyCommand(room,'player',{...pay(b,27,c,bite.useId),skill:watch.id,owner:child.id})
+    if(locked==='neither')attempt()
+    else assert.throws(attempt,/Deploy this Independent/)
+    assert.equal(entityPlay(b.play,child.id).skillUses?.length??0,locked==='neither'?1:0)
+  }
+})

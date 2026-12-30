@@ -290,7 +290,7 @@ test('An Independent snapshots When X and its outcome using the same choices as 
   }
 })
 
-test('Independent ordinary, recovery and group Health rolls bind Universal Flaws and retain Improvement identity',async t=>{
+test('Independent Health still binds Universal Flaws for ordinary and recovery rolls, never Group rolls',async t=>{
   const {whenChoices,selectWhen}=await import('@mutts/core/library/flaw-events')
   const {contributions}=await import('../src/group-roll.js')
   const {rollProfile}=await import('../src/chat-card.js')
@@ -302,9 +302,8 @@ test('Independent ordinary, recovery and group Health rolls bind Universal Flaws
   actor.items=[doc]
   globalThis.fromUuidSync=id=>id===doc.uuid?doc:null
   const profile=rollProfile(pet,{improvement:[]},'character')
-  const group=contributions(actor).find(o=>o.label==='Glass · Health')
-  assert.equal(group.mark,actor)
-  for(const roll of [profile,{...profile,recovery:true},group.value.profile]){
+  assert.deepEqual(contributions(actor).map(o=>o.label),['Untrained'])
+  for(const roll of [profile,{...profile,recovery:true}]){
     assert.equal(roll.skillId,pet.id)
     assert.equal((await snapshotUses(doc,roll)).length,3)
   }

@@ -324,6 +324,10 @@ test('When X · Universal bindings survive a custom Skill with the same name',as
     assert.deepEqual(choices.filter(c=>c.label===name).map(c=>c.detail),['Universal','Skill'])
     const selected=selectWhen(original,name+' · Skill',choices)
     assert.equal(selected.whenTarget?.id,custom.id)
+    const other:Skill={...custom,id:id()}
+    const duplicates:ReturnType<typeof whenChoices>=whenChoices([custom,other],true).filter(c=>c.label===name)
+    assert.deepEqual(duplicates.map(c=>c.detail),['Universal','Skill 1','Skill 2'])
+    assert.equal(selectWhen(original,name+' · Skill 2',duplicates).whenTarget?.id,other.id)
     for (const [suffix,outcome] of [['',undefined],['-success','success'],['-failure','failure']] as const) {
       const testRoll=(skillId:string,t:typeof selected)=>matchesUse('flaw.n-when-x'+suffix,name,{skillName:name,skillId},outcome,t.whenTarget)
       assert.ok(testRoll(name.toLowerCase(),original))

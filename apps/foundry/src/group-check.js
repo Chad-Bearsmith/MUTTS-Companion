@@ -2,10 +2,10 @@
 // A contribution belongs to the Character even when using an Independent’s Skill.
 export function groupCheck(rows, initiator, chosen, difficulty) {
   if (new Set(rows.map(r => r.actor)).size !== rows.length) throw new Error('A Character can contribute only once.')
-  const relevant = rows.filter(r => !r.untrained)
-  const lowest = Math.min(...relevant.map(r => r.total))
-  const eligible = initiator ? rows.filter(r => r.actor === initiator) :
-    relevant.length ? relevant.filter(r => r.total === lowest) : rows
+  // Edition 48 counts adjusted Untrained totals in both the minimum and ties.
+  if (rows.some(r => r.unavailable)) return {eligible: [], roller: undefined, total: null}
+  const lowest = Math.min(...rows.map(r => r.total))
+  const eligible = rows.filter(r => initiator ? r.actor === initiator : r.total === lowest)
   const roller = eligible.find(r => r.actor === chosen) ?? eligible[0]
   const sum = rows.reduce((value,r) => value + (r === roller ? 0 : r.total),0)
   const bonus = Math.ceil(sum / 5)
@@ -19,7 +19,7 @@ export function canManage(state,user) {
 }
 
 export function canRoll(state,user) {
-  return state.phase === 'ready' && state.rows.some(r => r.actor === state.chosen && (r.user === user.id || user.isGM))
+  return state.phase === 'ready' && !state.rows.some(r=>r.unavailable) && state.rows.some(r => r.actor === state.chosen && (r.user === user.id || user.isGM))
 }
 
 // The GM decides whom an Assisting consequence affects. A Group result is indivisible.

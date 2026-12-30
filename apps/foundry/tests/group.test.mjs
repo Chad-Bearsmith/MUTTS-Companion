@@ -4,14 +4,22 @@ import {affectedCharacters,groupCheck,canManage,canRoll} from '../src/group-chec
 import {waitingForTurn} from '../src/declarations.js'
 
 const rows=[{actor:'mara',user:'p',total:53},{actor:'rin',user:'r',total:53},{actor:'lee',user:'q',total:25,untrained:true}]
-test('Group Skill Rolls count Untrained contributions but only relevant Skills tie for lowest',()=>{
+test('Edition 48 · Group rolls include Untrained totals, penalties and ties',()=>{
   const check=groupCheck(rows,null,'rin',-10)
-  assert.deepEqual(check.eligible,rows.slice(0,2))
-  assert.equal(check.roller.actor,'rin')
-  assert.equal(check.bonus,16)
-  assert.equal(check.total,59)
+  assert.deepEqual(check.eligible,[rows[2]])
+  assert.equal(check.roller.actor,'lee')
+  assert.equal(check.bonus,22)
+  assert.equal(check.total,37)
   assert.throws(()=>groupCheck([...rows,rows[0]],null,null,0))
-  assert.equal(groupCheck(rows.map(r=>({...r,untrained:true})),null,'lee',0).eligible.length,3)
+  const trained={...rows[0],total:80}
+  assert.equal(groupCheck([trained,rows[2]],null,null,0).total,41)
+  assert.equal(groupCheck([trained,{...rows[2],total:45,untrained:false}],null,null,0).total,61)
+  const tied=[{...rows[0],total:25},rows[2]]
+  assert.deepEqual(groupCheck(tied,null,'lee',0).eligible,tied)
+  assert.equal(groupCheck(tied,null,'lee',0).roller.actor,'lee')
+  assert.equal(groupCheck(rows.map(r=>({...r,untrained:true})),null,'lee',0).eligible.length,1)
+  assert.equal(groupCheck([trained,{...rows[2],unavailable:true}],null,null,0).total,null)
+  assert.equal(groupCheck([trained,rows[2]],'mara',null,0).total,85)
 })
 test('Assisting keeps the initiator and applies signed contributions separately',()=>{
   const check=groupCheck([rows[0],{...rows[1],total:-11}],'mara','rin',1)

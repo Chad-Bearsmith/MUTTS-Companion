@@ -307,7 +307,8 @@ export function CombatZones({
           actor,
           owner,
           removed,
-          zone: position(actor, owner),
+          locked: removed && !rules?.revive && !!actor.play && !!entityPlay(actor.play, owner).recoveryLocked,
+          zone: removed ? undefined : position(actor, owner),
           name: s?.name ?? actor.name,
           art: s?.entity?.art ?? (!s ? actor.sheet?.art : undefined),
           rules,
@@ -318,7 +319,7 @@ export function CombatZones({
       ]
     })
   })
-  const selected = team.find((a) => a.key === sel && a.editable)
+  const selected = team.find((a) => a.key === sel && a.editable && !a.locked)
   const close = () => {
     pick('')
     go(undefined)
@@ -455,8 +456,8 @@ export function CombatZones({
           {team
             .filter((a) => a.removed && a.editable)
             .map((a) => (
-              <button className="zo-stop" key={a.key} onClick={() => choose(a)}>
-                Summon {a.name}
+              <button className="zo-stop" key={a.key} disabled={a.locked} onClick={() => choose(a)}>
+                Summon {a.name}{a.locked && ' · Recovery locked until combat ends'}
               </button>
             ))}
         </>

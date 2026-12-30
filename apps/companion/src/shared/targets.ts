@@ -59,7 +59,8 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
   const all=receipts(actors)
   const [actorId, ownerId] = self.split('/')
   const actor = actors.find(a => a.id === actorId)
-  const play = actor?.play
+  if (!actor || !availableTarget(actor, ownerId)) return events
+  const play = actor.play
   const candidate = actor?.sheet && play ? offeredReaction(actor, self, skill) : skill
   if (!candidate) return events
   const add = (id: string, label: string, trigger: Trigger, sourceSkill: string | undefined, keys: string[]) => {
