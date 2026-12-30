@@ -17,6 +17,11 @@ function matchesKey(expected: string, actual: string) {
     tagMatches(expected.slice(2), actual.slice(2))
 }
 
+function matchesTrigger(key:string,keys:string[]) {
+  return key==='all' || key==='attack' && keys.some(k=>['attack','damage','bane'].includes(k)) ||
+    keys.some(actual=>matchesKey(key,actual))
+}
+
 // Store only trigger facts from the effective declaration, never the whole sheet.
 export function eventTags(skill: Skill, damage?: string) {
   const keys = new Set<string>([skill.function === 'Action' ? 'action' : skill.function === 'Reaction' ? 'reaction' : 'other'])
@@ -35,7 +40,7 @@ export function eventTags(skill: Skill, damage?: string) {
 }
 
 export function acceptsEvent(skill: Skill, self: string, event: Trigger, sourceSkill: string | undefined, keys: string[]) {
-  event=relevantEvent(skill,event)
+  event=relevantEvent(skill,event,keys)
   const own = event.source === self
   if (own && sourceSkill === skill.id) return false
   const targeted = event.recipients.includes(self)
@@ -62,7 +67,7 @@ export function acceptsEvent(skill: Skill, self: string, event: Trigger, sourceS
         id === 'restriction.if-targeted' && !targeted || id === 'restriction.if-not-targeted' && targeted) return false
     if (!id?.startsWith('trigger.on-')) continue
     const key = id.slice('trigger.on-'.length)
-    if (key === 'all' || key === 'attack' && attack || keys.some(actual => matchesKey(key.endsWith('x') ? key + ':' + binding(tag) : key, actual))) matches = true
+    if (matchesTrigger(key.endsWith('x') ? key + ':' + binding(tag) : key,keys)) matches = true
   }
   return matches
 }
@@ -73,9 +78,16 @@ export function reactionFinal(n:number, roll?:{choice?:string;degrees:number;min
   const bounded=roll?.choice ? (roll.degrees<0?Math.min(0,n):Math.max(0,n)) : n
   return roll?.minimal ? Math.min(1,bounded) : bounded
 }
-export function linkKind(keys:string[] = []) {
-  if(keys.includes('defend') || keys.includes('oppose')) return 'opposing'
-  if(keys.includes('support')) return 'support'
+// Opposition and Support use the same roll, but are separate effects.
+export function linkKinds(keys:string[] = []) {
+  const kinds: ('opposing'|'support')[]=[]
+  if(keys.includes('defend') || keys.includes('oppose')) kinds.push('opposing')
+  if(keys.includes('support')) kinds.push('support')
+  return kinds
+}
+
+export function linkLabel(keys?:string[]) {
+  return linkKinds(keys).map(kind=>kind==='support'?'Support':'Opposition').join(' and ')
 }
 export interface ReactionLink {
   source: string
@@ -88,10 +100,10 @@ export interface ReactionLink {
 }
 // Keep results on their original targets until a replacement is confirmed.
 // Only the recipients merged by this one Opposition compete for its value.
-export function reactionResult(link:ReactionLink, key:string) {
+export function reactionResult(link:ReactionLink, key:string,kind=linkKinds(link.keys)[0]) {
   const wide=link.recipientOnly?undefined:link.results.find(r=>r.target===link.source)
   const {redirect}=link
-  if(!redirect || linkKind(link.keys)!=='opposing')return wide??link.results.find(r=>r.target===key)
+  if(!redirect || kind!=='opposing')return wide??link.results.find(r=>r.target===key)
   if(key!==redirect.to)return wide??(redirect.from.includes(key)?undefined:link.results.find(r=>r.target===key))
   let best=wide
   for(const row of link.results){
@@ -103,10 +115,11 @@ export function reactionResult(link:ReactionLink, key:string) {
 export function reactionTotals(links:ReactionLink[], key:string) {
   const totals={opposing:0,support:0}
   for(const link of links) {
-    const kind=linkKind(link.keys)
-    if (!kind||link.pending) continue
-    const row=reactionResult(link,key)
-    if(row) totals[kind]+=Math.max(0,row.value)
+    if (link.pending) continue
+    for(const kind of linkKinds(link.keys)){
+      const row=reactionResult(link,key,kind)
+      if(row) totals[kind]+=Math.max(0,row.value)
+    }
   }
   return totals
 }
@@ -127,12 +140,14 @@ export function effectKeys(action:string,name='',modifiers:readonly string[]=[])
 
 // SRD 42 · If Success/Failure: a successful Bane cannot satisfy On Piercing
 // when the Piercing effect on the very same target failed.
-export function relevantEvent(skill:Skill,event:Trigger):Trigger {
+export function relevantEvent(skill:Skill,event:Trigger,actual=event.eventTags):Trigger {
   if(!event.outcomes || !event.effects?.length)return event
   const keys=linked(skill).flatMap(({id,tag})=>{
     if(!id?.startsWith('trigger.on-'))return []
     const key=id.slice('trigger.on-'.length)
-    return [key.endsWith('x')?key+':'+binding(tag):key]
+    const expected=key.endsWith('x')?key+':'+binding(tag):key
+    // Only a matching Trigger Tag can broaden the set of relevant outcomes.
+    return !actual || matchesTrigger(expected,actual) ? [expected] : []
   })
   if(keys.some(k=>['all','action','reaction','other','stamina','health'].includes(k)))return event
   const matches=event.effects.filter(e=>e.keys.some(k=>keys.some(expected=>matchesKey(expected,k))))

@@ -1,6 +1,7 @@
 import {mapped,tokenFor,tokenMoves,placement,zoneOf,removed} from './zone-position.js'
 import {independentRules} from '@mutts/core/library/combat-zones'
 import { activationPrompt } from './activation.js'
+import {autonomousGrant} from './autonomous.js'
 import {recordSummon} from './flaw-events.js'
 import {restrictionAction} from './restriction-action.js'
 import {currentScope,storedState} from './play.js'
@@ -67,10 +68,14 @@ export async function placeIndependent(item, board, point, requested) {
   const actions=await restrictionAction(entry,'independent.x-summon',owner,'Deploy Independent')
   if(!actions)return
   if(!item.isOwner || !owner.items.has(item.id) || board.scene!==scene)throw new Error('Review this deployment again.')
-  if(hasRule(entry,'independent.revive')){
-    if(locked(item))throw new Error('Recovery is locked until combat ends.')
+  const revive=hasRule(entry,'independent.revive')
+  if(revive || tracked){
+    if(revive && locked(item))throw new Error('Recovery is locked until combat ends.')
     const data=JSON.parse(item.system.portable),state=storedState(item,data)
-    if(currentScope(item).state.damage || state.defeated){state.damage=0;state.defeated=false;actions.push(documentUpdate(item,{'system.portable':JSON.stringify(data)}))}
+    const recover=revive && (currentScope(item).state.damage || state.defeated)
+    if(recover)Object.assign(state,{damage:0,defeated:false})
+    const grant=tracked?autonomousGrant(item,state,{deployed:true}):undefined
+    if(grant || recover)actions.push(documentUpdate(item,{'system.portable':JSON.stringify(data),...grant}))
   }
   // Placement alone can be scene setup. Only a confirmed deployment establishes a Summon event.
   const declaration=actions.find(op=>op.documentName==='ChatMessage')

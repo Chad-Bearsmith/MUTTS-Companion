@@ -8,7 +8,7 @@ import { button, el, sheetDialog } from './controls.js'
 import { currentScope, storedState } from './play.js'
 import { documentUpdate } from './cleanup.js'
 import { disableReductions, entities, prepareEffectTask } from './effect-actions.js'
-import { numberTag } from './effect-rules.js'
+import { autonomousGrant } from './autonomous.js'
 import { readItem } from './exchange.ts'
 import { openCardPrompt } from './card-prompt.js'
 import { unresolved } from './skill-controls.js'
@@ -18,25 +18,24 @@ export function activeEntities(c) {
   const children = placementOf(c)?.children
   return entities(c.actor).filter((d) => d === c.actor || children?.[readItem(d).entry.id] !== null)
 }
-export async function refreshTurn(c) {
+export async function refreshTurn(c,turn) {
   const automatic = [],
     ops = []
-  for (const doc of activeEntities(c)) {
+  const active=new Set(activeEntities(c))
+  for (const doc of entities(c.actor)) {
     const { state } = currentScope(doc)
     const raw = JSON.parse(doc.system.portable),
       target = storedState(doc, raw)
-    const n = doc !== c.actor && numberTag(readItem(doc).entry.tags, 'independent.autonomous-n')
-    const reset = state.trackers.filter((t) => t.automatic && t.scope === 'Turn' && t.count !== t.resetTo)
-    if (n && !state.defeated && state.ap !== null) {
-      target.ap = n
-      automatic.push(doc.name + ' · Autonomous ' + n + ' · ' + n + ' AP')
-    }
+    const previous=target.ap
+    const grant=doc===c.actor?undefined:autonomousGrant(doc,target,{turn,deployed:active.has(doc),expire:true})
+    const reset = active.has(doc)?state.trackers.filter((t) => t.automatic && t.scope === 'Turn' && t.count !== t.resetTo):[]
+    if(grant)automatic.push(doc.name+' · Autonomous '+target.ap+' · '+target.ap+' AP')
     if (reset.length) {
       target.trackers = state.trackers.map((t) => (reset.includes(t) ? { ...t, count: t.resetTo } : t))
       for (const t of reset) automatic.push(t.skillName + ' · ' + t.resetTo + ' Free refreshed')
     }
-    if (reset.length || (target.ap !== state.ap && n))
-      ops.push(documentUpdate(doc, { 'system.portable': JSON.stringify(raw) }))
+    if (reset.length || grant || target.ap!==previous)
+      ops.push(documentUpdate(doc, { 'system.portable': JSON.stringify(raw),...grant }))
   }
   if (ops.length) await globalThis.foundry.documents.modifyBatch(ops)
   return automatic

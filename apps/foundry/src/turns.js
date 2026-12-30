@@ -591,7 +591,7 @@ async function begin(combat,c,round){
     count++
     await combat.setFlag('mutts','effectClock.'+c.id,{round,count})
   }
-  const automatic=last.round<round?await refreshTurn(c):[]
+  const automatic=last.round<round?await refreshTurn(c,reference(combat,c,round,'start')):[]
   await send(combat,c,round,'start',automatic)
   if(last.round>=round)return
   const turn=awardKey(reference(combat,c,round,'start'))

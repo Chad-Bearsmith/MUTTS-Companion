@@ -1,3 +1,4 @@
+import { grantAutonomous } from '../shared/autonomous.ts'
 import { trackCompel, resumeCompel } from '../library/priority.ts'
 import {place,type Positioned} from '../shared/movement.ts'
 import {reconcileRecipients} from './reconcile-recipients.ts'
@@ -245,6 +246,7 @@ export function savePlay(
           }
           const play=temporary?combatProjection({...record,play:changed}):changed
           const updated = { ...record, play, revision: record.revision + 1, updatedAt: new Date().toISOString() }
+          if(active)grantAutonomous(updated,combat.round!)
           if(temporary&&recipient?.id===saved.id&&'destination' in recipient&&recipient.destination)place(updated,recipient.owner,recipient.destination)
           store.put(updated)
           next(updated)

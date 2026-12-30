@@ -2,7 +2,7 @@ import {defeatLimit} from '@mutts/core/library/official-play'
 import {declareCompulsion} from '@mutts/core/library/compulsion'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import {finishFlaws} from './flaw-events.ts'
-import {eventTags,linkKind} from '@mutts/core/library/reactions'
+import {eventTags,linkKinds} from '@mutts/core/library/reactions'
 import {evaluateRoll,recordRoll,type RollEntry} from './rolls.ts'
 import { skillAvailability } from '@mutts/core/library/skill-availability'
 import {isId} from '@mutts/core/domain/sheet-validation'
@@ -145,7 +145,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     ...(triggerId && {triggerId}),
     ...(reactionRole && {reactionRole}),
     ...(reactedTo.size && {reactedTo:[...reactedTo]}),
-    ...((round && useId || combat && linkKind(keys) || removal?.delay?.deferred || combat?.delay?.deferred) && {eventTags:keys}),
+    ...((round && useId || combat && linkKinds(keys).length || removal?.delay?.deferred || combat?.delay?.deferred) && {eventTags:keys}),
     ...(round && declared?.length && {declared:[...declared]}),
     ...(reactionTrigger && (combat?.delay?.deferred||removal?.delay?.deferred) && {reactionTrigger:{
       source:reactionTrigger.source,recipients:reactionTrigger.recipients,

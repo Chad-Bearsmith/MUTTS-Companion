@@ -38,7 +38,7 @@ export function eligibility(
     const selectable = !!snapshot?.removal || !!removalRule(skill)
     for (const area of areas) {
       if (area.active && area.interactible && (selectable || trigger?.recipients.includes(area.id)))
-        rows.push({key: area.id, coverage: area.coverage, state: {effects: area.effects}, removed: !selectable})
+        rows.push({key: area.id, coverage: area.coverage, state: {effects: area.effects}, conditionOnly: !selectable})
     }
   }
   return targeting(skill, rows.find((r) => r.key === self) ?? snapshot?.source ?? { key: self }, rows, deployment, trigger, tracked)
@@ -65,7 +65,7 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
   const add = (id: string, label: string, trigger: Trigger, sourceSkill: string | undefined, keys: string[]) => {
     const match = (candidate: Skill) => acceptsEvent(candidate, self, trigger, sourceSkill, keys) || undefined
     const offer = preview ? previewIgnore(candidate, match)?.skill : match(skill) && skill
-    if (offer) events.push({id, label, trigger: relevantEvent(skill, trigger), offer})
+    if (offer) events.push({id, label, trigger: relevantEvent(offer, trigger, keys), offer})
   }
   const used = new Set(play && entityPlay(play, ownerId).skillUses?.flatMap(u =>
     u.id === skill.id && u.round === round ? u.reactedTo ?? [] : []))
@@ -185,7 +185,7 @@ export function reactionLinks(actors: Positioned[], parent:PaidSkillUse | Pick<P
   return all.filter(({use})=>use.triggerId===parent.useId&&!use.combat?.delay&&!use.removal?.delay)
     .map(({use,label})=>({
       redirect:redirects?.find(r=>r.reaction===use.useId),
-      source,label,recipientOnly:use.reactionRole==='Recipient',useId:use.useId,keys:use.eventTags??[],pending:!use.result,
+      source,label,recipientOnly:use.reactionRole==='Recipient'||(!use.reactionRole&&use.eventTags?.includes('x:recipient only')),useId:use.useId,keys:use.eventTags??[],pending:!use.result,
       results:(use.combat?.resolved??[]).filter(r=>r.mode==='apply' && (r.link??r.fdos)>=0 &&
         !r.effects?.some(e=>e.failed && e.keys.some(k=>k==='defend'||k==='oppose'||k==='support')))
         .map(r=>({target:r.id,value:r.link??r.fdos})),

@@ -1,3 +1,4 @@
+import { grantAutonomous } from '../shared/autonomous'
 import { preferredMode } from './reaction-mode'
 import { reactionMode } from '../shared/responses'
 import {complete,type Advance,type TaskCommand,type Review} from '../shared/turn-review'
@@ -125,6 +126,7 @@ function writeTurns(store: IDBObjectStore, rows: CombatParticipant[], order: Ret
       if (actor.revision !== row.revision) {
         next.play = combatProjection(actor)
         next.review=actor.review
+        if(current)grantAutonomous(next,order.round)
         next.position=actor.position
         if (!actor.pendingInitiative) {
           next.initiative = actor.initiative

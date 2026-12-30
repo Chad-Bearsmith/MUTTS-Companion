@@ -121,12 +121,12 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
       ? {key:roller.uuid,zone:profile.delay.origin?.zone,side:profile.delay.origin?.side}
       : {key:token?.uuid??roller.uuid,zone:zoneOf(token),side:tokenSide(token),state:currentScope(live).state}
     const facts=options.map(r=>targetFacts(r,currentScope,deployment))
-    // Self/Initiator Only responses can still require a condition on a Zone
-    // that isn't selectable by this Skill.
-    if(event && entry?.tags.some(t=>t.reference?.definitionId==='restriction.if-recipient-x')){
+    // Self Only and other restricted pickers still need condition facts
+    // for every participant, including nonselectable Environmental Zones.
+    if(event && entry?.tags.some(t=>['restriction.if-recipient-x','restriction.if-source-x'].includes(t.reference?.definitionId))){
       for(const row of eventRows(reactionScene(),event)){
-        if(row.environment && event.recipients.includes(row.token) && !facts.some(f=>f.key===row.token))
-          facts.push({...targetFacts(row,currentScope),removed:true})
+        if((row.token===event.source || event.recipients.includes(row.token)) && !facts.some(f=>f.key===row.token))
+          facts.push({...targetFacts(row,currentScope),conditionOnly:true})
       }
     }
     if (suggested && event && tracked() && suggested.tags.some(t=>t.reference?.definitionId==='unique.ignore')) {

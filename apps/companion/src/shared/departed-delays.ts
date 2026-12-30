@@ -5,7 +5,7 @@ import type { Order, OrderActor } from './model.ts'
 import { availableTarget } from '../library/combat-targets.ts'
 import { position, side } from './movement.ts'
 import { availableSkills } from '@mutts/core/library/shared-skills'
-import { linkKind, reactionFinal, reactionTotals } from '@mutts/core/library/reactions'
+import { linkLabel, reactionFinal, reactionTotals } from '@mutts/core/library/reactions'
 import { outputKeys, outputName, previewUse, failDeferred, releaseDelayed } from '../library/fdos.ts'
 import {removalFinal} from '../library/removal.ts'
 import { removalTarget, releaseRemoval, type Picks } from '../library/removal-declaration.ts'
@@ -114,12 +114,12 @@ export function formerResults(room: Order, item: FormerSkill) {
           final: preview.final.fdos,
           success: !preview.final.failed,
         })
-      const link = linkKind(use.eventTags)
+      const link = linkLabel(use.eventTags)
       if (link)
         effects.push({
           key: 'link',
           link: preview.link,
-          label: link === 'support' ? 'Support' : 'Opposition',
+          label: link,
           keys: use.eventTags!.filter((k) => ['defend', 'oppose', 'support'].includes(k)),
           final:preview.link,
           success:preview.link>=0 && !(roll?.choice && roll.degrees<0),

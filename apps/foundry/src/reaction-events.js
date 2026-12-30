@@ -1,11 +1,11 @@
 import { departed } from './combat-recipients.js'
-import { receiptRestriction } from '@mutts/core/library/official-rules'
+import { receiptNames } from '@mutts/core/library/official-rules'
 import { previewIgnore } from '@mutts/core/library/skill-availability'
 import { reactionOffer } from '@mutts/core/library/passive-conditions'
 import { reference } from './exchange.ts'
 import { currentScope, defeatIssue } from './play.js'
 import {effectIndex} from './flaw-triggers.js'
-import { acceptsEvent, effectKeys } from '@mutts/core/library/reactions'
+import { acceptsEvent, effectKeys, linkKinds } from '@mutts/core/library/reactions'
 import { tokenFor } from './zone-position.js'
 import { reactionScene, reactionToken, resolutionRoll, targetsSelf } from './scene-recipients.js'
 import { selectionId } from './card-history.js'
@@ -120,6 +120,7 @@ export async function reactionEvent(message, rows = reactionScene()) {
     }else if(!pendingRoll(message)){
       facts.outcomes={success:[],failure:[]}
       facts.effects=[]
+      facts.eventTags=rollKeys(roll)
       for(const row of Object.values(message.flags.mutts.history??{})){
         if(!['success','failure'].includes(row.effectOutcome))continue
         const effect=roll.effects?.[effectIndex(message.id,row.key,roll)]
@@ -153,6 +154,10 @@ export async function reactionEvent(message, rows = reactionScene()) {
   }
 }
 
+function rollKeys(roll){
+  return roll.eventTags?.flatMap(k=>k.startsWith('x:')?receiptNames(k.slice(2),roll).map(name=>'x:'+name.toLowerCase()):[k]) ?? (roll.fn?[roll.fn.toLowerCase()]:[])
+}
+
 // Scope new events to the encounter in which they occurred. A delayed
 // declaration retains its original participants after the round has changed.
 export function eventScope() {
@@ -184,7 +189,7 @@ export function eventOffer(message, event, roller, skill, responderScope, previe
   }
   const self = [event.source, ...event.recipients].find(isSelf) ?? ownToken
   const keys = movement ? movement.keys??['move','other'] :
-    roll.eventTags?.map(k=>k.startsWith('x:')?'x:'+receiptRestriction(k.slice(2),roll.targetIds).toLowerCase():k) ?? [roll.fn?.toLowerCase()]
+    rollKeys(roll)
   const match = entry => acceptsEvent(entry, self, event, roll?.skillId, keys) || undefined
   const accepted = preview ? previewIgnore(skill, match)?.skill : match(skill) && skill
   if (!accepted) return
@@ -243,16 +248,30 @@ export function pendingChildren(message,seen=new Set()){
 }
 
 export function linkedRolls(message) {
-  return childRolls(message).map(child=>{
+  return childRolls(message).flatMap(child=>{
     const roll=child.flags.mutts.rollCard
-    const results=Object.values(child.flags.mutts.history??{}).flatMap(row=>{
-      if(!Number.isSafeInteger(row.reactionValue)||row.effectOutcome==='failure')return []
-      return (row.selectionIds??[]).flatMap(id=>{
-        const target=roll.linkTargets?.[id]
-        return target?[{target,value:row.reactionValue}]:[]
+    const keys=roll.eventTags??[]
+    const mixed=linkKinds(keys).length===2
+    const pending=pendingRoll(child)||!!pendingChildren(child).length
+    const redirect=message.flags?.mutts?.redirects?.[child.id]
+    // Only split mixed cards. Older single-effect receipts need no effect index.
+    return (mixed?['opposing','support']:[undefined]).map(kind=>{
+      const support=kind==='support'
+      const results=Object.values(child.flags.mutts.history??{}).flatMap(row=>{
+        if(!Number.isSafeInteger(row.reactionValue)||row.effectOutcome==='failure')return []
+        if(kind){
+          const effect=roll.effects?.[effectIndex(child.id,row.key??'',roll)]
+          if(!effect || !linkKinds([(effect.tagName??effect.label??'').toLowerCase()]).includes(kind))return []
+        }
+        return (row.selectionIds??[]).flatMap(id=>{
+          const target=roll.linkTargets?.[id]
+          return target?[{target,value:row.reactionValue}]:[]
+        })
       })
+      return {source:'all',redirect:support?undefined:redirect,
+        keys:kind?keys.filter(k=>support?k==='support':k!=='support'):keys,
+        label:kind?roll.name+' · '+(support?'Support':'Opposition'):roll.name,results,pending}
     })
-    return {source:'all',redirect:message.flags?.mutts?.redirects?.[child.id],keys:roll.eventTags??[],label:roll.name,results,pending:pendingRoll(child)||!!pendingChildren(child).length}
   })
 }
 

@@ -66,9 +66,21 @@ function beforeRename(version:string){
   return version.localeCompare('1.1.45','en',{numeric:true}) < 0
 }
 
+// A historical roll may contain two identically printed Restrictions.
+// Expand both meanings only when the parallel Tag keys prove a custom copy.
+export function receiptNames(name:string,roll:{tags?:string[];targetIds?:string[]}) {
+  const current=receiptRestriction(name,roll.targetIds)
+  if(current===name)return [name]
+  const ids=roll.targetIds!.filter(id=>id.startsWith('tag:')||id.startsWith('tag-instance:'))
+  const printed=roll.tags
+  if(printed?.length===ids.length && printed.some((label,i)=>
+    label.toLowerCase()===name.toLowerCase() && ids[i].startsWith('tag-instance:')))return [current,name]
+  return [current]
+}
+
 // Pre-45 roll cards store a printed name and the exact portable Tag key.
 // Never treat spelling alone as authority to reinterpret a custom Tag.
-export function receiptRestriction(name:string,ids?:readonly string[]){
+function receiptRestriction(name:string,ids?:readonly string[]){
   const current=currentRestriction(name)
   if(current===name || !ids?.length)return name
   const x=name.replace(/^If Source /i,'').toLowerCase()

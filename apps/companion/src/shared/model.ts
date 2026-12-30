@@ -1,3 +1,4 @@
+import {grantAutonomous} from './autonomous.ts'
 import {skillRestriction, frozenBoon} from '@mutts/core/library/passive-conditions'
 import {defeatLimit} from '@mutts/core/library/official-play'
 import { permanentSources } from '@mutts/core/library/automatic-play'
@@ -377,6 +378,8 @@ function executeCommand(room: Room, key: string, cmd: Command) {
   if(projected)for(const actor of room.actors)actor.play=combatProjection(actor,room.zones)
   try{applyRoomCommand(room,key,cmd)}
   finally{if(projected)for(const actor of room.actors)actor.play=combatProjection(actor)}
+  const active=room.actors.find(a=>a.id===room.turn)
+  if(active)grantAutonomous(active,room.round)
   for(const a of conscious)if(a.play?.root.defeated&&room.actors.includes(a))releaseControl(room,a)
   for(const actor of room.actors){
     if(!actor.play)continue

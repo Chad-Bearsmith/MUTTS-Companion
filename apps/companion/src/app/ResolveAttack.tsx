@@ -1,4 +1,4 @@
-import {linkKind,reactionTotals,type ReactionLink} from '@mutts/core/library/reactions'
+import {linkLabel,reactionTotals,type ReactionLink} from '@mutts/core/library/reactions'
 import {Destinations,ZoneChange} from './CombatZones'
 import type {EnvironmentalZone} from '../library/environment'
 import {useRollDraft} from './roll-draft'
@@ -36,7 +36,7 @@ export function ResolveAttack({
   const [fields, bind] = useRollDraft<Record<string, Record<string, string>>>(draftKey+'.fields',{})
   const key = use.remaining.includes(selected) ? selected : use.remaining[0]
   const initial = drafts.base ?? (use.lastFdos === undefined ? '' : String(use.lastFdos))
-  const kind=linkKind(paid.eventTags)
+  const kind=linkLabel(paid.eventTags)
   const linked=reactionTotals(links,key)
   function adjusted(id:string,final=true){
     const total=reactionTotals(links,id)
@@ -124,12 +124,12 @@ export function ResolveAttack({
             </div>
           </div>}
           {kind && entered && (!!results.length || use.movement) && <div className="zo-line">
-            <strong>{kind === 'support' ? 'Support' : 'Opposition'}</strong>
+            <strong>{kind}</strong>
             <b>{preview?.link} FDoS</b>
           </div>}
           {kind&&!results.length&&!use.movement&&<div className="zo-line">
             <b>{preview?.link} FDoS</b>
-            <button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>Record {kind==='support'?'Support':'Opposition'}</button>
+            <button type="button" className="primary-button" disabled={busy||!safe} onClick={()=>onApply(input)}>Record {kind}</button>
           </div>}
           {use.movement&&preview&&<div className="fdos-outcome zo-content">
             <div className="zo-line"><strong>{preview.final?.failed && 'Failed · '}{preview.final?.fdos} Final DoS</strong><small>Up to {Math.ceil(preview.allowance/25)} {Math.ceil(preview.allowance/25)===1?'Zone':'Zones'}</small></div>

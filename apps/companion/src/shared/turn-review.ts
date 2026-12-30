@@ -15,7 +15,8 @@ import { permanentSources } from '@mutts/core/library/automatic-play'
 import { linked } from '@mutts/core/library/skill-payment'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import { lostRewards } from '@mutts/core/library/rewards'
-import { tagVariableValue } from '@mutts/core/library/reference'
+import { autonomousAmount } from '@mutts/core/library/skill-trackers'
+import { grantAutonomous } from './autonomous.ts'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { modifiedTotal, sheetUniversalTotal, skillBase, conditionId } from '@mutts/core/library/skill-totals'
 import { deployment, checkPlacement, resetDeploymentAP, type Placement } from '../deployment.ts'
@@ -52,6 +53,7 @@ export type Review = {
   done?: string[]
   initial?: string[]
   automatic?: string[]
+  autonomousDue?: {id:string; name:string; ap:number}[]
 }
 export type TaskCommand = { type: 'turn-task'; id: string; revision: number; round: number } & (
   | { action:'application';event:string }
@@ -274,16 +276,16 @@ export function begin(room: Order) {
   // snapshot until the GM has applied the last effect, including after reload.
   if (dueFormer(a).length) return
   const automatic = releaseControl(room, a)
+  const autonomousDue=a.sheet.skills.flatMap(skill=>{
+    const ap=autonomousAmount(coreReference,skill)
+    return ap ? [{id:skill.id,name:skill.name,ap}] : []
+  })
   save(
     a,
     (p) =>
       entities(a).reduce(
         (play, owner) =>
           editEntity(play, owner?.id, (state) => {
-            const tag = owner && linked(owner).find((t) => t.id === 'independent.autonomous-n')?.tag
-            const n = tag ? Number(tagVariableValue(tag, 'N')) : 0
-            const refresh = n > 0 && Number.isSafeInteger(n) && !state.defeated && state.ap !== null
-            if (refresh) automatic.push(owner!.name + ' · Autonomous ' + n + ' · ' + n + ' AP')
             const trackers = state.trackers.map((t) => {
               if (!t.automatic || t.resetTo === undefined || t.scope !== 'Turn' || t.count === t.resetTo) return t
               automatic.push(t.skillName + ' · ' + t.resetTo + ' Free refreshed')
@@ -298,14 +300,16 @@ export function begin(room: Order) {
                 scheduled:use.combat.scheduled.map(s => s.turnsLeft ? {...s,turnsLeft:s.turnsLeft - 1} : s)}
               return next
             })
-            const updated = { ...state, compelTurn:startCompel(compelSources(state.effects)), ...(skillUses && {skillUses}), trackers, ap: refresh ? n : state.ap }
+            const updated = { ...state, compelTurn:startCompel(compelSources(state.effects)), ...(skillUses && {skillUses}), trackers }
             delete updated.stuntedFreeUses
             return updated
           }),
-        p,
+        // Unspent AP expires even if a Summon is off the board.
+        autonomousDue.reduce((play,{id})=>editEntity(play,id,s=>({...s,ap:0})),p),
       ),
-    { ...a.review, round: room.round, done: [], automatic, initial: undefined },
+    { ...a.review, round: room.round, done: [], automatic, autonomousDue, initial: undefined },
   )
+  grantAutonomous(a,room.round)
   // Conditions applied during the turn wait for the next start boundary.
   const tasks = startTasks(a)
   // Sheets without a start roll or other opening task still get the reminder.

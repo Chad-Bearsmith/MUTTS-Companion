@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { emptyPlay } from '@mutts/core/domain/play'
 import { isPlayState } from '@mutts/core/domain/play-validation'
 import { emptySheet, type Skill, type ManualTag } from '@mutts/core/domain/sheet'
-import { acceptsEvent, eventTags, linkKind } from '@mutts/core/library/reactions'
+import { acceptsEvent, eventTags, linkKinds } from '@mutts/core/library/reactions'
 import { effectTagTarget } from '@mutts/core/library/skill-totals'
 import { tag } from './activation-fixture.ts'
 import { resolveCorePlay } from '../src/library/core.ts'
@@ -68,7 +68,7 @@ test('Reaction Skills · standalone Self Only retains the output through reload 
     const s = skill('Echo', tag('trigger.on-all'), tag(key), tag('range.self-only'))
     s.function = 'Reaction'
     const { use, saved, recipient, input } = receipt(s)
-    assert.equal(linkKind(use.eventTags), key === 'effect.support' ? 'support' : 'opposing')
+    assert.deepEqual(linkKinds(use.eventTags), [key === 'effect.support' ? 'support' : 'opposing'])
     assert(!missingOutput(use))
     const done = resolveUse(use, recipient, recipient.key, input).acknowledge(saved)
     assert.equal(done.root.ap, 1)

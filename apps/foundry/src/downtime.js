@@ -5,7 +5,7 @@ import { findLinkedTag } from '@mutts/core/library/reference'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { skillBase } from '@mutts/core/library/skill-totals'
 import { readItem, reference } from './exchange.ts'
-import { actorBackup, adjusted, currentScope, gameplayBackup, storedState, thresholds } from './play.js'
+import { recoveryChanges, actorBackup, adjusted, currentScope, gameplayBackup, storedState, thresholds } from './play.js'
 import { universalRoll } from './sheet-model.js'
 import { rollProfile } from './chat-card.js'
 import { cardData, evaluateSkillRoll } from './roll.js'
@@ -216,7 +216,7 @@ export function restResult(message,roll){
         const model=JSON.parse(doc.system.portable)
         Object.assign(storedState(doc,model),{ap:result.ap,damage:result.damage,defeated:result.defeated})
         const details='Damage Value '+before+' → '+result.damage+(result.defeated!==state.defeated?(result.defeated?' · Defeated':' · Recovered from Defeated'):'')
-        return {changes:{'system.portable':JSON.stringify(model),...enemyLock(doc,state,result)},details}
+        return {changes:{...recoveryChanges(doc,state,model),...enemyLock(doc,state,result)},details}
       })
       refresh()
     }))

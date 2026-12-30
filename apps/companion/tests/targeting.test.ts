@@ -322,3 +322,27 @@ test('Edition 45 · dual roles, forced roles and independent event requirements'
   assert.ok(result.problem(['near']))
   assert.deepEqual(result.roles('me'),['Initiator'])
 })
+
+test('Edition 46 · only matching Trigger Tags can widen If Success or If Failure',()=>{
+  for(const failed of [true,false]){
+    const event={source:'near',recipients:['friend'],outcomes:{success:['friend'],failure:['friend']},
+      effects:[{target:'friend',keys:['damage','x:piercing'],failed},{target:'friend',keys:['bane','x:blind'],failed:!failed}]}
+    const keys=['action','attack','damage','x:piercing','bane','x:blind']
+    for(const extra of ['reaction','health','other','action','bane']){
+      const skill=counter('restriction.automatic','restriction.recipient-only',failed?'restriction.if-success':'restriction.if-failure','trigger.on-'+extra)
+      skill.tags.push(tag('trigger.on-x',{X:'Piercing'}))
+      assert.equal(acceptsEvent(skill,'me',event,'bite',keys),['action','bane'].includes(extra),extra)
+    }
+  }
+})
+
+test('Edition 46 · missing trigger participants cannot establish conditions, private rows remain reviewable',()=>{
+  for(const role of ['source','recipient']){
+    const skill=counter('range.any')
+    skill.tags.push(tag('restriction.if-'+role+'-x',{X:'Blind'}))
+    const event={source:role==='source'?'absent':'near',recipients:role==='recipient'?['friend','absent']:['friend']}
+    assert.ok(targeting(skill,source,rows,false,event,true).triggerProblem)
+    assert.ok(targeting(skill,source,[...rows,{key:'absent',removed:true}],false,event,true).triggerProblem)
+    assert.equal(targeting(skill,source,[...rows,{key:'absent'}],false,event,true).triggerProblem,'')
+  }
+})

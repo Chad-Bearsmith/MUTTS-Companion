@@ -14,9 +14,11 @@ export interface TargetFacts {
   side?: string
   state?: Pick<EntityPlay, 'effects'> & Partial<Pick<EntityPlay, 'damage' | 'defeated'>>
   removed?: boolean
+  conditionOnly?: boolean
 }
 export type ReactionRole = 'Initiator' | 'Recipient'
 export type Trigger = { source: string; recipients: string[]
+  eventTags?: string[]
   targetlessFailure?: true
   initial?: number
   outcomes?: { success: string[]; failure: string[] }
@@ -39,8 +41,11 @@ export function targeting(
   // SRD 42 · If Recipient X / If Initiator X. Unknown private conditions
   // remain for the controller or GM to verify at the table.
   function conditions(key:string,rule:string,only?:typeof tags[number]){
-    const state=rows.find(r=>r.key===key)?.state
-    return !state||tags.filter(t=>t.id===rule && (!only || only===t)).every(({tag})=>{
+    const row=rows.find(r=>r.key===key)
+    return tags.filter(t=>t.id===rule && (!only || only===t)).every(({tag})=>{
+      if(!row || row.removed)return false
+      const {state}=row
+      if(!state)return true
       const x=norm(String(tagVariableValue(tag,'X')??''))
       return state.effects.some(e=>isEffectActive(e)&&[norm(effectDisplayName(e)),norm(effectDisplayName(e)+' '+e.kind)].includes(x))
     })
@@ -108,7 +113,7 @@ export function targeting(
   function reason(t: TargetFacts) {
     const self = source.key === t.key
     if (triggerProblem) return triggerProblem
-    if (t.removed) return 'Unavailable'
+    if (t.removed || t.conditionOnly) return 'Unavailable'
     if (tracked && area && !t.zone && !t.coverage?.length) return 'Combat Zone Required'
     if (tracked && t.coverage && !t.coverage.length) return 'Combat Zone Required'
     if (self && has('restriction.others')) return 'Others Only'

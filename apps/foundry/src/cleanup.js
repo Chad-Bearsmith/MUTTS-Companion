@@ -235,7 +235,9 @@ function appendSkillUpdates(operations,actor,source){
   for(const s of source.items){
     const item=items.get(JSON.parse(s.system.portable).entry.id)
     const delayed=item.getFlag?.('mutts','delayedEffects')
-    if(item.system.portable!==s.system.portable || delayed)operations.push({action:'update',documentName:'Item',parent:actor,updates:[{_id:item.id,'system.portable':s.system.portable,...(delayed && {'flags.mutts.-=delayedEffects':null})}]})
+    const grant=item.getFlag?.('mutts','autonomousTurn')
+    if(item.system.portable!==s.system.portable || delayed || grant)operations.push({action:'update',documentName:'Item',parent:actor,updates:[{_id:item.id,'system.portable':s.system.portable,
+      ...(grant && {'flags.mutts.-=autonomousTurn':null}),...(delayed && {'flags.mutts.-=delayedEffects':null})}]})
     operations.push(...effectOperations(item,readEffects([],s.effects)))
   }
 }

@@ -72,3 +72,49 @@ test('only editable, owned Independent rows offer placement using the embedded I
   assert.deepEqual(places(true),[owned.id])
   assert.deepEqual(places(false),[])
 })
+
+test('Autonomous N · one grant per granted owner turn, including deployment and recovery', async t=>{
+  const {tag}=await import('../../companion/tests/activation-fixture.ts')
+  const {autonomousGrant}=await import('../src/autonomous.js')
+  const item=independent()
+  item.documentName='Item'
+  const data=JSON.parse(item.system.portable)
+  data.entry.tags.push(tag('independent.autonomous-n',{N:'2'}))
+  item.system.portable=JSON.stringify(data)
+  const flags={}
+  item.getFlag=(_,key)=>flags['flags.mutts.'+key]
+  const combat={id:'c',started:true,round:1,combatant:{id:'owner',actor:item.actor},getFlag:()=>({2:{mode:'surprise',granted:[]}})}
+  setup(t,{game:{combat}})
+  const state={defeated:false,ap:0}
+  const grant=()=>Object.assign(flags,autonomousGrant(item,state))
+  grant()
+  assert.equal(state.ap,0)
+  combat.round=2
+  grant()
+  assert.equal(state.ap,0)
+  combat.round=3
+  state.defeated=true
+  grant()
+  assert.equal(state.ap,0)
+  state.defeated=false
+  grant()
+  assert.equal(state.ap,2)
+  state.ap=0
+  grant()
+  assert.equal(state.ap,0)
+  combat.round++
+  const {recoveryChanges}=await import('../src/play.js')
+  const recovered=recoveryChanges(item,{defeated:true},{session:{state}})
+  assert.equal(JSON.parse(recovered['system.portable']).session.state.ap,2)
+  assert.ok(recovered['flags.mutts.autonomousTurn'])
+  Object.assign(flags,recovered)
+  state.ap=1
+  grant()
+  assert.equal(state.ap,1)
+  combat.round++
+  const delayed=autonomousGrant(item,state,{expire:true,deployed:false})
+  assert.equal(state.ap,0)
+  assert.equal(delayed,undefined)
+  grant()
+  assert.equal(state.ap,2)
+})

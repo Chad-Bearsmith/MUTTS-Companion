@@ -614,3 +614,35 @@ test('Edition 46 · intercepting a Reaction relinks the replacement to the origi
     assert.equal(reactionTotals(links,to)[total],15)
   }
 })
+
+test('Edition 46 · a second unrelated Trigger Tag cannot widen the eligible recipients of a mixed Action',async t=>{
+  const {tag}=await import('../../companion/tests/activation-fixture.ts')
+  const {emptyPlay}=await import('@mutts/core/domain/play')
+  const {eventOffer}=await import('../src/reaction-events.js')
+  const {targetOffer}=await import('../src/reaction-preview.js')
+  const prior=globalThis.game
+  t.after(()=>{globalThis.game=prior})
+  globalThis.game={messages:[],user:{isActiveGM:true}}
+  const scene=['caster','first','second','watcher'].map(token=>({token,doc:{uuid:token}}))
+  const facts=scene.map(({token})=>({key:token,zone:1,state:emptyPlay().root}))
+  const flags={rollCard:{roller:'caster',fn:'Action',skillId:'strike',degrees:10,
+    eventTags:['action','damage','x:piercing','bane','x:blind'],
+    effects:[{action:'damage',tagName:'Piercing'},{action:'condition.bane.blind',tagName:'Blind'}]},
+    selectedRecipients:{},history:{}}
+  const msg={id:'r',visible:true,isContentVisible:true,flags:{mutts:flags}}
+  for(const target of ['first','second']){
+    const id=await selectionId(msg,target)
+    flags.selectedRecipients[id]=true
+    for(const i of [0,1])flags.history[target+i]={key:'r_'+i,selectionIds:[id],
+      effectOutcome:(i===0)===(target==='first')?'success':'failure'}
+  }
+  const event=await reactionEvent(msg,scene)
+  for(const condition of ['success','failure']){
+    const skill={id:'watch',name:'Watch',function:'Reaction',total:70,tags:[tag('trigger.on-x',{X:'Piercing'}),
+      tag('trigger.on-reaction'),tag('restriction.if-'+condition),tag('restriction.automatic'),
+      tag('restriction.recipient-only'),tag('effect.recover'),tag('range.any')]}
+    const offer=eventOffer(msg,event,{uuid:'watcher'},skill,{state:emptyPlay().root,limits:{}})
+    assert.ok(offer)
+    assert.deepEqual(targetOffer(offer,facts.at(-1),facts,event,facts.map(f=>f.key)).value,[condition==='success'?'first':'second'])
+  }
+})

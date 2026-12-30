@@ -1,5 +1,5 @@
 import {declareCompulsion} from '@mutts/core/library/compulsion'
-import { linkKind } from '@mutts/core/library/reactions'
+import { linkKinds } from '@mutts/core/library/reactions'
 import {availableTarget} from './combat-targets.ts'
 import { emptyPlay, entityPlay, type PaidSkillUse } from '@mutts/core/domain/play'
 import type { Skill } from '@mutts/core/domain/sheet'
@@ -101,7 +101,7 @@ export function declareRemoval(
 
 export function hasParticipantEffects(use: PaidSkillUse) {
   const combat=use.combat
-  return !!(combat && (linkKind(use.eventTags) || combat.movement || combat.damage || combat.recovery || use.options.length))
+  return !!(combat && (linkKinds(use.eventTags).length || combat.movement || combat.damage || combat.recovery || use.options.length))
 }
 
 export function releaseRemoval(

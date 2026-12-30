@@ -23,6 +23,7 @@ import {rollExpired,outstanding,staminaAwardIssue} from './roll-status.js'
 import {paymentView} from './payment.js'
 import { taskControl, locked, enemyLock, settleCancelledFortune } from './effect-actions.js'
 import { cumulativeSource, effectIdentity, frozen, ruleOf } from './effect-rules.js'
+import { autonomousGrant } from './autonomous.js'
 import { awardKey, requireTurn, scheduleDelayed, casterCombats, recoveryFlag } from './turns.js'
 import { appliedReceipt, commitReceipt, stableId } from './card-receipt.js'
 import {isZone,zoneSources,reduceZone,occupantEffects} from './environment.js'
@@ -134,6 +135,15 @@ export function storedState(doc, stored) {
   return stored.session.state
 }
 
+// Health, manual recovery and Resuscitate must commit any mid-turn
+// Autonomous grant together with the recovered state, including zero healing.
+export function recoveryChanges(doc,before,stored){
+  const after=storedState(doc,stored)
+  const flags=doc.documentName==='Item' && before.defeated && !after.defeated
+    ? autonomousGrant(doc,after) : recoveryFlag(doc,before,after)
+  return {...flags,'system.portable':JSON.stringify(stored)}
+}
+
 const resourceNames = { damage: 'Damage', ap: 'Action Points' }
 
 // SRD · Recover and Resuscitate. A zero success can remove Defeated
@@ -146,8 +156,9 @@ export function resuscitateAtZero(doc){
   const scope=currentScope(doc),{state,limits}=scope
   if(!state.defeated||limits.defeat==null||state.damage>=limits.defeat||locked(doc,scope))return {}
   const stored=JSON.parse(doc.system.portable)
-  storedState(doc,stored).defeated=false
-  return {'system.portable':JSON.stringify(stored),...recoveryFlag(doc,state,{...state,defeated:false})}
+  const target=storedState(doc,stored)
+  target.defeated=false
+  return recoveryChanges(doc,state,stored)
 }
 
 export async function applyResource(doc, resource, delta, cardId, receiptValue=true, validate, review, damageLabel, resuscitate=false) {
@@ -167,7 +178,7 @@ export async function applyResource(doc, resource, delta, cardId, receiptValue=t
     const target = storedState(doc, stored)
     if(resource==='damage' && delta<0 && resuscitate && limits.defeat!=null && next<limits.defeat)result.defeated=false
     Object.assign(target, { ap: result.ap, damage: result.damage, defeated: result.defeated })
-    const update = { 'system.portable': JSON.stringify(stored),...enemyLock(doc,state,result),...recoveryFlag(doc,state,result) }
+    const update = { ...enemyLock(doc,state,result),...recoveryChanges(doc,state,stored) }
     const balance=resourceNames[resource]+' '+state[resource]+' → '+result[resource]
     const details=damageLabel?delta+' '+damageLabel+' · '+balance:balance
     return {changes:update,value:receiptValue,review,details}
@@ -723,7 +734,7 @@ export async function enforceThreshold(doc) {
   if (result.damage === state.damage && result.defeated === state.defeated && result.ap === state.ap) return
   const stored = JSON.parse(doc.system.portable)
   Object.assign(storedState(doc, stored), { damage: result.damage, ap: result.ap, defeated: result.defeated })
-  await doc.update({ 'system.portable': JSON.stringify(stored), ...recoveryFlag(doc,state,result), ...enemyLock(doc,state,result) },{muttsThreshold:true})
+  await doc.update({ ...recoveryChanges(doc,state,stored), ...enemyLock(doc,state,result) },{muttsThreshold:true})
 }
 
 export function conditionControls(parent, doc, independent) {
@@ -871,8 +882,9 @@ export async function recover(doc,receiptId,validate) {
     if (block === 'locked') throw new Error('Recovery is locked.')
     if (block === 'threshold') throw new Error('Reduce Damage below the Defeat Threshold first.')
     const stored = JSON.parse(doc.system.portable)
-    storedState(doc, stored).defeated = false
-    const changes = { 'system.portable': JSON.stringify(stored), ...recoveryFlag(doc,state,{defeated:false}) }
+    const target=storedState(doc,stored)
+    target.defeated=false
+    const changes = recoveryChanges(doc,state,stored)
     return {changes,details:'Defeated cleared'}
   }
   if(receiptId)await commitReceipt(doc,receiptId,'Recover',prepare)

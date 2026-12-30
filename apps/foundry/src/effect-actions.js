@@ -11,8 +11,9 @@ import {stableId} from './card-history.js'
 import {recipientStepper} from './recipient-values.js'
 import { isEffectActive } from '@mutts/core/library/skill-totals'
 import { permanentSources } from '@mutts/core/library/automatic-play'
-import { assignee, recoveryFlag } from './turns.js'
-import { currentScope, storedState, enforceThreshold, withDamage, applyCondition } from './play.js'
+import { assignee } from './turns.js'
+import { autonomousGrant } from './autonomous.js'
+import { recoveryChanges, currentScope, storedState, enforceThreshold, withDamage, applyCondition } from './play.js'
 import { effectOperations, documentUpdate } from './cleanup.js'
 import { groupsOf } from './effect-panel.js'
 import { matchesBinding, portableSources } from './conditions.js'
@@ -191,6 +192,11 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
     case 'autonomous': {
       const n=numberTag(readItem(doc).entry.tags,'independent.autonomous-n')
       if(!n||state.ap===null||state.defeated)return null
+      if(globalThis.game?.combat?.started){
+        const grant=autonomousGrant(doc,target)
+        if(!grant)return null
+        Object.assign(changes,grant)
+      }
       details='Action Points '+state.ap+' → '+n
       target.ap=n
       break
@@ -224,8 +230,7 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
     target.effects=[]
     operations.push(...effectOperations(doc,portableSources(state.effects)))
   }
-  Object.assign(changes,recoveryFlag(doc,state,target))
-  changes['system.portable']=JSON.stringify(stored)
+  Object.assign(changes,recoveryChanges(doc,state,stored))
   return {changes,operations,details,breakdown,review:receiptReview}
 }
 

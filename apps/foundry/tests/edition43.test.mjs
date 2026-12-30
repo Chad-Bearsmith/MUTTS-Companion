@@ -337,17 +337,39 @@ test('Edition 46 · custom Source and official Initiator Restrictions on one rol
   const event={source:'caster',recipients:['ally']}
   for(const [name,official] of [['Source Only',tag('restriction.source-only')],['If Source Blind',tag('restriction.if-source-x',{X:'Blind'})]]){
     const custom={id:globalThis.crypto.randomUUID(),category:'Restriction',label:name,variables:[]}
-    for(const tags of [[custom],[official],[custom,official],[official,custom]]){
+    const legacy=globalThis.structuredClone(official)
+    legacy.label=legacy.label.replace('Initiator','Source')
+    legacy.reference.contentVersion='1.1.44'
+    for(const tags of [[custom],[official],[custom,official],[official,custom],[legacy],[custom,legacy],[legacy,custom]]){
       const skill={name:'Reflex',id:globalThis.crypto.randomUUID(),function:'Reaction',total:60,
         tags:[tag('trigger.on-attack'),tag('effect.recover'),...tags]}
       const roll={...rollProfile(skill,state),degrees:35,eventTags:eventTags(skill)}
       const message={id:'m',visible:true,isContentVisible:true,flags:{mutts:{rollCard:roll}}}
-      for(const [X,expected] of [[name,tags.includes(custom)],[name.replace('Source','Initiator'),tags.includes(official)]]){
+      for(const [X,expected] of [[name,tags.includes(custom)],[name.replace('Source','Initiator'),tags.includes(official)||tags.includes(legacy)]]){
         const watcher={name:'Witness',id:globalThis.crypto.randomUUID(),function:'Reaction',total:60,
           tags:[tag('trigger.on-x',{X}),tag('effect.recover'),tag('range.any')]}
         assert.equal(!!eventOffer(message,event,{uuid:'watcher'},watcher,{state,limits:{}}),expected,'On '+X)
         assert.equal(matchesUse('flaw.n-when-x',X,roll,'success',{kind:'Restriction'}),expected,'When '+X)
       }
     }
+  }
+})
+
+test('Edition 46 · Foundry assigns each linked receipt to its own effect, including a partial failure',async t=>{
+  const {tag}=await import('../../companion/tests/activation-fixture.ts')
+  const {emptyPlay}=await import('@mutts/core/domain/play')
+  const {eventTags,reactionTotals}=await import('@mutts/core/library/reactions')
+  const {linkedRolls}=await import('../src/reaction-events.js')
+  const saved=globalThis.game
+  t.after(()=>{globalThis.game=saved})
+  const parent={id:'attack',flags:{mutts:{rollCard:{roller:'A',fn:'Action'}}}}
+  for(const kinds of [['opposition.defend','effect.support'],['effect.support','opposition.defend']]){
+    const skill={name:'Double',id:globalThis.crypto.randomUUID(),function:'Reaction',total:60,tags:kinds.map(t=>tag(t))}
+    const roll={...rollProfile(skill,emptyPlay().root),degrees:10,eventTags:eventTags(skill),triggerMessage:'attack',declaredTargets:['key'],linkTargets:{key:'B'}}
+    const history=Object.fromEntries(roll.effects.map(({tagName},i)=>[tagName,{key:'reaction_'+i,selectionIds:['key'],effectOutcome:'success',reactionValue:tagName==='Support'?7:10}]))
+    globalThis.game={messages:[{id:'reaction',visible:true,isContentVisible:true,flags:{mutts:{rollCard:roll,selectedRecipients:{key:true},history}}}]}
+    assert.deepEqual(reactionTotals(linkedRolls(parent),'B'),{opposing:10,support:7})
+    history.Defend.effectOutcome='failure'
+    assert.deepEqual(reactionTotals(linkedRolls(parent),'B'),{opposing:0,support:7})
   }
 })

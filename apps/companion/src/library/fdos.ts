@@ -3,7 +3,7 @@ import {projected} from './environment.ts'
 import {conditionKey} from './condition-groups.ts'
 import {incomingFlaws} from './flaw-events.ts'
 import { orderedTags } from '@mutts/core/domain/tag-display'
-import {linkKind,reactionFinal,effectKeys} from '@mutts/core/library/reactions'
+import {linkLabel,reactionFinal,effectKeys} from '@mutts/core/library/reactions'
 import {removalRule} from './removal.ts'
 import {hasParticipantEffects,removalSettings,type Timing} from './removal-declaration.ts'
 import {availableTarget} from './combat-targets.ts'
@@ -239,7 +239,7 @@ export function absentEffects(use: PaidSkillUse) {
   if (combat.damage) keys.push(effectKeys('damage', combat.damage))
   if (combat.recovery) keys.push(['recover'])
   if (combat.movement) keys.push(['move'])
-  if (linkKind(eventTags)) keys.push(eventTags!.filter(k => ['defend','oppose','support'].includes(k)))
+  for(const key of eventTags??[])if(['defend','oppose','support'].includes(key))keys.push([key])
   return keys.map(keys => ({keys, failed: true}))
 }
 
@@ -288,7 +288,7 @@ export function missingOutput(use: PaidSkillUse) {
   const c=use.combat
   return !!(use.roll && !use.result && !use.table && !use.removal && c?.remaining.length &&
     !c.delay && !c.delays?.length && !c.scheduled?.length && !c.damage && !c.recovery &&
-    !c.movement && !use.options.length && !linkKind(use.eventTags))
+    !c.movement && !use.options.length && !linkLabel(use.eventTags))
 }
 
 export function resolveUse(
@@ -322,8 +322,9 @@ export function resolveUse(
     primaryFinal=rows[0]?.fdos??final?.fdos??link
     const effects=rows.map(row=>({keys:outputKeys(combat,row.effect,use.eventTags),failed:row.failed}))
     if(final)effects.push({keys:['move'],failed:final.failed})
-    if(linkKind(use.eventTags))effects.push({keys:use.eventTags!.filter(k=>['defend','oppose','support'].includes(k)),failed:link<0||!!use.roll?.choice&&use.roll.degrees<0})
-    outcome={effects,success:effects.some(e=>!e.failed),failure:effects.some(e=>e.failed),...(linkKind(use.eventTags)&&{link})}
+    for(const key of use.eventTags??[])if(['defend','oppose','support'].includes(key))
+      effects.push({keys:[key],failed:link<0||!!use.roll?.choice&&use.roll.degrees<0})
+    outcome={effects,success:effects.some(e=>!e.failed),failure:effects.some(e=>e.failed),...(linkLabel(use.eventTags)&&{link})}
     // Delayed N X resolves now. Without a turn clock the receipt preserves the later application.
     const manualDelay=(id:string)=>{
       const delay=!round && combat.delays?.find(d=>d.id===id)
@@ -343,8 +344,8 @@ export function resolveUse(
       const failed=legacyResult==='Failure'
       summary='Manual result · '+legacyResult+' · '+link+' FDoS'
       outcome={effects:[{keys:[],failed}],success:!failed,failure:failed}
-    } else if (linkKind(use.eventTags)) {
-      const label = linkKind(use.eventTags) === 'support' ? 'Support' : 'Opposition'
+    } else if (linkLabel(use.eventTags)) {
+      const label = linkLabel(use.eventTags)
       summary = [label+' · '+link+' FDoS', summary].filter(Boolean).join(', ')
     }
     const immediate=rows.filter(({effect,value})=>{

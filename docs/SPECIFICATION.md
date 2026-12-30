@@ -396,3 +396,14 @@ Approved against SRD 44, Damage & Defeat, Independent Skills, Reaction Skills, S
 - Keep each adjustment on its original target until a replacement succeeds. If a delayed guard has already received the effect, keep successful Opposition on the pending recipient and leave the guard's receipt intact.
 - When [Interpose] changes the target of another Reaction in Foundry, update that Reaction's links to the original trigger with the replacement. Preserve its role, selections and unaffected recipients.
 - Match [On X] and [When X] independently for custom Source and official Initiator Restrictions on the same Skill. Translate legacy names on roll cards only with the matching official Tag key from before Edition 45.
+
+### Edition 46 · Reaction eligibility, combined effects and Autonomous AP
+
+Owner-approved corrections in Companion v.225 and Foundry 0.15.257 follow Reaction Skills, Trigger Tags, Restriction Tags and Independent Tags.
+
+- For [If Success] and [If Failure], consider only Trigger Tags that matched the event. A nonmatching broad Trigger Tag cannot make an unrelated effect qualify an individual recipient.
+- [If Recipient X] and [If Initiator X] require a present participant. Retain failure outcomes for missing participants. Keep private conditions reviewable and include nonselectable participants when checking conditions.
+- Preserve [Recipient Only] scope when [Interpose] redirects [Support] to the original initiator. This prevents a recipient adjustment from spreading to the entire event.
+- Resolve Opposition and [Support] separately when combined on one Reaction. In Foundry each uses its own successful receipt. Companion applies both from the same adjusted roll. One roll still has one cost.
+- When an older Foundry roll proves that a custom and an official Restriction shared the old Source spelling, keep both matches for [On X] and [When X].
+- At the owner's turn start, expire unspent [Autonomous N] AP even for removed Summons. Grant N once on the first eligible turn start, deployment or recovery during that turn. Keep this record in the encounter or Foundry Item flags so recall, repeated recovery and reloads cannot refill AP. Deployment Round grants none.

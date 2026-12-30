@@ -1,3 +1,6 @@
+import { createBackup } from '@mutts/core/domain/backup'
+import { emptyIndependentBuild } from '@mutts/core/domain/sheet'
+import { example, tag } from '../activation-fixture'
 import { expect, test, type Page } from '@playwright/test'
 import { initiative, deploy } from './deploy'
 import { classifyTextFiles } from './sheet-actions'
@@ -180,4 +183,48 @@ test('An exhausted Reaction without a printed Ignore declares the required stunt
   await top.getByRole('button',{name:'Use Block'}).click()
   await top.getByRole('button',{name:'Stunt Ignore'}).click()
   await expect(top).toContainText('Total −80')
+})
+
+test('Autonomous N · deploy offline, move, recall and redeploy without refilling AP after reload',async ({page})=>{
+  const record=example()
+  record.sheet.stamina.total=50
+  record.sheet.health.total=50
+  record.sheet.skills=[{id:crypto.randomUUID(),name:'Prism',description:'',function:'Independent',total:20,buildPoints:null,
+    tags:[tag('independent.summon'),tag('independent.autonomous-n',{N:'2'})],entity:emptyIndependentBuild()}]
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  await page.goto('/')
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state','ready')
+  await page.context().setOffline(true)
+  await page.getByLabel('Import Sheets & Library',{exact:true}).setInputFiles({
+    name:'summon.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(createBackup([record]))),
+  })
+  await button('Import').click()
+  await page.getByRole('link',{name:'Combat Tracker'}).click()
+  await button('Add Characters').click()
+  await button('Add to Combat').click()
+  await initiative(page,['Mara'])
+  await page.getByLabel('Deploy Prism',{exact:true}).uncheck()
+  await deploy(page)
+  await button('End Turn').click()
+  await page.locator('dialog').getByLabel('D100',{exact:true}).fill('31')
+  await button('Add Action Points').click()
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await page.reload()
+  await button('Deploy Prism').click()
+  await button('Deploy').click()
+  await expect(button('Deploy Prism')).toHaveCount(0)
+  await page.reload()
+  await button('Prism, ally, Zone 2').click()
+  await button('Destination 3').click()
+  await expect(page.getByRole('dialog')).toContainText('2 → 1')
+  await button('Move').click()
+  await button('Prism, ally, Zone 3').click()
+  await page.getByRole('dialog').getByRole('button',{name:'Remove',exact:true}).click()
+  await expect(button('Deploy Prism')).toBeVisible()
+  await page.reload()
+  await button('Deploy Prism').click()
+  await button('Deploy').click()
+  await button('Prism, ally, Zone 2').click()
+  await button('Destination 3').click()
+  await expect(page.getByRole('dialog')).toContainText('1 → 0')
 })

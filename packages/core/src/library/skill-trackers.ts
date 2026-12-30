@@ -5,7 +5,14 @@ import type { IndependentSkill, Skill } from '../domain/sheet.ts'
 import { findLinkedTag, hasTagBinding, tagVariableValue } from './reference.ts'
 import type { ReferencePack } from './reference.ts'
 
-// Independent Tags → Autonomous N. This identifies the separate pool; AP gained remains table-entered.
+// Independent Tags → Autonomous N. A malformed or unbound N grants nothing.
+export function autonomousAmount(pack: ReferencePack, skill: Skill) {
+  if (skill.function !== 'Independent') return 0
+  const tag = skill.tags.find(t => findLinkedTag(pack,t)?.id === 'independent.autonomous-n')
+  const n = tag && Number(tagVariableValue(tag,'N'))
+  return n && Number.isSafeInteger(n) && n > 0 ? n : 0
+}
+
 export function hasAutonomousTag(pack: ReferencePack, skill: IndependentSkill) {
   return skill.tags.some((tag) => findLinkedTag(pack, tag)?.id === 'independent.autonomous-n')
 }

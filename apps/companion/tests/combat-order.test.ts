@@ -1611,3 +1611,102 @@ test('Edition 46 · delayed Interpose keeps Defend on the pending recipient if t
   resolve(a,c.id,35)
   assert.deepEqual([b.play.root.damage,c.play.root.damage],[45,35])
 })
+
+test('Edition 46 · removing an unconditioned recipient cannot enable Automatic or debit the responder',()=>{
+  const {a,b,c,room,bite,pay,offers}=reactionEncounter('trigger.on-attack','effect.recover','restriction.automatic','restriction.source-only','range.any')
+  b.sheet.skills[0].tags.push(tag('restriction.if-recipient-x',{X:'Blind'}))
+  a.sheet.skills[0].tags.push(tag('unique.n-targets',{N:'2'}))
+  applyCommand(room,'gm',{...bite,targets:[c.id,b.id]})
+  assert.equal(offers().length,0)
+  applyCommand(room,'gm',{type:'remove',id:c.id})
+  assert.equal(offers().length,0)
+  assert.throws(()=>applyCommand(room,'gm',pay(b,62,a,bite.useId)))
+  assert.equal(b.play.root.ap,3)
+})
+
+test('Edition 46 · intercepted Recipient Only Support stays scoped when the attacker replaces a recipient',()=>{
+  for(const dual of [true,false]){
+    const {a,b,c,room,bite,pay,skill}=reactionEncounter('trigger.on-attack','effect.support','restriction.recipient-only','range.any')
+    const guard=skill('Intercept',80,'trigger.on-support','opposition.oppose','unique.interpose','restriction.automatic','range.any')
+    a.sheet.skills.push(guard)
+    a.sheet.skills[0].tags.push(tag('unique.n-targets',{N:'2'}))
+    applyCommand(room,'gm',{...bite,targets:[b.id,dual?a.id:c.id]})
+    const support=pay(b,60,b,bite.useId)
+    applyCommand(room,'player',support)
+    const defend={...pay(a,75,b,support.useId),skill:guard.id,damageId:''}
+    applyCommand(room,'gm',defend)
+    applyCommand(room,'gm',{type:'combat-resolve',id:a.id,skill:guard.id,useId:defend.useId,
+      input:{target:b.id,mode:'apply',fdos:5,bindings:{}}})
+    applyCommand(room,'gm',{type:'combat-resolve',id:b.id,skill:support.skill,useId:support.useId,
+      input:{target:a.id,mode:'apply',fdos:15,bindings:{},opposing:5,linked:{support:0,opposing:5}}})
+    const links=reactionLinks(room.actors,bite,a.id)
+    assert.equal(reactionTotals(links,b.id).support,0)
+    if(dual)assert.equal(reactionTotals(links,a.id).support,15)
+    else assert.equal(reactionTotals(links,c.id).support,0)
+  }
+})
+
+test('Edition 46 · one Reaction can both Defend and Support the same hit',()=>{
+  for(const tags of [['opposition.defend','effect.support'],['effect.support','opposition.defend']]){
+    const {a,b,c,room,bite,pay}=reactionEncounter('trigger.on-attack',...tags,'range.any')
+    applyCommand(room,'gm',{...bite,targets:[c.id]})
+    const guard=pay(b,70,c,bite.useId)
+    applyCommand(room,'player',guard)
+    applyCommand(room,'player',{type:'combat-resolve',id:b.id,skill:guard.skill,useId:guard.useId,
+      input:{target:c.id,mode:'apply',fdos:10,bindings:{}}})
+    const linked=reactionTotals(reactionLinks(room.actors,a.play.root.skillUses![0],a.id),c.id)
+    assert.deepEqual(linked,{opposing:10,support:10})
+    applyCommand(room,'gm',{type:'combat-resolve',id:a.id,skill:bite.skill,useId:bite.useId,
+      input:{target:c.id,mode:'apply',fdos:45,bindings:{},linked,...linked}})
+    assert.equal(c.play.root.damage,45)
+  }
+})
+
+test('Autonomous N · removed AP expires, deployment and recovery grant once even across reloads',()=>{
+  for(const defeated of [false,true]){
+    const a=participant('Rowan'),room=encounter(a),id=crypto.randomUUID()
+    a.sheet.skills=[{id,name:'Prism',description:'',function:'Independent',total:20,buildPoints:null,
+      entity:emptyIndependentBuild(),tags:[tag('independent.summon'),tag('independent.reset'),tag('independent.revive'),tag('independent.autonomous-n',{N:'2'})]}]
+    a.play=resolveCorePlay(a.play,a.sheet)
+    const pool=()=>a.play.independent[0].state
+    Object.assign(pool(),{damage:defeated?100:0,defeated,ap:1})
+    room.round=3
+    Object.assign(a,{position:2,review:{children:{[id]:null}}})
+    applyCommand(room,'gm',order(room,'start'))
+    const summon=(to:number|null)=>applyCommand(room,'gm',{type:'turn-task',id:a.id,revision:a.revision,round:room.round,action:'summon',owner:id,to})
+    assert.equal(pool().ap,0)
+    summon(2)
+    assert.equal(pool().defeated,false)
+    assert.equal(pool().ap,2)
+    pool().ap=0
+    summon(null)
+    Object.assign(a,structuredClone(a))
+    summon(2)
+    assert.equal(pool().ap,0)
+    room.round++
+    begin(room)
+    assert.equal(pool().ap,2)
+    summon(null)
+    summon(2)
+    assert.equal(pool().ap,2)
+  }
+})
+
+test('Autonomous N · recovery without redeployment can grant AP only once during the owner turn',async()=>{
+  const {editEntity,entityPlay}=await import('@mutts/core/domain/play')
+  const a=participant('Mara'),room=encounter(a),id=crypto.randomUUID()
+  a.sheet.skills=[{id,name:'Prism',description:'',function:'Independent',total:20,buildPoints:null,
+    entity:emptyIndependentBuild(),tags:[tag('independent.autonomous-n',{N:'2'})]}]
+  a.play=editEntity(resolveCorePlay(a.play,a.sheet),id,s=>({...s,damage:100,defeated:true}))
+  room.round=3
+  Object.assign(a,{position:2,review:{children:{[id]:2}}})
+  applyCommand(room,'gm',order(room,'start'))
+  const change=(defeated:boolean)=>applyCommand(room,'gm',{type:'play',id:a.id,
+    play:editEntity(a.play,id,s=>({...s,damage:defeated?100:0,defeated}))})
+  assert.equal(entityPlay(a.play,id).ap,0)
+  change(false)
+  assert.equal(entityPlay(a.play,id).ap,2)
+  change(true)
+  change(false)
+  assert.equal(entityPlay(a.play,id).ap,0)
+})
