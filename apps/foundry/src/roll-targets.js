@@ -1,3 +1,4 @@
+import {combatFor,scopedCombat} from './encounter.js'
 // SRD · Targeting. Freeze eligible recipients when the declaration is paid.
 import {roleControl} from './reaction-role.js'
 import {targetOffer} from './reaction-preview.js'
@@ -31,7 +32,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
   let manual=false, invalid=false
   const nativeTargets=()=>new Set(Array.from(globalThis.game.user?.targets??[],t=>t.document.uuid))
   let selected,profile,entry,rules,count=0
-  const tracked=()=>!!globalThis.game.combat?.started
+  const tracked=()=>!!(profile?.delay ? scopedCombat(profile) : combatFor(roller))
   const needsTrigger=()=>fn==='Reaction'&&tracked()&&(globalThis.game.settings.get('mutts','reactionMode')!=='Manual'||entry?.tags.some(t=>t.reference?.definitionId==='restriction.automatic'))
   const missing=()=>!area.hidden&&(invalid||tracked()&&!count||needsTrigger()&&!events?.has(trigger?.value))
   const locked=!!initialTrigger
@@ -98,7 +99,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
   if(fn==='Reaction'){
     trigger=choose(triggerArea,'Trigger',[['',tracked()?(needsTrigger()?'Choose Trigger':'Manual Trigger'):'At the Table']])
     trigger.disabled=Boolean(initialTrigger)
-    ready=recentEvents().then(list=>{
+    ready=(tracked()?recentEvents():Promise.resolve(new Map())).then(list=>{
       allEvents=list
       refreshTriggers()
       if(trigger.value)onChange()
@@ -133,7 +134,8 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
       const preview=targetOffer(suggested,source,facts,event,facts.map(r=>r.key))
       if (preview) suggested=preview.skill
     }
-    rules=targeting(entry??{tags:[]},source,facts,!!deployment,event&&entry?relevantEvent(entry,event):event,tracked())
+    const combat=tracked()
+    rules=targeting(entry??{tags:[]},source,facts,!!deployment,event&&entry?relevantEvent(entry,event):event,combat,!combat)
     return options.map((r,i)=>({...r,reason:rules.reasons.get(facts[i].key)})).filter(r=>all||!r.reason)
   }
   function chosen(available){
@@ -203,14 +205,15 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     function populate(){
       list.replaceChildren()
       const all=rows(true)
+      table.hidden=tracked()||rules.automatic
       const eligible=new Set(all.filter(r=>!r.reason).map(r=>r.token))
       for(const token of draft)if(!eligible.has(token))draft.delete(token)
       for(const token of rules.expand([...draft]))draft.add(token)
       hintRow.hidden=!all.some(r=>r.reason)
       save.disabled=!draft.size||!!rules.problem([...draft])
-      total.textContent=rules.area
+      total.textContent=rules.area && tracked()
         ? draft.size+' Selected · Up to '+rules.limit+' Combat Zone'+(rules.limit===1?'':'s')
-        : draft.size+(rules.limit<Infinity?' of '+rules.limit:'')+' Selected'
+        : draft.size+(!rules.area && rules.limit<Infinity?' of '+rules.limit:'')+' Selected'
       for(const {token,label,reason} of all.filter(r=>!r.reason||show.checked)){
         for(const {zone,targets:next} of rules.choices([...draft],token)){
           const line=el('label'),box=el('input');box.type='checkbox';box.checked=draft.has(token)
@@ -244,7 +247,8 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     const hint=profile.tags?.filter(t=>/^(?:Multitarget |Explosive |\d+ Targets?$|Automatic$)/.test(t)).join(' · ')
     if(hint)dialog.append(el('small',hint))
     dialog.append(list,promptActions(dialog,save))
-    if(!tracked()&&!rules.automatic)save.before(button('At the Table',()=>{manual=true;selected=new Set();onChange();dialog.close()}))
+    const table=button('At the Table',()=>{if(!tracked()){manual=true;selected=new Set();onChange();dialog.close()}})
+    save.before(table)
     dialog.addEventListener('mutts-recipients-changed',populate)
     populate();showDialog(dialog)
   }

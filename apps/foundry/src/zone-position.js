@@ -1,3 +1,4 @@
+import {memberFor,memberPlacement,currentEncounter} from './encounter.js'
 // Combat Zones · a Region is authoritative on a mapped Scene. The token flag
 // is the fall-back for free play and disambiguates a point in two Regions.
 import { combatZones, independentRules } from '@mutts/core/library/combat-zones'
@@ -22,6 +23,9 @@ export function tokenDoc(t) {
 export function tokenFor(doc, scene = globalThis.canvas?.scene) {
   if (!doc) return
   if (doc.token) return doc.token
+  const combat=currentEncounter(scene)
+  const token=combat && !doc.actor && memberFor(doc,undefined,combat)?.token
+  if(token && (!scene || token.parent===scene))return token
   return Array.from(scene?.tokens ?? []).find(
     (t) =>
       t.uuid === doc.uuid ||
@@ -29,9 +33,9 @@ export function tokenFor(doc, scene = globalThis.canvas?.scene) {
       (!t.flags?.mutts?.independentItem && t.actor?.uuid === doc.uuid),
   )
 }
-export function placement(doc, combat = globalThis.game?.combat) {
-  const root = doc?.actor ?? doc
-  return root?.getFlag?.('mutts', 'placements')?.[combat?.id]
+export function placement(doc, combat = currentEncounter()) {
+  if(!combat?.started)return
+  return memberPlacement(memberFor(doc,doc?.token,combat),combat)
 }
 // Keep already-running combats consistent even if an older client left a
 // Zone on a removed Independent. A Defeated entity alone is still present.
@@ -40,9 +44,11 @@ export function recoveryRemoved(doc,combat=globalThis.game?.combat){
   return !!lock && !!combat?.started && (lock.combats??[lock.combat]).includes(combat.id) &&
     lock.revision===((doc.actor??doc).getFlag?.('mutts','cleanupRevision')??'initial')
 }
-export function removed(doc,combat) {
-  return doc?.documentName === 'Item' && (recoveryRemoved(doc,combat) ||
-    placement(doc,combat)?.children?.[readItem(doc).entry.id] === null)
+export function removed(doc,combat=currentEncounter()) {
+  if(doc?.documentName!=='Item' || !combat?.started)return false
+  if(recoveryRemoved(doc,combat))return true
+  const member=memberFor(doc,undefined,combat)
+  return !!member && memberPlacement(member,combat)?.children?.[readItem(doc).entry.id] == null
 }
 export function tokenSide(t) {
   return t?.disposition != null ? String(t.disposition) : t?.actor?.type

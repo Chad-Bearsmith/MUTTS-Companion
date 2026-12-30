@@ -1,3 +1,4 @@
+import {combatFor,currentEncounter,needsDeployment} from './encounter.js'
 import { history, registerCompel } from './compel.js'
 import {inEncounter} from './combat-recipients.js'
 import {removed} from './zone-position.js'
@@ -147,7 +148,7 @@ function reference(combat,c,round,type){
 }
 export function awardKey(t){return 'turn_'+t.combat+'_'+t.round+'_'+t.combatant}
 export function activeTurn(actor){
-  const combat=globalThis.game.combat,c=combat?.combatant
+  const combat=currentEncounter(),c=combat?.combatant
   if(combat?.started && c?.actor?.uuid===actor.uuid && participates(combat,c,combat.round))
     return reference(combat,c,combat.round,'start')
 }
@@ -479,6 +480,33 @@ export function registerTurns(){
     }
   })
   for(const event of ['combatRound','combatTurn'])Hooks.on(event,navigateSurprise)
+  // Late arrivals need one explicit Deployment even after Round 1. The
+  // tracker remains the entry point if a player closes it or reconnects.
+  Hooks.on('preCreateCombatant',member=>{
+    if(member.parent?.started && member.parent.round>1)
+      member.updateSource({'flags.mutts.lateDeployment':true})
+  })
+  function late(member){
+    return member?.parent===currentEncounter() && member.parent.round>1 &&
+      member.actor?.system?.portable && !member.token?.flags?.mutts?.independentItem && needsDeployment(member)
+  }
+  function offerLate(member){
+    if(late(member) && member.actor.isOwner && assignee(member.actor)?.id===game.user.id &&
+        !document.querySelector('dialog.boon-prompt[open]'))
+      activationPrompt(member.actor,undefined,undefined,member)
+  }
+  Hooks.on('createCombatant',offerLate)
+  Hooks.on('updateActor',(doc,changes)=>{
+    const combat=currentEncounter(), c=combat?.combatant
+    if(!combat || !changes.flags?.mutts?.placements?.[combat.id])return
+    globalThis.ui.combat?.render()
+    if(!game.user.isActiveGM || c?.actor!==doc || combat.round<=1 || !placementOf(c))return
+    const round=combat.round
+    void queueClock(combat,async()=>{
+      if(combat.combatant===c && combat.round===round &&
+        (combat.getFlag('mutts','effectClock')?.[c.id]?.round??0)<round)await begin(combat,c,round)
+    })
+  })
   let pendingDeployment
   function offerDeployment(){
     if(!pendingDeployment)return
@@ -508,6 +536,13 @@ export function registerTurns(){
     const label=el('small',phase[0].toUpperCase()+phase.slice(1)+' Round')
     label.dataset.muttsPhase=''
     header.append(label)
+    header.querySelectorAll('[data-late-deployment]').forEach(b=>b.remove())
+    for(const member of combat.combatants){
+      if(!member.actor?.isOwner || !late(member))continue
+      const control=button('Deployment · '+member.name,()=>{if(late(member))activationPrompt(member.actor,undefined,undefined,member)})
+      control.dataset.lateDeployment=member.id
+      header.append(control)
+    }
     const member=combat.combatant
     if(phase==='deployment'&&member?.actor?.isOwner&&!member.token?.getFlag('mutts','independentItem')&&!placementOf(member)){
       header.append(button('Deployment',()=>{
@@ -542,6 +577,7 @@ export function registerTurns(){
           await combat.setFlag('mutts','deploymentReady',next.combatantId)
       }
     }
+    offerLate(combat.combatant)
     if(!game.user.isActiveGM || !previous)return
     const incoming=combat.combatants.get(next.combatantId)
     const round=next.round
@@ -558,7 +594,7 @@ export function registerTurns(){
   })
 }
 
-// A client without a canvas can have no game.combat even when an encounter is active.
+// Match payment and timing to the same encounter as targeting.
 export function casterEncounter(combats){
   return combats.find(c=>c===globalThis.game.combat)??combats.find(c=>c.active)??combats[0]
 }
@@ -566,8 +602,8 @@ export function casterEncounter(combats){
 export function casterCombats(roller){
   const source=roller && globalThis.fromUuidSync(roller)
   if(!source)return []
-  const actor=source.actor??source
-  return globalThis.game.combats.filter(combat=>combat.started && combat.combatants.some(c=>c.actor?.uuid===actor.uuid && !c.token?.getFlag('mutts','independentItem')))
+  const combat=combatFor(source)
+  return combat?[combat]:[]
 }
 
 function combatEntities(combat){
@@ -613,7 +649,7 @@ async function releaseControlled(combat,controller,event){
 
 // Count granted turns, including Surprise. Visiting the same round again cannot advance a delay twice.
 async function begin(combat,c,round){
-  if(!participates(combat,c,round))return
+  if(!participates(combat,c,round) || needsDeployment(c,combat))return
   const last=combat.getFlag('mutts','effectClock')?.[c.id]??{round:0,count:0}
   let count=last.count
   if(last.round<round){

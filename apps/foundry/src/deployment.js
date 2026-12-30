@@ -43,7 +43,7 @@ async function remaining(combat) {
     return source && readItem(source).entry
   }
   function subordinate(c,item) {
-    if(placementOf(c)?.children[readItem(item).entry.id]===null)return
+    if(placementOf(c)?.children[readItem(item).entry.id]==null)return
     for(const source of item.actor.items){
       if(source.type!=='skill' || !source.system.portable)continue
       const shared=readItem(source).entry

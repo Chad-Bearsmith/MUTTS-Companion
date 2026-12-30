@@ -1,3 +1,5 @@
+import {inEncounter} from './combat-recipients.js'
+import {currentEncounter,combatFor} from './encounter.js'
 import { departed } from './combat-recipients.js'
 import { receiptNames } from '@mutts/core/library/official-rules'
 import { previewIgnore } from '@mutts/core/library/skill-availability'
@@ -6,7 +8,7 @@ import { reference } from './exchange.ts'
 import { currentScope, defeatIssue } from './play.js'
 import {effectIndex} from './flaw-triggers.js'
 import { acceptsEvent, effectKeys, linkKinds } from '@mutts/core/library/reactions'
-import { tokenFor, removed as withdrawn, recoveryRemoved } from './zone-position.js'
+import { removed as withdrawn, recoveryRemoved } from './zone-position.js'
 import { reactionScene, reactionToken, resolutionRoll, targetsSelf } from './scene-recipients.js'
 import { selectionId } from './card-history.js'
 import { pendingEffects } from './transfer-rules.js'
@@ -160,8 +162,8 @@ function rollKeys(roll){
 
 // Scope new events to the encounter in which they occurred. A delayed
 // declaration retains its original participants after the round has changed.
-export function eventScope() {
-  const c = globalThis.game?.combat
+export function eventScope(roller) {
+  const c = roller ? combatFor(roller) : currentEncounter()
   return c?.started ? c.id + '/' + c.round : 'table'
 }
 
@@ -172,6 +174,7 @@ export function eligibleEvent(message, event, roller, skill, responderScope, pre
 // Preview only. A paid declaration must already contain the chosen omissions.
 export function eventOffer(message, event, roller, skill, responderScope, preview = true) {
   const combat=globalThis.game?.combat
+  if(combat?.started && combat.combatants && (!currentEncounter() || !inEncounter(combat,roller)))return
   if(combat?.started&&((combat.getFlag?.('mutts','roundPhases')?.[combat.round]?.mode??(combat.round===1?'deployment':'normal'))==='deployment'))return
   if (!event || !skill || withdrawn(roller,combat) || recoveryRemoved(roller?.actor??roller,combat) || linkedRolls(message).some(l=>l.pending)) return
   const { movement, rollCard: roll } = message.flags.mutts
@@ -181,7 +184,7 @@ export function eventOffer(message, event, roller, skill, responderScope, previe
   const stage=event.outcomes?'After Resolution':'Before Resolution'
   if(!skill.tags.some(t=>t.reference?.definitionId==='restriction.automatic')&&
     (roller.actor??roller).getFlag?.('mutts','reactionPasses')?.includes(message.id+'/'+stage))return
-  const ownToken = tokenFor(roller)?.uuid ?? roller.uuid
+  const ownToken = reactionToken(roller,event)?.uuid ?? roller.uuid
   const isSelf = id => {
     if(id.startsWith('unavailable/'))return false
     const t = globalThis.fromUuidSync?.(id)

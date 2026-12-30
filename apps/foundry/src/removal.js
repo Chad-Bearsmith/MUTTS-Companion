@@ -1,3 +1,4 @@
+import {combatFor} from './encounter.js'
 // SRD · Selections, Multiple Targets (or Selections), Remove, Delay and Automatic.
 import { declaredGroups, selectionMode } from '@mutts/core/library/removal-selection'
 import { isEffectActive } from '@mutts/core/library/skill-totals'
@@ -123,7 +124,7 @@ export function removalDeclaration(roller, scope, onChange) {
     if (!late)
       for (const [index, effect] of (profile?.effects ?? []).entries()) {
         if (effect?.action !== 'remove') continue
-        if (!targets.length && !globalThis.game.combat?.started) area.append(el('small', 'Declare any conditions at the table before rolling.'))
+        if (!targets.length && !combatFor(roller)) area.append(el('small', 'Declare any conditions at the table before rolling.'))
         for (const { doc, target, label } of targets) {
           const options = removalChoices(doc, effect, scope)
           if (!options) {

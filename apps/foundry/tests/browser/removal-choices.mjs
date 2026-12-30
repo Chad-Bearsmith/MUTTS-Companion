@@ -133,12 +133,13 @@ test('SRD 42 · a delayed Automatic Remove locks targets and picks in the releas
   await page.evaluate(({data,tags,deferredTrigger})=>{
     const actor={...data,uuid:'Actor.caster',name:'Caster',isOwner:true,documentName:'Actor',getFlag:()=>null}
     const token={uuid:'Scene.s.Token.a',name:'Caster',actor,getFlag:()=>null}
-    globalThis.game={user:{isGM:true},messages:new Map([['move',{id:'move',flags:{mutts:{movement:{}}}}]]),combats:new Map(),combat:{started:true,round:3,id:'c'}}
+    const combatants=new Map([['caster',{id:'caster',actor,token}]])
+    combatants[globalThis.Symbol.iterator]=combatants.values
+    const combat={started:true,round:3,id:'c',combatants,getFlag:()=>({caster:{count:globalThis.turnCount??0}})}
+    globalThis.game={user:{isGM:true},messages:new Map([['move',{id:'move',flags:{mutts:{movement:{}}}}]]),combats:new Map([['c',combat]]),combat}
     globalThis.canvas={scene:{tokens:[token]}}
     globalThis.fromUuidSync=id=>id===actor.uuid?actor:token
     globalThis.ui={notifications:{error:text=>globalThis.failed=text}}
-    const c={started:true,combatants:new Map([['caster',{}]]),getFlag:()=>({caster:{count:globalThis.turnCount??0}})}
-    globalThis.game.combats.set('c',c)
     const roll={fn:'Reaction',roller:actor.uuid,triggerMessage:'move',deferredTrigger,deferredTags:tags,automatic:true,delay:{when:'Next Turn',targets:'later',combat:'c',due:1,caster:'caster'},
       effects:[{action:'remove',removeKind:'Bane'}]}
     const message={id:'late',isAuthor:true,flags:{mutts:{rollCard:roll}},update:changes=>globalThis.changes=changes}

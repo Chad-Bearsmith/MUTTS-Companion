@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { allChoices, buildSelection, copyNames, planSelection, type MatchAction, type ImportDecisions, looseChoices, categories, searchChoices, selectionLeaves, type Choice } from '@mutts/core/library/library-selection'
+import { displayChoices, allChoices, buildSelection, copyNames, planSelection, type MatchAction, type ImportDecisions, looseChoices, categories, searchChoices, selectionLeaves, type Choice } from '@mutts/core/library/library-selection'
 import { isSkillEntry, itemWarnings, type BuildEntry } from '@mutts/core/library/item-exchange'
 import { parseTextItems, textDetails } from '@mutts/core/library/text-items'
 import { TagChoices } from './TagChoices'
@@ -135,14 +135,15 @@ function Tree({nodes, scopes, savedNames, build, fromLibrary, filename, existing
   const [error,setError] = useState('')
   const tree = useRef<HTMLDivElement>(null)
   const searching = !!query.trim()
-  const top = nodes.flatMap(n=>n.children ?? [])
+  const display = useMemo(()=>displayChoices(nodes),[nodes])
+  const top = display.flatMap(n=>n.children ?? [])
   const direct = !!filename && !text && !fromLibrary && preselect && top.length===1 && !top[0].folder
   const actor = direct && top[0].actor ? top[0] : undefined
   const tabs = Object.entries(categories).filter(([id])=>fromLibrary ? ['skills','flaws'].includes(id) : !build || id!=='environment')
   if (text && nodes.some(n=>n.id==='review')) tabs.unshift(['review','Review'])
   const roots = new Map(nodes.map(n=>[n.id,n.children ?? []]))
   const active = roots.has(tab) ? tab : tabs.find(([id])=>roots.has(id))?.[0] ?? ''
-  const filtered = useMemo(()=>new Map(nodes.map(n=>[n.id,searchChoices(n.children ?? [],query).visible])),[nodes,query])
+  const filtered = useMemo(()=>new Map(display.map(n=>[n.id,searchChoices(n.children ?? [],query).visible])),[display,query])
   const visible = filtered.get(active) ?? []
   const caption = searching ? 'All Results' : categories[active as keyof typeof categories] ?? 'Review'
   const hits = selectionLeaves(visible)
@@ -311,7 +312,7 @@ function Tree({nodes, scopes, savedNames, build, fromLibrary, filename, existing
         {n.match?.name!==n.name && <> → {n.name}</>}<small>{path.join(' › ')}</small></li>)
     }
   }
-  if (confirming) collect(nodes,[])
+  if (confirming) collect(display,[])
   return <>
     {editing && <>
       <div className="choice-step">

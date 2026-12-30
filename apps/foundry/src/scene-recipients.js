@@ -1,7 +1,9 @@
+import {acceptsRecipient} from './combat-recipients.js'
+import {currentEncounter} from './encounter.js'
 import {removed,tokenFor,tokenSide,zoneOf} from './zone-position.js'
 // An Independent token represents the embedded Item, even though its TokenDocument
 // carries a synthetic copy of the parent Actor.
-export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user?.isGM, resolve=globalThis.fromUuidSync,prefer,includeZones=false) {
+export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user?.isGM, resolve=globalThis.fromUuidSync,prefer,includeZones=false,scope) {
   const recipients=new Map()
   const scene=board?.scene??(gm && board===globalThis.canvas && (globalThis.game.scenes?.viewed??globalThis.game.scenes?.active))
   const tokens=Array.from(scene?.tokens??[])
@@ -13,6 +15,8 @@ export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user
     if(token.flags?.mutts?.removed||removed(doc))continue
     const zone=doc?.type==='environment'
     if(zone && (!includeZones || !doc.system.interactible))continue
+    // Filter before grouping linked tokens and redacting non-owned documents.
+    if(scope && !acceptsRecipient(scope,doc,token))continue
     const observed=!gm && !doc?.isOwner && doc?.testUserPermission?.(globalThis.game?.user,'OBSERVER') ? doc : null
     // Use only the public token identity for non-owned recipients, including linked copies.
     if(!gm && token.uuid && (doc || token.actorId) && !doc?.isOwner)doc={uuid:token.uuid,isOwner:false}
@@ -40,7 +44,8 @@ export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user
 // Interactible areas can be selected by a rolled Remove Skill. Environmental
 // changes alone are not rolls and never create an event.
 export function reactionScene() {
-  return sceneRecipients(undefined, undefined, undefined, undefined, true)
+  const c=currentEncounter()
+  return sceneRecipients(undefined,undefined,undefined,undefined,true,c && {eventScope:c.id+'/'+c.round})
 }
 
 // Preserve the declared token from each visible linked group. The other
@@ -99,7 +104,7 @@ export function resolutionRoll(roll,message){
 }
 
 export function rollRecipients(roll, board=globalThis.canvas, gm=globalThis.game.user?.isGM, resolve=globalThis.fromUuidSync,prefer){
-  let rows=sceneRecipients(board,gm,resolve,prefer,roll?.effects?.some(e=>e.action==='remove'))
+  let rows=sceneRecipients(board,gm,resolve,prefer,roll?.effects?.some(e=>e.action==='remove'),roll)
   if(!roll?.declaredTargets && !roll?.declaredZones && roll?.delay?.targets==='now' && Array.isArray(roll.delay.tokens))rows=rows.filter(r=>roll.delay.tokens.includes(r.token))
   if(!targetsSelf(roll))return rows
   const uuid=roll.roller
@@ -107,7 +112,7 @@ export function rollRecipients(roll, board=globalThis.canvas, gm=globalThis.game
   const present=rows.find(row=>row.doc.uuid===uuid)
   if(present)return [present]
   const doc=resolve(uuid)
-  if(!doc?.isOwner)return []
+  if(!doc?.isOwner || !acceptsRecipient(roll,doc))return []
   if(doc.documentName!=='Actor' && !(doc.documentName==='Item' && doc.type==='skill' &&
     JSON.parse(doc.system.portable).entry.function==='Independent'))return []
   return [{doc,label:doc.name}]
@@ -127,5 +132,5 @@ export function watchSceneRecipients(hooks){
   }
   for(const event of ['canvasReady','canvasTearDown','sightRefresh','userConnected','updateUser','updateActor',
     'createToken','updateToken','deleteToken','createActiveEffect','updateActiveEffect','deleteActiveEffect',
-    'createRegion','updateRegion','deleteRegion','createItem','updateItem','deleteItem'])hooks.on(event,schedule)
+    'createCombatant','deleteCombatant','updateCombatant','createCombat','updateCombat','deleteCombat','createRegion','updateRegion','deleteRegion','createItem','updateItem','deleteItem'])hooks.on(event,schedule)
 }

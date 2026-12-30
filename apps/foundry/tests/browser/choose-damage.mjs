@@ -97,10 +97,11 @@ test('One Damage Tag, calculated Roll Mode, and loss of the selected token while
     const actor={...data,documentName:'Actor',name:'Mara',uuid:'Actor.mara',getFlag:()=>null,isOwner:true}
     const tokens=['Mara','East','West'].map((name,i)=>({name,uuid:'Token.'+name,getFlag:()=>null,
       actor:i?{uuid:'Actor.'+name}:actor}))
-    globalThis.game={user:{isGM:true},settings:{get:()=>({colorScheme:{applications:'dark'}})},combats:[],combat:{started:true,round:2}}
+    const combat={id:'fight',started:true,round:2,combatants:tokens.map(token=>({token,actor:token.actor}))}
+    globalThis.game={user:{isGM:true},settings:{get:()=>({colorScheme:{applications:'dark'}})},combats:[combat],combat}
     globalThis.ui={notifications:{error:text=>globalThis.failed=text}}
     globalThis.canvas={scene:{tokens}}
-    globalThis.fromUuidSync=id=>tokens.find(r=>r.uuid===id)
+    globalThis.fromUuidSync=id=>id===actor.uuid?actor:tokens.find(r=>r.uuid===id)
     const entry={name:'Bite',id:'strike',function:'Action',tags:[{id:'pierce',label:'Piercing',category:'Damage',variables:[]}]}
     globalThis.rollUI.rollDialog(actor,'Bite',()=>({entry,base:82,total:82,modifiers:[],
       profile:{fn:'Action',lucky:true,tags:[],effects:[],costs:[]}}))
@@ -143,10 +144,11 @@ test('Remove targeting uses Combat Zone coverage in the Foundry picker and the p
       name,uuid:'Token.'+name,getFlag:()=>null,flags:{mutts:{zone:[1,2,4][i]}},
       actor:i===0?actor:{uuid:'Actor.'+name,...(i>=3&&{type:'environment',system:{interactible:true,coverage:i===3?{2:true,4:true}:{4:true}}})},
     }))
-    globalThis.game={user:{isGM:true},settings:{get:()=>({colorScheme:{applications:'dark'}})},combat:{started:true,round:3}}
+    const combat={id:'fight',started:true,round:3,combatants:tokens.slice(0,3).map(token=>({token,actor:token.actor}))}
+    globalThis.game={user:{isGM:true},settings:{get:()=>({colorScheme:{applications:'dark'}})},combat}
     globalThis.ui={notifications:{error:text=>globalThis.failed=text}}
     globalThis.canvas={scene:{tokens}}
-    globalThis.fromUuidSync=id=>tokens.find(r=>r.uuid===id)
+    globalThis.fromUuidSync=id=>id===actor.uuid?actor:tokens.find(r=>r.uuid===id)
     const entry={name:'Gust',id:'gust',function:'Action',tags}
     const profile={fn:'Action',effects:[{action:'remove'}],tags:[]}
     const args=[profile,false,false,entry]

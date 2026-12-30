@@ -1,5 +1,13 @@
 # MUTTS for Foundry VTT
 
+## Combat participation in 0.15.268
+
+Outside a running encounter, place or drag tokens freely, including [Stationary] Independents. This leaves AP, Flaws, Damage and Summon state alone. You can still roll and choose recipients outside combat. Combat Zone distance only applies in combat.
+
+Once combat starts, the tracker determines who can target or react to whom. If you join late, complete Deployment from the prompt or the Combat Tracker. A pre-placed Independent joins when you deploy it. During combat, transfers require both participants to be in the same Combat Zone.
+
+Import and export lists now sort Skills and Flaws by name, including entries inside Independents. Your saved order and references stay intact.
+
 ## Resolving effects on other sheets in 0.15.267
 
 When you roll a Skill against a visible token you don't own, confirm the pending effects on the card or in the prompt. The active GM's client checks the roll, applies the effects and records the result automatically. You don't need permission to edit the target's sheet.

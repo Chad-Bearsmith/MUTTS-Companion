@@ -1,3 +1,4 @@
+import {needsDeployment} from './encounter.js'
 import { counters, reviewCompel } from './compel.js'
 import {finishReactionWindow} from './responses.js'
 // Combat Rules · Deployment, start/end of turn, Action Point Threshold.
@@ -16,7 +17,7 @@ import { rollExpired } from './roll-status.js'
 
 export function activeEntities(c) {
   const children = placementOf(c)?.children
-  return entities(c.actor).filter((d) => d === c.actor || children?.[readItem(d).entry.id] !== null)
+  return entities(c.actor).filter((d) => d === c.actor || children?.[readItem(d).entry.id] != null)
 }
 export async function refreshTurn(c,turn) {
   const automatic = [],
@@ -92,7 +93,7 @@ export async function reviewAdvance(combat, advance, startPending) {
   if (!combat.started || !c?.actor?.system?.portable || c.token?.getFlag('mutts', 'independentItem')) return advance()
   const phase = phaseAt(combat, round)
   if (phase.mode === 'surprise' && !phase.granted?.includes(c.id)) return advance()
-  if (phase.mode === 'deployment' && !placementOf(c)) {
+  if ((phase.mode === 'deployment' || needsDeployment(c)) && !placementOf(c)) {
     if (c.actor.isOwner && !document.querySelector('dialog.boon-prompt[open]'))
       activationPrompt(c.actor, undefined, undefined, c)
     return combat

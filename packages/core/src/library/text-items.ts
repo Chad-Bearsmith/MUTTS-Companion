@@ -1,3 +1,4 @@
+import {displayBuild} from './library-selection.ts'
 import { emptySheet } from '../domain/sheet.ts'
 import { isSkillEntry, importItems, itemSummary } from './item-exchange.ts'
 import type { BuildEntry, EntryKind } from './item-exchange.ts'
@@ -18,7 +19,7 @@ interface TextRow {
 export function textDetails(entry: BuildEntry) {
   const lines = entry.description ? [entry.description] : []
   if (isSkillEntry(entry) && entry.function === 'Independent' && entry.entity) {
-    for (const child of [...entry.entity.skills, ...entry.entity.flaws]) {
+    for (const child of displayBuild(entry.entity)) {
       const { description, points } = itemSummary(child)
       lines.push([child.name, points, description, child.description].filter(Boolean).join(' · '))
     }

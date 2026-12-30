@@ -1,5 +1,5 @@
-// SRD · Targeting. Track combat membership separately from range, visibility
-// and Zone placement. A noncombatant on the scene can still be targeted.
+import {memberFor,needsDeployment,currentEncounter,scopedCombat} from './encounter.js'
+// SRD · Targeting. Recheck participation separately from range and visibility.
 import {selectionId,stableId} from './card-history.js'
 import {removed,tokenDoc} from './zone-position.js'
 import {outstanding,rollExpired} from './roll-status.js'
@@ -7,18 +7,30 @@ import {pendingEffects} from './transfer-rules.js'
 
 export function inEncounter(combat,doc,token){
   if(!doc || token?.flags?.mutts?.removed || removed(doc,combat))return false
-  const actor=doc.actor??doc
-  return Array.from(combat.combatants??[]).some(member=>{
-    const link=member.token?.flags?.mutts?.independentItem
-    if(link)return link===doc.uuid
-    if(token && !doc.actor && member.token?.uuid)return member.token.uuid===token.uuid
-    return member.actor?.uuid===actor.uuid
-  })
+  const member=memberFor(doc,token,combat)
+  return !!member && !needsDeployment(member,combat)
+}
+
+// Apply the same boundary at declaration, correction and GM execution.
+// A removed initiator's already rolled effects retain their original scope.
+export function acceptsRecipient(roll,doc,token) {
+  const c=currentEncounter(token?.parent)
+  const saved=roll?.delay?.combat ?? roll?.eventScope?.split('/')[0]
+  // Never treat an unresolved card from a different running encounter as a table roll.
+  if(saved && saved!=='table' && saved!==c?.id && globalThis.game?.combats?.get?.(saved)?.started)return false
+  if(!c || doc?.type==='environment')return true
+  if(scopedCombat(roll))return inEncounter(c,doc??token,token)
+  // A linked copy can point at the combatant's very same damage and AP pools.
+  return !memberFor(doc,token,c) && !memberFor(doc,undefined,c)
 }
 
 // A token can stay on the canvas after deletion of its Combatant. Check
 // membership again before opening a Reaction or committing a recipient effect.
 export function departed(roll,key,doc,uuid,combat=globalThis.game?.combat){
+  if(roll.eventScope && combat?.started && combat===currentEncounter()){
+    const target=uuid && globalThis.fromUuidSync?.(uuid)
+    if(!acceptsRecipient(roll,tokenDoc(target)??doc,target?.documentName==='Token'?target:undefined))return true
+  }
   if(!combat?.started || !roll.eventScope?.startsWith(combat.id+'/') || !roll.combatMembers?.includes(key))return false
   const token=uuid && globalThis.fromUuidSync?.(uuid)
   return !inEncounter(combat,tokenDoc(token)??doc,token)

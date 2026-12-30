@@ -1,9 +1,10 @@
-// Wealth & Rewards → Transferable / Attached To X. Zone legality stays with the table.
+import {combatFor,currentEncounter,memberFor,needsDeployment} from './encounter.js'
+// Wealth & Rewards → Transferable / Attached To X. Recheck both tokens before paying.
 import { counterText, prepareDestination, transferPlan } from '@mutts/core/library/rewards'
 import { independentPools } from '@mutts/core/library/skill-trackers'
 import { skillCost } from '@mutts/core/library/build-cost'
 import { skillBase } from '@mutts/core/library/skill-totals'
-import { placement, recoveryRemoved, removed } from './zone-position.js'
+import { placement, recoveryRemoved, removed, tokenFor, tokenDoc, zoneOf } from './zone-position.js'
 import { sceneRecipients } from './scene-recipients.js'
 import { portableSources } from './conditions.js'
 import { spentSkill } from './spent-skill.js'
@@ -139,10 +140,27 @@ export function transferAvailable(doc, combats) {
   return !combats.some(combat => removed(doc,combat) || recoveryRemoved(doc.actor ?? doc,combat))
 }
 
-function checkParticipants(from,to) {
+// Outside combat neither party pays. Combat transfers require two current
+// participants, using the actual Independent token's Zone when detached.
+export function transferPair(from,to,token=tokenFor(to)){
+  const c=currentEncounter()
+  const target=tokenDoc(token)??to
+  const source=combatFor(from)
+  const receiver=combatFor(target,token)
+  if(source!==receiver)return false
+  if(!source)return !c || !memberFor(target,undefined,c)
+  const origin=tokenFor(from)
+  if(!origin || !token || !transferAvailable(from,[c]) || !transferAvailable(target,[c]) ||
+      needsDeployment(memberFor(from,origin,c),c) || needsDeployment(memberFor(target,token,c),c))return false
+  const zone=zoneOf(origin)
+  return !!zone && zone===zoneOf(token)
+}
+
+function checkParticipants(from,to,token) {
   const combats = casterCombats(from.uuid)
   if (!transferAvailable(from,combats) || (to && !transferAvailable(to,combats)))
     throw new Error('Removed combatants cannot transfer or receive Skills.')
+  if(to && !transferPair(from,to,token))throw new Error('Both participants must be outside combat or in the same Combat Zone of this encounter.')
   return combats
 }
 
@@ -170,7 +188,11 @@ export function transferPlacement(child,copy,to,combats,leaving,arriving) {
 function offer(from, to, selection) {
   if (!from?.isOwner || !to?.isOwner || from.uuid === to.uuid) throw new Error('Review both transfer participants.')
   const { id, links, combat, recipientPays, parent, signature } = selection
-  const combats = checkParticipants(from,to)
+  const token=globalThis.fromUuidSync(selection.token)
+  if(!token || tokenDoc(token)?.uuid!==to.uuid || !token.parent?.tokens?.has(token.id) ||
+    token.parent!==globalThis.canvas?.scene || selection.encounter!==combatFor(from)?.id)
+    throw new Error('Review the transfer participants and encounter.')
+  const combats = checkParticipants(from,to,token)
   const info = describe(from, id, links)
   if (signature !== info.signature || combat !== combats.length > 0)
     throw new Error('The Skill or combat changed. Review the transfer again.')
@@ -304,13 +326,13 @@ function resolvePair(request, user) {
     from.type === 'environment' ||
     token?.documentName !== 'Token' ||
     token.hidden ||
-    token.parent.id !== user.viewedScene ||
+    token.parent.id !== user.viewedScene || token.parent!==globalThis.canvas?.scene ||
     !token.parent.tokens.has(token.id)
   )
     throw new Error('Choose a current scene token and a Skill you own.')
   const to = sceneRecipients({ scene: { tokens: [token] } }, true)[0]?.doc
   if (!to || to.uuid === from.uuid) throw new Error('Choose another recipient.')
-  checkParticipants(from,to)
+  checkParticipants(from,to,token)
   return { from, to }
 }
 function approval(ticket, data) {
@@ -435,7 +457,8 @@ export function transferDialog(from, id) {
     parent,
     recipient,
     sequence = 0
-  const targets = () => sceneRecipients().filter((r) => r.doc.uuid !== from.uuid && r.token && transferAvailable(r.doc,combats))
+  const targets = () => sceneRecipients(undefined,undefined,undefined,undefined,false,{roller:from.uuid})
+    .filter(r => r.doc.uuid!==from.uuid && r.token && transferPair(from,r.doc,globalThis.fromUuidSync(r.token)))
   function draw() {
     const current = ++sequence
     summary.replaceChildren()
@@ -475,7 +498,7 @@ export function transferDialog(from, id) {
     summary.append(bundle(info.rows))
     const rows = targets().filter((r) => !item(r.doc) || !plan.entries.some((s) => s.function === 'Independent'))
     if (!rows.length) {
-      form.append(el('p', 'No other eligible tokens in the current scene.'))
+      form.append(el('p', combat ? 'No eligible recipient in the same Combat Zone.' : 'No other eligible tokens outside combat on this scene.'))
       return
     }
     const select = choose(
@@ -500,7 +523,7 @@ export function transferDialog(from, id) {
     if (!row) return
     const gm = globalThis.game.users.activeGM,
       remote = !row.doc.isOwner
-    const request = { from: from.uuid, token: row.token, id, links, combat, signature: info.signature }
+    const request = { from: from.uuid, token: row.token, id, links, combat, encounter:combats[0]?.id, signature: info.signature }
     if (remote && !gm) {
       controls.append(el('p', 'A GM must be online to receive a transfer request.'))
       return

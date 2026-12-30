@@ -1,3 +1,5 @@
+import {activeTurn} from './turns.js'
+import {combatFor,memberFor,needsDeployment,checkDeployment} from './encounter.js'
 import {mapped,tokenFor,tokenMoves,placement,zoneOf,removed,recoveryRemoved,nearest,at} from './zone-position.js'
 import {combatZones,independentRules} from '@mutts/core/library/combat-zones'
 import { activationPrompt } from './activation.js'
@@ -60,7 +62,12 @@ export function summonLock(item){
 
 function updateButton(b,item){
   const action=placementAction(item)
-  const reason=action==='Summon' && summonLock(item)
+  const combat=combatFor(item)
+  const pending=combat && needsDeployment(memberFor(item,undefined,combat),combat)
+  const reason=pending ? 'Complete Deployment on the Combat Tracker first.'
+    : (action==='Summon' && summonLock(item)) ||
+      (action!=='Place Token' && !activeTurn(item.actor) && 'Available on the owner’s turn.') ||
+      (action==='Place Token' && tokenFor(item) && 'Already placed on this scene.')
   b.disabled=!!reason
   b.dataset.placementAction=action
   b.dataset.placementName=item.name
@@ -90,7 +97,8 @@ function verify(item,board){
   if(!board?.ready || !board.scene)throw new Error('Open a scene to place this Independent.')
   if(!item?.actor||!item.isOwner||!item.actor.items.has(item.id)||readItem(item).entry.function!=='Independent')
     throw new Error('Choose an Independent Skill you own.')
-  const combat=globalThis.game.combat
+  checkDeployment(item)
+  const combat=combatFor(item)
   if(placement(item) && combat?.scene && combat.scene.id!==board.scene.id)
     throw new Error('Open the combat scene to manage this Independent.')
 }
@@ -148,6 +156,7 @@ export async function placeIndependent(item,board,point,requested,{redeploy=fals
   placing.add(key)
   try{
     const scene=board.scene
+    const encounter=combatFor(item)
     const existing=tokenFor(item,scene)
     const mode=placementAction(item,scene)
     if(action && action!==mode)throw new Error('Review the current deployment.')
@@ -168,14 +177,14 @@ export async function placeIndependent(item,board,point,requested,{redeploy=fals
     if(redeploy && (mode!=='Unsummon'||!rules.detached||rules.anchored||requested===current))
       throw new Error('Choose another Zone for a deployed Detached Summon.')
     const deploying=redeploy||mode==='Summon'
-    const ownerZone=zoneOf(tokenFor(item.actor,scene))
+    const ownerZone=prior && zoneOf(tokenFor(item.actor,scene))
     if(expectedOwnerZone!=null && ownerZone!==expectedOwnerZone)throw new Error('The owner moved. Review the destination again.')
-    const zone=!deploying && saved!=null?saved:rules.detached?requested:ownerZone
-    if((deploying||rules.detached||zone!=null) && !combatZones.includes(zone))throw new Error('Choose a Combat Zone.')
+    const zone=!prior?undefined:!deploying && saved!=null?saved:rules.detached?requested:ownerZone
+    if((deploying||prior&&rules.detached||zone!=null) && !combatZones.includes(zone))throw new Error('Choose a Combat Zone.')
     const operations=deploying?await summonOperations(item,scene,zone,redeploy,expected):[]
     verify(item,board)
     if(scene!==board.scene||tokenFor(item,scene)!==existing||placementAction(item,scene)!==mode||
-      (!rules.detached && zoneOf(tokenFor(item.actor,scene))!==ownerZone)||
+      combatFor(item)!==encounter || (prior && !rules.detached && zoneOf(tokenFor(item.actor,scene))!==ownerZone)||
       (redeploy && (zoneOf(existing)??placement(item)?.children?.[entry.id])!==current))
       throw new Error('Review this deployment again.')
     const coords=zone && mapped(scene)?nearest(token,zone,new Map(),point):undefined
@@ -206,7 +215,7 @@ async function requestPlacement(item,board,point,drop=false){
   }
   if(existing && action!=='Summon')throw new Error('This Independent already has a token.')
   if(!existing)creationGM()
-  const select=rules.detached && placement(item)?.children?.[entry.id]==null
+  const select=action==='Summon' && rules.detached
   let matches=[]
   if(select && drop && mapped(scene)){
     const target=await tokenAt(item,board,point)

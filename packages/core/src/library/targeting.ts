@@ -33,6 +33,7 @@ export function targeting(
   deployment = false,
   trigger?: Trigger,
   tracked = false,
+  ignoreDistance = false,
 ) {
   const tags = linked(skill)
   const has = (id: string) => tags.some((t) => t.id === id)
@@ -71,12 +72,12 @@ export function targeting(
       id === 'range.any' ||
       (id === 'range.self' || id === 'range.self-only'
         ? self
-        : distance === undefined ? !tracked : id === (distance ? 'range.distance-' + distance : 'range.same-zone')))
+        : ignoreDistance || (distance === undefined ? !tracked : id === (distance ? 'range.distance-' + distance : 'range.same-zone'))))
   }
   // Interacting with Environmental Zones · a source occupies every covered
   // Combat Zone. Only its in-range positions can satisfy an area declaration.
   const positions = new Map(rows.map(t => [
-    t.key, (t.coverage ?? (t.zone ? [t.zone] : [])).filter(z => inRange(t.key === source.key, z)),
+    t.key, ignoreDistance ? [] : (t.coverage ?? (t.zone ? [t.zone] : [])).filter(z => inRange(t.key === source.key, z)),
   ]))
   // A failed release has a source but no recipient. Source and Dynamic
   // responses still have to satisfy their own restrictions.
@@ -118,7 +119,7 @@ export function targeting(
     if (tracked && t.coverage && !t.coverage.length) return 'Combat Zone Required'
     if (self && has('restriction.others')) return 'Others Only'
     if (!self && has('range.self-only')) return 'Self Only'
-    if (t.coverage?.length ? !positions.get(t.key)?.length : !inRange(self, t.zone))
+    if (!ignoreDistance && t.coverage?.length ? !positions.get(t.key)?.length : !inRange(self, t.zone))
       return 'Out of Range'
     if (
       (deployment || has('restriction.if-target-defeated') || has('restriction.if-target-not-defeated')) &&

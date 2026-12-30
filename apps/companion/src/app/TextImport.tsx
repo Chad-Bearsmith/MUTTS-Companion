@@ -1,3 +1,4 @@
+import { displayBuild } from '@mutts/core/library/library-selection'
 import { categories, type Choice } from '@mutts/core/library/library-selection'
 import { ChoiceBody, ChoiceFrame } from './LibraryChoice'
 import { ActionButton } from './ActionButton'
@@ -67,7 +68,7 @@ function SheetPreview({ draft }: { draft: TextSheet }) {
     <div className="sheet-fields">
       {draft.notes.length > 0 && <ul className="notice">{draft.notes.map((note, i) => <li key={i}>{note}</li>)}</ul>}
       <p>Health {sheetUniversalTotal(sheet, 'health') ?? '—'} · Stamina {sheetUniversalTotal(sheet, 'stamina') ?? '—'}</p>
-      {[...sheet.skills, ...sheet.flaws].map(entry => {
+      {displayBuild(sheet).map(entry => {
         const category = 'function' in entry ? entry.function : 'Flaw'
         const tags = 'function' in entry ? orderedTags(entry.tags, categoryOrder[entry.function]) :
           [...orderedTags(entry.tags, ['Flaw']), ...(entry.bane ? [entry.bane] : [])]
@@ -285,7 +286,7 @@ export function TextImport({ onImport, embedded, close }: TextImportProps) {
               setFiles(current => current.map(f => f.id === file.id ? { ...f, ...next } : f))
             }} />}
           </div>)
-      return {id:draft.id,name:draft.name,needsReview:!file.type || draft.choices.some(c=>!c.selected),description:[...draft.sheet.skills,...draft.sheet.flaws].map(e=>e.name).join(' ')}
+      return {id:draft.id,name:draft.name,needsReview:!file.type || draft.choices.some(c=>!c.selected),description:displayBuild(draft.sheet).map(e=>e.name).join(' ')}
     })
     const needsReview = !children.length || reviewing===file.id || (file.type==='environment' ? !!file.zonePreview.messages.length :
       isEntryList(file.type) ? !!file.list?.errors.length : !!file.messages.length)

@@ -55,13 +55,20 @@ test('Carolingian portraits leave Initiative clickable before combat and after c
   } } })
   await page.addScriptTag({ content: assets[0].output[0].code })
   await page.evaluate(() => {
-    const token = { actor: { type: 'character', isOwner: true }, flags: { mutts: { zone: 2 } } }
+    const token = { uuid:'Token.one', actor: { type: 'character', isOwner: true }, flags: { mutts: { zone: 2 } } }
     const combatants = new Map([['one', { token }]])
-    globalThis.game = { user: { isGM: true }, combat: { combatants } }
-    globalThis.Hooks = { on(name, callback) { if (name === 'ready') callback() } }
+    combatants[globalThis.Symbol.iterator] = combatants.values
+    globalThis.game = { user: { isGM: true }, combat: { combatants, started:false } }
+    globalThis.Hooks = { on(name, callback) {
+      if (name === 'ready') callback()
+      if (name === 'updateCombat') globalThis.refreshCombat = callback
+    } }
     globalThis.zoneUI.registerZones()
   })
   const pin = page.locator('#combat-popout .mz-pin')
+  await page.locator('#combat-popout button.roll').click({ trial: true, timeout: 3000 })
+  assert.equal(await pin.count(),0)
+  await page.evaluate(()=>{globalThis.game.combat.started=true;globalThis.refreshCombat()})
   assert.equal(await pin.innerText({ timeout: 3000 }), '2')
   assert.equal(await page.locator('#combat .mutts-zone.zt').count(), 1)
   const portrait = await page.locator('#combat-popout li').boundingBox()
@@ -76,7 +83,7 @@ test('Carolingian portraits leave Initiative clickable before combat and after c
     const clone = two.cloneNode(true)
     delete clone.dataset.combatantId
     clone.dataset.cloneSourceId = 'one'
-    const token = { actor: { type: 'character', isOwner: true }, flags: { mutts: { zone: 4 } } }
+    const token = { uuid:'Token.two', actor: { type: 'character', isOwner: true }, flags: { mutts: { zone: 4 } } }
     globalThis.game.combat.combatants.set('two', { token })
     list.append(two, clone)
   })
@@ -117,6 +124,10 @@ test('Movement · a mapped Move stays open and leaves a Reaction card clickable'
     actor.system.portable = JSON.stringify(data)
     const regions = [1,2].map(zone=>({flags:{mutts:{zone}},testPoint:p=>Math.ceil(p.x/100)===zone}))
     const token = {uuid:'Token.1',name:'Scout',actor,x:0,y:0,width:1,height:1,parent:{grid:{size:100},regions}}
+    const member={actor,token,id:'one'}
+    if(zoneUI.handleDrag(token,{x:100,y:0})!==undefined || document.querySelector('[data-move-token]'))
+      throw new Error('Free positioning unexpectedly prompted for a Move.')
+    globalThis.game.combat={id:'fight',round:2,started:true,combatant:member,combatants:[member]}
     zoneUI.handleDrag(token,{x:100,y:0})
     const element = document.createElement('div')
     element.innerHTML = '<div class="message-content"><button data-resolution-pending>Confirm Reaction</button></div>'
@@ -169,9 +180,11 @@ test('Paid Move refreshes both open controls after leaving, returning and losing
     const actor={...data,uuid:'Actor.roller',name:'Courier',isOwner:true,documentName:'Actor',getFlag:()=>null,effects:[]}
     const token={uuid:'Scene.s.Token.a',id:'a',name:'Courier',actor,flags:{mutts:{zone:2}},parent:{tokens:new Set(['a'])}}
     globalThis.fromUuidSync=()=>token
-    const movement={pending:true,token:token.uuid,eventScope:'table',from:2,to:3,paid:true}
+    const movement={pending:true,token:token.uuid,eventScope:'fight/2',from:2,to:3,paid:true}
     const message={isContentVisible:true,flags:{mutts:{movement}},id:'step'}
-    globalThis.game={user:{isGM:true},messages:new Map([['step',message]])}
+    const member={actor,token,id:'one'}
+    const combat={id:'fight',round:2,started:true,combatant:member,combatants:[member]}
+    globalThis.game={user:{isGM:true},combat,messages:new Map([['step',message]])}
     globalThis.zoneUI.registerZones()
     for(const tag of ['div','dialog']){
       const panel=document.createElement(tag)
@@ -217,6 +230,14 @@ test('Token HUD leaves Summons on sheets and allows pointer clicks only on edita
       globalThis.refreshHUD()
     })
     const pin=page.locator('#token-hud .mutts-zone')
+    await page.evaluate(()=>new Promise(resolve=>globalThis.requestAnimationFrame(()=>resolve())))
+    assert.equal(await pin.count(),0)
+    await page.evaluate(()=>{
+      const token=globalThis.canvas.tokens.hud.object.document
+      const member={token,tokenId:token.id,id:'one',actor:token.actor}
+      globalThis.game.combat={id:'fight',round:2,started:true,combatant:member,combatants:[member]}
+      globalThis.refreshHUD()
+    })
     await pin.click({timeout:3000})
     assert.equal(await page.locator('#mutts-zone-picker .curr').textContent(),'2')
     assert.equal(await page.locator('#token-hud .mutts-summons').count(),0)

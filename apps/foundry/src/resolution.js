@@ -1,3 +1,4 @@
+import {scopedCombat} from './encounter.js'
 import {inEncounter,departed} from './combat-recipients.js'
 import {tableRoll,tableOutcomes} from './transfer-rules.js'
 import {outstanding,rollExpired} from './roll-status.js'
@@ -639,7 +640,7 @@ export function resolutionView(message,roll,scope,open){
     function valid(){
       const pending=visibleRows().filter(r=>!locked(r.doc.uuid))
       const selected=pending.filter(r=>edits.get(r.doc.uuid)??enrolled(r.doc.uuid))
-      return !frozen()&&(!globalThis.game.combat?.started||selected.length>0)&&(!fixedTargets||
+      return !frozen()&&(!scopedCombat(roll)||selected.length>0)&&(!fixedTargets||
         selected.length===pending.filter(r=>enrolled(r.doc.uuid)).length+unavailableSelections().length)
     }
     list.className='mutts-recipient-list'
@@ -714,7 +715,7 @@ export function resolutionView(message,roll,scope,open){
         const checked=edits.get(doc.uuid)
         if(checked&&environment)zones.add(id)
         else zones.delete(id)
-        if(checked && !environment && globalThis.game.combat?.started && inEncounter(globalThis.game.combat,doc,globalThis.fromUuidSync(token)))
+        if(checked && !environment && scopedCombat(roll) && inEncounter(scopedCombat(roll),doc,globalThis.fromUuidSync(token)))
           members.add(id)
         // A delayed Skill can have preselected tokens outside the shared checklist.
         const keep=checked || roll.delay?.tokens?.includes(token)

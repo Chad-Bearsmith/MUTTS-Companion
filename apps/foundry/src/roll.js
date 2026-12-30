@@ -1,3 +1,4 @@
+import {checkDeployment,combatFor} from './encounter.js'
 import {trackedSelections} from './combat-recipients.js'
 import {declareCompulsion,needsCompulsion} from '@mutts/core/library/compulsion'
 import {deploying} from './combat-phases.js'
@@ -359,6 +360,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   const submit=el('button','Roll D100')
   submit.type='submit'
   async function rollReviewed() {
+    const encounter=combatFor(roller)
+    checkDeployment(roller)
     if(removed(roller))throw new Error('Deploy this Independent before rolling.')
     const value=values()
     const { total,base,modifiers,profile,entry,penalty } = value
@@ -416,10 +419,10 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if(triggerId)inputs.triggerMessage=triggerId
     if(entry && ['Action','Reaction'].includes(entry.function)){
       inputs.eventTags=eventTags(combined(value),inputs.declaredDamage)
-      inputs.eventScope=eventScope()
+      inputs.eventScope=eventScope(roller)
     }
     if((health||stamina)&&!inputs.rest&&inputs.initiative===undefined){
-      inputs.eventScope=eventScope()
+      inputs.eventScope=eventScope(roller)
       inputs.eventTags=[health?'health':'stamina','other']
     }
     if(targetsDeferred)inputs.deferredTags=combined(value).tags.filter(t=>['Range','Unique','Restriction'].includes(t.category))
@@ -475,6 +478,15 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if(blocked)throw new Error(blocked)
     inputs.sceneRevision=(roller.actor??roller).getFlag('mutts','cleanupRevision')??'initial'
     if(!dialog.open&&!automatic)return
+    if(combatFor(roller)!==encounter || removed(roller) ||
+        (inputs.eventScope && inputs.eventScope!==eventScope(roller)))
+      throw new Error('Combat participation changed. Review the roll.')
+    checkDeployment(roller)
+    if(declaration){
+      const current=declarations.read(profile,targetsDeferred,timing.isDelayed?.(combined(value)),combined(value))
+      if(JSON.stringify(current)!==JSON.stringify(declaration))
+        throw new Error('The targets changed. Review the roll.')
+    }
     const {roll,snapshot} = await evaluateSkillRoll(inputs)
     if(stamina && (turn || (!offeredTurn && !activeTurn(actor)))){
       snapshot.apRecipient=actor.uuid

@@ -1,15 +1,10 @@
+import {combatFor,memberFor,needsDeployment} from './encounter.js'
 import {button, choose, el, field, promptActions, sheetDialog, showDialog} from './controls.js'
 
 // Scope Deployment restrictions to actual members of a started encounter.
 export function deploying(doc){
-  const actor=doc?.actor??doc
-  const combats=Array.from(globalThis.game?.combats??[])
-  const current=globalThis.game?.combat
-  if(current&&!combats.includes(current))combats.unshift(current)
-  const members=combats.filter(c=>c.started && Array.from(c.combatants??[]).some(m=>
-    actor?.uuid && m.actor?.uuid===actor.uuid && !m.token?.getFlag?.('mutts','independentItem')))
-  const combat=members.find(c=>c===current)??members.find(c=>c.active)??members[0]
-  return combat?.round===1
+  const combat=combatFor(doc)
+  return !!combat && (combat.round===1 || needsDeployment(memberFor(doc,doc?.token,combat),combat))
 }
 
 export function roundSchedule(granted) {

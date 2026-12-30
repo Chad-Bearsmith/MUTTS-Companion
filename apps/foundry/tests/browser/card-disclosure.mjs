@@ -105,13 +105,17 @@ test('Targeting · native targets seed the review once and a lost target must be
     Array.from(document.querySelectorAll('dialog button')).find(b=>b.textContent==='Confirm').click()
     globalThis.game.user.targets.clear()
     const declared=controls.read(skill).targets.map(row=>row.target)
-    globalThis.game.combat={started:true}
+    const combatants=[{token:sighted}]
+    globalThis.game.combat={id:'fight',started:true,round:2,combatants}
     const empty=rollTargets(actor,()=>{})
     empty.render(skill)
     document.body.append(empty.area)
     empty.area.querySelector('button').click()
     const picker=document.querySelector('dialog[open]')
-    const required=empty.missing()&&!picker.textContent.includes('At the Table')&&
+    const outside=!empty.missing()&&picker.innerText.includes('At the Table')&&!picker.innerText.includes('Sentry')
+    combatants.push({actor})
+    picker.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))
+    const required=outside&&empty.missing()&&picker.innerText.includes('Sentry')&&!picker.innerText.includes('At the Table')&&
       Array.from(picker.querySelectorAll('button')).find(b=>b.textContent==='Confirm').disabled
     picker.close()
     let refused=false

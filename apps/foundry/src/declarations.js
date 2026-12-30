@@ -1,3 +1,4 @@
+import {currentEncounter} from './encounter.js'
 import {trackedSelections} from './combat-recipients.js'
 import {declareCompulsion,needsCompulsion} from '@mutts/core/library/compulsion'
 import {entryTags} from './skill-tags.js'
@@ -177,7 +178,8 @@ export function delayControl(message,roll){
       if(rollExpired(roll)||message.flags?.mutts?.rollCard?.delay?.released)throw new Error('This delay has ended.')
       const delay=roll.delay,c=globalThis.game.combats.get(delay.combat)
       if(waitingForTurn(c,delay))throw new Error('The declared turn has not begun.')
-      const changes={'flags.mutts.rollCard.delay.released':true,'flags.mutts.rollCard.eventScope':eventScope()}
+      if(c?.started && currentEncounter()!==c)throw new Error('Open the original encounter to release this Skill.')
+      const changes={'flags.mutts.rollCard.delay.released':true,'flags.mutts.rollCard.eventScope':c?.started?eventScope():'table'}
       if(targets){
         if(!globalThis.game.user.isGM && !globalThis.fromUuidSync(roll.roller)?.isOwner)
           throw new Error('Awaiting the GM to choose targets.')

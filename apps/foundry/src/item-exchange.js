@@ -1,5 +1,5 @@
 import {refreshWhenNames} from '@mutts/core/library/official-rules'
-import { buildChoices, looseChoices, savedChoices } from '@mutts/core/library/library-selection'
+import { displayEntries, buildChoices, looseChoices, savedChoices } from '@mutts/core/library/library-selection'
 import { chooseLibrary } from './library-choice.js'
 import { attachedEntries, copyEntries, importItems, itemFile, itemSummary, parseItems } from '@mutts/core/library/item-exchange'
 import { itemAccept } from '@mutts/core/library/text-items'
@@ -67,11 +67,11 @@ function exportDialog(entry, siblings, owner, save = false) {
   row(dialog, entry)
   const attached = attachedEntries(entry, siblings)
   if (attached.length) dialog.append(el('b', 'Include Attached Skills'))
-  const options = attached.map(child => row(dialog, child, 'Include Attached Skill · ', true))
+  const options = new Map(displayEntries(attached).map(child => [child,row(dialog, child, 'Include Attached Skill · ', true)]))
   dialog.append(el('p', save ? 'Create a separate copy in the Items directory. Future edits stay with each copy.' :
     'Only the build and Tag selections are exported. Effects, resources and Improvement marks stay on this sheet.'))
   dialog.append(promptActions(dialog, button(title, async () => {
-    const chosen = [entry, ...options.filter(o => o.input.checked).map(o => o.entry)]
+    const chosen = [entry, ...attached.filter(child => options.get(child).input.checked)]
     if (save) {
       const { skills, flaws } = copyEntries(chosen, () => crypto.randomUUID())
       await createItems([...skills, ...flaws])

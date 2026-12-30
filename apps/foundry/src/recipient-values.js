@@ -1,3 +1,4 @@
+import {scopedCombat} from './encounter.js'
 import { el, field } from './controls.js'
 
 let fieldId = 0
@@ -59,7 +60,7 @@ export function recipientValues(message, state, notify) {
   function get(key, kind) {
     return recipientValue(stored('shared', kind), key === 'shared' ? 0 : stored(key, kind))
   }
-  const manualMode=()=>!globalThis.game.combat?.started||globalThis.game.settings.get('mutts','reactionMode')==='Manual'
+  const manualMode=()=>!scopedCombat(message.flags?.mutts?.rollCard)||globalThis.game.settings.get('mutts','reactionMode')==='Manual'
   function draw(rows) {
     const manual=manualMode()
     const signature = manual+JSON.stringify(rows.map((r) => [r.key, r.label, r.pending, r.editable]))

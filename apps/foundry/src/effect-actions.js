@@ -1,3 +1,4 @@
+import {combatFor} from './encounter.js'
 import { disablePools } from '@mutts/core/library/skill-payment'
 import { fulfillment, reductions } from './compel.js'
 import {effectReview,recurringFlaws,applyFlawEntries} from './flaw-events.js'
@@ -195,7 +196,7 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
     case 'autonomous': {
       const n=numberTag(readItem(doc).entry.tags,'independent.autonomous-n')
       if(!n||state.ap===null||state.defeated)return null
-      if(globalThis.game?.combat?.started){
+      if(combatFor(doc)){
         const grant=autonomousGrant(doc,target)
         if(!grant)return null
         Object.assign(changes,grant)
@@ -279,7 +280,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
   const opposing=adjustable && field(fields,'Opposing Final DoS',values.opposing,'number')
   if(opposing){
     recipientStepper(opposing,'Opposing Final DoS',task.label)
-    opposing.closest('.step-field').hidden=!!globalThis.game.combat?.started&&globalThis.game.settings.get('mutts','reactionMode')!=='Manual'
+    opposing.closest('.step-field').hidden=!!combatFor(doc)&&globalThis.game.settings.get('mutts','reactionMode')!=='Manual'
   }
   const adjustment=adjustable && field(fields,'Effect DoS Adjustment',values.adjustment,'number')
   if(adjustment)adjustment.removeAttribute('min')

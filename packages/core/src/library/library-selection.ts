@@ -225,9 +225,31 @@ export function buildSelection(leaves: readonly Choice[], ids: ReadonlySet<strin
   return {selected,entries,available}
 }
 
+// Presentation only. Keep the selection and copy plans in source order.
+const displayNames = new Intl.Collator(undefined,{sensitivity:'base',numeric:true})
+export function displayEntries<T extends {name:string}>(entries:readonly T[]) {
+  return [...entries].sort((a,b)=>Number(!a.name.trim())-Number(!b.name.trim()) ||
+    displayNames.compare(a.name.trim(),b.name.trim()))
+}
+
+export function displayBuild(build: {skills:BuildEntry[]; flaws:BuildEntry[]}) {
+  return [...displayEntries(build.skills),...displayEntries(build.flaws)]
+}
+
+export function displayChoices(nodes:Choice[], category=''): Choice[] {
+  // Keep each folder at its original position, including mixed folder/item lists.
+  const sortable=(n:Choice)=>!n.folder && !n.children &&
+    (!!n.entry || category==='skills' || category==='flaws')
+  const entries=displayEntries(nodes.filter(sortable))
+  let i=0
+  return nodes.map(n=>n.children
+    ? {...n,children:displayChoices(n.children,!category || n.actor ? n.id : category)}
+    : sortable(n) ? entries[i++] : n)
+}
+
 export function entryChoice(entry: BuildEntry, subordinate=false): Choice {
   const entity = isSkillEntry(entry) && entry.function === 'Independent' ? entry.entity : undefined
-  const build = entity && [...entity.skills,...entity.flaws].map(child=>child.name+' · '+itemSummary(child).points)
+  const build = entity && displayBuild(entity).map(child=>child.name+' · '+itemSummary(child).points)
   return {id:entry.id, name:entry.name, entry, ...itemSummary(entry), build,
     blocked:subordinate && isSkillEntry(entry) && entry.function === 'Independent'}
 }

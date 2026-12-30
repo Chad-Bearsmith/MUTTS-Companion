@@ -1,3 +1,4 @@
+import {memberFor,currentEncounter} from './encounter.js'
 import {startPending} from './turns.js'
 import {commitReceipt} from './card-receipt.js'
 import {openCardPrompt} from './card-prompt.js'
@@ -20,13 +21,11 @@ import { renderSummonPreview } from './summoning.js'
 
 // SRD · Movement. A standalone token remains usable outside tracked combat.
 function trackedMember(t, doc, combat) {
-  if (!combat?.started || combat.active === false || (combat.scene && combat.scene.id !== t.parent.id)) return
-  return Array.from(combat.combatants).find(c => doc.documentName === 'Item'
-    ? c.actor?.uuid === doc.actor?.uuid
-    : c.tokenId === t.id || (t.uuid && c.token?.uuid === t.uuid))
+  if(!combat?.started || combat.active===false)return
+  return memberFor(doc,t,combat)
 }
-function activeCombat() {
-  return globalThis.game?.combats?.active ?? globalThis.game?.combat
+function activeCombat(){
+  return currentEncounter()
 }
 export function movementTurn(t, doc, combat = activeCombat()) {
   const member = trackedMember(t, doc, combat)
@@ -50,7 +49,7 @@ function canRedeploy(t) {
 function plan(t, to, correction, paid=false) {
   const doc = tokenDoc(t),
     from = manualOrigin(t)
-  if (!doc?.isOwner || removed(doc) || !combatZones.includes(to))
+  if (!doc?.isOwner || !trackedMember(t,doc,activeCombat()) || removed(doc) || !combatZones.includes(to))
     throw new Error('Review token ownership and deployment.')
   if (correction && !globalThis.game.user.isGM) throw new Error('Only the GM can correct a position.')
   if (!correction && !movementTurn(t,doc)) throw new Error('Wait for this combatant’s turn.')
@@ -188,6 +187,7 @@ function movePrompt(t, to, point, choices = combatZones) {
       dialog.close()
       return
     }
+    if(combat!==activeCombat())throw new Error('The encounter changed. Review the move.')
     const p = plan(t, to, correction)
     if (
       !t.parent.tokens.has(t.id) ||
@@ -315,6 +315,7 @@ function movePrompt(t, to, point, choices = combatZones) {
 export function handleDrag(t, point, options) {
   if (!point || options?.muttsRelocate || !mapped(t.parent) || !tokenDoc(t) || t.actor?.type === 'environment')
     return
+  if(!trackedMember(t,tokenDoc(t),activeCombat()) && !pendingStep(t))return
   const matches = at(t, point),
     from = manualOrigin(t)
   if (removed(tokenDoc(t))) return false
@@ -363,6 +364,7 @@ function decorate(parent, anchor, t, carousel = false, hud = false) {
   let b = parent.querySelector(':scope > .mutts-zone')
   if (
     !t ||
+    !trackedMember(t,tokenDoc(t),activeCombat()) ||
     !tokenDoc(t) ||
     t.actor?.type === 'environment' ||
     removed(tokenDoc(t)) ||
@@ -504,7 +506,7 @@ export function registerZones() {
     'updateUser',
     'updateCombat',
     'createToken', 'updateToken', 'deleteToken', 'deleteCombat', 'createCombat', 'updateItem', 'deleteItem', 'deleteActor',
-    'updateCombatant', 'deleteCombatant', 'updateChatMessage', 'deleteChatMessage',
+    'createCombatant', 'updateCombatant', 'deleteCombatant', 'updateChatMessage', 'deleteChatMessage',
     'createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect',
     'createRegion',
     'deleteRegion',

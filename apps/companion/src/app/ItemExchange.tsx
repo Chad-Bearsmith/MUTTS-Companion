@@ -1,4 +1,4 @@
-import { exportFilename, buildChoices, looseChoices, savedChoices } from '@mutts/core/library/library-selection'
+import { displayEntries, exportFilename, buildChoices, looseChoices, savedChoices } from '@mutts/core/library/library-selection'
 import { ChoiceDialog } from './LibraryChoice'
 import { EntryContext } from './entry-context'
 import { useContext, useEffect, useRef, useState } from 'react'
@@ -48,7 +48,7 @@ function ItemReview({entries,owner,close,saveCopy}: {
   return createPortal(<dialog ref={ref} className="portrait-dialog item-exchange" data-update-pending="true" onCancel={e=>{if(busy)e.preventDefault()}} onClose={close} aria-label={title}>
     <ActionButton icon="Close" label="Close Dialog" disabled={busy} onClick={close} />
     <strong>{owner}</strong><h2>{title}</h2>
-    {entries.map((entry,i)=>{
+    {[entries[0],...displayEntries(entries.slice(1))].map((entry,i)=>{
       const {description,points}=itemSummary(entry)
       return <div key={entry.id}>
         {i===1 && <b>Include Attached Skills</b>}

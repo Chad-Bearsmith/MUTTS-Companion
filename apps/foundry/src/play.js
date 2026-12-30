@@ -1,3 +1,4 @@
+import {combatFor,memberFor,memberPlacement} from './encounter.js'
 import { withSummons } from '@mutts/core/library/summon-flaws'
 import { application as compelApplication, fulfillmentControl } from './compel.js'
 import {deploying} from './combat-phases.js'
@@ -67,10 +68,9 @@ export function gameplayBackup(actor, amend) {
   const backup=actorBackup(actor)
   const record=backup.characters[0]
   amend?.(record)
-  const combat=globalThis.game?.combat
-  const placement=combat?.started && actor.getFlag?.('mutts','placements')?.[combat.id]
-  const participating=placement && Array.from(combat.combatants?.values()??[]).some(c=>c.actor?.uuid===actor.uuid)
-  const children=participating && !recoveryRemoved(actor,combat) ? {...placement.children} : undefined
+  const combat=combatFor(actor)
+  const placement=combat && memberPlacement(memberFor(actor,actor.token,combat),combat)
+  const children=placement && !recoveryRemoved(actor,combat) ? {...placement.children} : undefined
   if(children)for(const item of actor.items){
     if(item.type==='skill' && item.system.portable && recoveryRemoved(item,combat))children[readItem(item).entry.id]=null
   }

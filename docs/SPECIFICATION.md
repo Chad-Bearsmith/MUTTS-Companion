@@ -455,3 +455,13 @@ Companion v.226 and Foundry 0.15.258 follow Deployment, Independent Tags, Moveme
 - Group rolls use the lowest adjusted contributed total, including Untrained and ties. With 80 and 25 the total is 25 + 16 = 41. Assisting rolls still use the initiator. If a contribution becomes unavailable, show the Character and Skill, clear the stale result and require a replacement or withdrawal.
 - Removal blocks direct Reaction use and combat transfers as well as queued responses. A Defeated Independent still in combat can use [Automatic] [Innate]. Show the recovery lock before asking where to Summon unless [Revive] allows redeployment.
 - A transferred Independent keeps its placement or removal, including recovery locks. Update temporary Summon bonuses for both owners without adding a Summon event. Preserve accumulated bonuses.
+
+## Exchange previews and Foundry combat participation
+
+Owner-approved behavior for Companion v.234 and Foundry 0.15.268 keeps scene setup separate from combat actions.
+
+- Sort Skills and Flaws naturally by name in both apps' import and export choices and previews, including nested entries. Keep folders, categories, identifiers, bindings and serialized order intact so a display change cannot change an import.
+- Apply turn, AP, movement, Zone distance and Reaction checks to participants in the running encounter on the viewed scene. Keep ordinary permission checks. Outside combat, allow free positioning, rolls, explicit recipients and sheet management. Moving a token alone cannot trigger Summon costs, Flaws or recovery.
+- Use the same roster for target selection, automatic expansion, Reaction offers, corrections and GM application. Use the tracked token for linked sheets. Recheck participation and selections before rolling. Retain the existing Manual Reaction setting for optional prompts.
+- Placing an Independent token does not grant combat participation or Autonomous AP. Offer Deployment to late arrivals and keep it accessible in the tracker. Reuse an existing deployment on rejoining the same encounter.
+- Allow transfers between eligible recipients outside combat, or within the same assigned Zone of the same encounter. Check again when the transfer completes so a move or roster change cannot invalidate a paid transfer.

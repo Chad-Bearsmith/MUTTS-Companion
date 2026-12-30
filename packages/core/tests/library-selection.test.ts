@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createBackup } from '@mutts/core/domain/backup'
 import { emptySheet, type Skill, type Flaw } from '@mutts/core/domain/sheet'
-import { copyNames, planSelection, buildChoices, exportFilename, includeParents, libraryChoices, searchChoices, matchingChoices, selectionLeaves, selectionName } from '@mutts/core/library/library-selection'
+import { displayChoices, entryChoice, copyNames, planSelection, buildChoices, exportFilename, includeParents, libraryChoices, searchChoices, matchingChoices, selectionLeaves, selectionName } from '@mutts/core/library/library-selection'
 import { copyEntries } from '@mutts/core/library/item-exchange'
 
 const id = ()=>crypto.randomUUID()
@@ -96,4 +96,24 @@ test('Build keeps source folders and only opens paths to direct search matches',
   assert.equal(buildChoices(JSON.stringify(createBackup([row])),false,id).preselect,true)
   assert.equal(buildChoices(JSON.stringify(createBackup([{...row,placement:{folderId:party,order:0}}],undefined,
     [{id:party,name:'Party',tab:'character',order:0,folderId:null}])),false,id).preselect,false)
+})
+
+test('Exchange previews sort only displayed Skills and Flaws, retaining folders and portable identities',()=>{
+  const skills=['Prism 10','prism 2','Amber'].map(name=>({...skill,id:id(),name}))
+  const flaws=['Zenith','Dawn'].map(name=>({...flaw,id:id(),name}))
+  const entries=[...skills,...flaws]
+  const nodes=libraryChoices([
+    ...entries.map((entry,i)=>({...entryChoice(entry),tab:i<3?'skills':'flaws',order:2*i,folderId:null})),
+    {id:'folder',tab:'skills',name:'My Folder',order:1,folder:true,folderId:null},
+  ])
+  const original=JSON.stringify(nodes)
+  const displayed=displayChoices(nodes)
+  assert.deepEqual(displayed.map(g=>g.children?.map(c=>c.name)),[['Amber','My Folder','prism 2','Prism 10'],['Dawn','Zenith']])
+  assert.equal(displayed[0].children?.[0].entry,skills[2])
+  assert.equal(JSON.stringify(nodes),original)
+  const child=entryChoice({...skill,function:'Independent',entity:{skills,flaws,flawAllowance:30}})
+  assert.deepEqual(child.build?.map(line=>line.split(' · ')[0]),['Amber','prism 2','Prism 10','Dawn','Zenith'])
+  assert.deepEqual(skills.map(s=>s.name),['Prism 10','prism 2','Amber'])
+  const file={id:'file',name:'Export',children:skills.map(({id,name})=>({id,name}))}
+  assert.equal(displayChoices([{id:'skills',name:'Skills',children:[file]}])[0].children?.[0].children?.[0].name,'Amber')
 })

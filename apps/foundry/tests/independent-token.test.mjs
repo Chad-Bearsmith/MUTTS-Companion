@@ -333,3 +333,45 @@ test('Transferable preserves removal, deployment and recovery state across owner
   child.system.portable=JSON.stringify(raw)
   assert.equal(summonLock(child),undefined)
 })
+
+test('Late arrival · a pre-placed Summon does not grant Autonomous AP, targets or active turns',async t=>{
+  const {child,actor,combat,member,scene,entry,prior}=deployed(t)
+  const {autonomousGrant}=await import('../src/autonomous.js')
+  const {checkDeployment}=await import('../src/encounter.js')
+  const {removed}=await import('../src/zone-position.js')
+  const data=JSON.parse(child.system.portable)
+  data.entry.tags.push(tag('independent.autonomous-n',{N:'2'}))
+  child.system.portable=JSON.stringify(data)
+  let saved
+  actor.getFlag=(_,key)=>key==='placements'?saved:undefined
+  const state={ap:0,defeated:false}
+  assert.throws(()=>checkDeployment(actor),/Deployment/)
+  for(saved of [undefined,{test:{zone:2,children:{}}},{test:{zone:2,children:{[entry.id]:null}}}]){
+    assert.equal(removed(child),true)
+    assert.equal(activeEntities(member).includes(child),false)
+    assert.equal(inEncounter(combat,child),false)
+    assert.equal(autonomousGrant(child,state),undefined)
+    assert.equal(state.ap,0)
+  }
+  saved={test:prior}
+  assert.equal(inEncounter(combat,child),true)
+  assert.equal(placementAction(child,scene),'Unsummon')
+  assert.ok(autonomousGrant(child,state))
+  assert.equal(state.ap,2)
+  combat.combatants=[]
+  assert.equal(placementAction(child,scene),'Place Token')
+  assert.equal(inEncounter(combat,child),false)
+})
+
+test('Detached placement outside combat uses the requested point without Zone, cost, Revive or Flaw receipts',async t=>{
+  const {child,scene,combat,writes}=deployed(t,['Draining 5'])
+  combat.started=false
+  scene.tokens=[]
+  scene.regions=[{flags:{mutts:{zone:2}},testPoint(){throw new Error('must not snap to a Zone')}}]
+  const board={ready:true,scene,grid:{getSnappedPoint:p=>p}}
+  await placeIndependent(child,board,{x:450,y:150})
+  const [op]=writes[0]
+  assert.equal(writes[0].length,1)
+  assert.equal(op.documentName,'Token')
+  assert.deepEqual([op.data[0].x,op.data[0].y,op.data[0].flags.mutts.zone],[450,150,undefined])
+})

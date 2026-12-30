@@ -445,9 +445,10 @@ test('Prompted shared Reactions inspect current owner marks, including resolved 
     const mark={skillId:skill.id,name:skill.name,status:'pending'}
     record.play.root.improvement=[mark]
     record.play=resolveCorePlay(record.play,record.sheet)
-    const {actor}=combatDoc(t,record)
+    const {actor,flags}=combatDoc(t,record)
     const doc=actor.items[0]
-    Object.assign(globalThis.game,{settings:{get:()=> 'Guided'},combat:{id:'c',started:true,round:2,combatants:[]}})
+    flags.placements={c:{zone:1,children:{[child.id]:1}}}
+    Object.assign(globalThis.game,{settings:{get:()=> 'Guided'},combat:{id:'c',started:true,round:2,combatants:[{actor}]}})
     globalThis.fromUuidSync=()=>null
     const message={id:'m',flags:{mutts:{movement:{eventScope:'c/2'}}}}
     const event={source:doc.uuid,recipients:[doc.uuid]}

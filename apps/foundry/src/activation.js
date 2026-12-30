@@ -1,3 +1,4 @@
+import {needsDeployment,currentEncounter,memberPlacement} from './encounter.js'
 import {recordSummon} from './flaw-events.js'
 import {deploying} from './combat-phases.js'
 import {tokenSide,tokenMoves,zoneOf,removed} from './zone-position.js'
@@ -11,7 +12,7 @@ import { readItem } from './exchange.ts'
 import { currentScope, enforceThreshold, storedState } from './play.js'
 
 export function placementOf(member){
-  return member?.actor?.getFlag('mutts','placements')?.[member.parent.id]
+  return memberPlacement(member)
 }
 function deploymentFor(member,record){
   const occupied=Array.from(member.parent.combatants).flatMap(c=>{
@@ -27,9 +28,10 @@ export function activationPrompt(doc,skill,toggle,member){
   const {record,state}=currentScope(doc)
   const {sheet,play}=record
   const groups=activationGroups(sheet,play,owner)
+  const round=member?.parent.round
   const expected=JSON.stringify([sheet,state,play.root.ap,play.root.defeated])
   return activationDialog({name:doc.name,groups,play,owner,skill,toggle,createDialog:sheetDialog,
-    plan:member&&deploymentFor(member,record),
+    round,plan:member&&deploymentFor(member,record),
     submit:async(choice,receipt,placement)=>{
       if(removed(doc))throw new Error('Summon this Independent first.')
       if(!member && deploying(doc))throw new Error('Declare active Boons through Deployment.')
@@ -44,7 +46,10 @@ export function activationPrompt(doc,skill,toggle,member){
       const target=storedState(doc,stored)
       const changes={}
       if(member){
-        if(member.parent.combatant!==member||member.parent.round!==1||placementOf(member))throw new Error('Deployment has changed.')
+        const combat=member.parent
+        if(combat!==currentEncounter() || combat.round!==round || combat.combatants.get(member.id)!==member ||
+          (round===1 ? combat.combatant!==member : !needsDeployment(member)) || placementOf(member))
+          throw new Error('Deployment has changed.')
         const plan=deploymentFor(member,live.record)
         const children=checkPlacement(plan,placement)
         changes['flags.mutts.placements.'+member.parent.id]={zone:placement.zone,children}
