@@ -372,6 +372,8 @@ test('catalog removals can be canceled, saved, reopened and reviewed', async () 
       await page.reload();
       await page.locator('#bodyText').waitFor();
       await page.getByRole('button',{name:'Review & Publish',exact:true}).click();
+      // The preview resizes when the edition renders, moving Edit Summaries.
+      await preview.getByText('Edition 14', {exact:true}).waitFor();
       await page.getByText('Edit Summaries',{exact:true}).click();
       assert.equal(await row.locator('p').innerText(),'Retired '+item.label+'.');
       await row.getByRole('button',{name:'Edit Summary'}).click();
