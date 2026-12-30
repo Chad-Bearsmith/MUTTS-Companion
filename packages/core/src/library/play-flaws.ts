@@ -1,3 +1,4 @@
+import { availableSkills } from './shared-skills.ts'
 import { matchesUse } from './flaw-events.ts'
 import { playableFlawTags, temporaryMagnitude } from './summon-flaws.ts'
 import type { Effect } from '../domain/play.ts'
@@ -24,15 +25,28 @@ export function activeFlaw(bane: Effect) {
 
 export const outcomeTrigger = (id: string) => /^flaw\.n-when-(x-)?(success|failure)$/.test(id)
 
-export function flawOptions(sheet:CharacterSheet, state:EntityPlay, owner?:string, active=true) {
-  const child = sheet.skills.find(s=>s.function==='Independent' && s.id===owner)
-  const flaws = [...sheet.flaws,...(child?.function==='Independent' ? child.entity?.flaws??[] : [])]
-  return flaws.flatMap(flaw=>{
+// When X is interpreted where the Flaw was built. Inherited definitions
+// keep the owner's choices even when a different Independent is acting.
+export function flawScopes(sheet: CharacterSheet, owner?: string) {
+  const scopes = sheet.flaws.map(flaw => ({flaw, skills:sheet.skills, stamina:true}))
+  if (owner) {
+    const child = sheet.skills.find(s => s.id === owner)
+    if (child?.function === 'Independent' && child.entity?.flaws.length) {
+      const skills = availableSkills(sheet.skills, child)
+      for (const flaw of child.entity.flaws) scopes.push({flaw, skills, stamina:false})
+    }
+  }
+  return scopes
+}
+
+export function flawOptions(sheet:CharacterSheet, state:EntityPlay, owner?:string, active=true, atUse=false) {
+  return flawScopes(sheet,owner).flatMap(({flaw,skills,stamina})=>{
     const bane=state.effects.find(e=>e.automatic && e.id==='auto:'+flaw.id+'/'+flaw.bane?.id)
-    if (!bane || (active && !activeFlaw(bane))) return []
-    return playableFlawTags(flaw,sheet.skills).flatMap(tag=>{
-      if(active && !canMatchWhen(tag,sheet.skills))return []
+    if (!bane) return []
+    return playableFlawTags(flaw,skills).flatMap(tag=>{
       const rule=findLinkedTag(coreReference,tag)?.id
+      if(active && !activeFlaw(bane) && !(atUse && rule && outcomeTrigger(rule)))return []
+      if(active && !canMatchWhen(tag,skills,stamina))return []
       const n=Number(tagVariableValue(tag,'N')), x=tagVariableValue(tag,'X')
       if (!rule || !/^flaw\.n-(on|when)-/.test(rule) || (owner && rule.startsWith('flaw.n-when-summon')) || !Number.isSafeInteger(n) || n<=0 || (rule.includes('-x') && !x.trim())) return []
       return [{flaw,bane,rule,n,x,tag,trigger:tagDisplayName(tag)}]

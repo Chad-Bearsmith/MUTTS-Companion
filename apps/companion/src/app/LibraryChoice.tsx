@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { allChoices, copyNames, planSelection, type MatchAction, type ImportDecisions, looseChoices, categories, searchChoices, selectionLeaves, type Choice } from '@mutts/core/library/library-selection'
+import { allChoices, buildSelection, copyNames, planSelection, type MatchAction, type ImportDecisions, looseChoices, categories, searchChoices, selectionLeaves, type Choice } from '@mutts/core/library/library-selection'
 import { isSkillEntry, itemWarnings, type BuildEntry } from '@mutts/core/library/item-exchange'
 import { parseTextItems, textDetails } from '@mutts/core/library/text-items'
 import { TagChoices } from './TagChoices'
@@ -153,9 +153,8 @@ function Tree({nodes, scopes, savedNames, build, fromLibrary, filename, existing
   const plan = planSelection(nodes,selected,policy,overrides,copies)
   const {ids,replacements,skipped} = plan
   const chosen = leaves.filter(n=>ids.has(n.id))
-  const entries = chosen.flatMap(n=>n.entry ? [n.entry] : [])
+  const {selected:byId,entries,available} = buildSelection(leaves,ids,existing)
   const skills=entries.filter(isSkillEntry).length, flaws=entries.length-skills
-  const available = [...existing,...entries].filter(isSkillEntry)
   const names = new Set(existing.map(e=>e.name))
   const duplicate = entries.some(e=>{
     if (names.has(e.name)) return true
@@ -187,7 +186,8 @@ function Tree({nodes, scopes, savedNames, build, fromLibrary, filename, existing
       if (searching) setSearchOpen(toggle(searchOpen,keys,!open))
       else setExpanded(toggle(expanded,keys,!open))
     }
-    const warnings = n.warnings ?? (n.entry && n.points!=='—' && selected.has(n.id) ? itemWarnings(n.entry,available,subordinate) : [])
+    const entry = byId.get(n.id)
+    const warnings = n.warnings ?? (entry && n.points!=='—' ? itemWarnings(entry,available,subordinate) : [])
     return <div key={n.id} className="choice-node">
       <div className="choice-row">
         {check(text && !n.children ? 'Import '+n.name : n.name,items)}

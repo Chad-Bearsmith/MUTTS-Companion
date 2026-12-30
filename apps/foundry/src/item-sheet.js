@@ -3,7 +3,7 @@ import { refreshWhenNames } from '@mutts/core/library/official-rules'
 import {costDisplayOrder,displayTags} from '@mutts/core/domain/tag-display'
 import {bindSkills} from './skill-controls.js'
 import { bindActivation } from './activation.js'
-import { builderExchange } from './item-exchange.js'
+import { builderExchange, worldBindingSkills } from './item-exchange.js'
 import {attachments,lostRewards,rewardPoints} from '@mutts/core/library/rewards'
 import { availableSkills, isSharedSkill } from '@mutts/core/library/shared-skills'
 import { IdentityEditor } from './identity.js'
@@ -354,6 +354,11 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
   async builder(backup) {
     const root = this.draft
     const entry = [...(root.entity?.skills ?? []),...(root.entity?.flaws ?? [])].find(s => s.id === this.childId) ?? root
+    const parentSkill=root.function === 'Independent' ? root : undefined
+    const parentSkills=backup?.characters[0].sheet.skills ?? worldBindingSkills(this.document)
+    const available=!backup && !parentSkill ? parentSkills : availableSkills(parentSkills,parentSkill)
+    // Keep the stored snapshot untouched for conflict detection.
+    if (!backup && !entry.function) refreshWhenNames(available,[entry])
     const pointsKey = entry.function ? 'buildPoints' : 'flawPoints'
     const fixed = statistics(entry,backup).fixed
     const child = entry !== root
@@ -477,9 +482,6 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
         rebuild()
       }
     }
-    const parentSkill=root.function === 'Independent' ? root : undefined
-    const parentSkills=backup?.characters[0].sheet.skills ?? []
-    const available=availableSkills(parentSkills,parentSkill)
     const bindings = skillTargets(available,parentSkill)
     updateTagRows=tagEditor(find('[data-tags]'),entry,touched,bindings.map(b => b.label),ui,editable,child,available,!parentSkill,parentSkills)
     if(independent)find('[data-edit-independent]').onclick=async()=>{
@@ -564,7 +566,8 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     if (!root.name.trim() || [...(root.entity?.skills??[]),...(root.entity?.flaws??[])].some(e=>!e.name.trim())) throw new Error('Enter a name for every Skill and Flaw.')
     const currentEntry=readItem(this.document).entry
     if (JSON.stringify(currentEntry)!==this.original)return this.reviewChanges(currentEntry)
-    const skills = !root.function && this.document.actor ? gameplayBackup(this.document.actor).characters[0].sheet.skills : []
+    const skills = !this.document.actor ? worldBindingSkills(this.document) :
+      !root.function ? gameplayBackup(this.document.actor).characters[0].sheet.skills : []
     validateBuildTags(reference,currentEntry,root,skills)
     const source = itemSource(root,this.document.sort)
     readItem(source)

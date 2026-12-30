@@ -1,4 +1,6 @@
-import {bindBuild} from '../src/build-tab.js'
+import {emptyIndependentBuild} from '@mutts/core/domain/sheet'
+import {worldBindingSkills} from '../src/item-exchange.js'
+import {actorBuild,bindBuild,independentBuild} from '../src/build-tab.js'
 import {setImprovement} from '../src/play.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
@@ -233,5 +235,57 @@ test('Actor and single Item views follow shared Skill renames by ID for each Whe
   for(const entry of [row.entry,readItem(actor.items[1]).entry])for(const binding of entry.tags){
     assert.equal(binding.whenTarget.id,light.id)
     assert.equal(binding.variables.find(v=>v.name==='X').value,'Radiance')
+  }
+})
+
+test('World Flaw choices respect read access and exclude ambiguous portable IDs',t=>{
+  const {add}=keeper(t)
+  const make=(name,read)=>({...itemSource(add(name,[],true),1),testUserPermission:(_,level)=>read && level==='OBSERVER'})
+  const light=make('Light',true),glass=make('Glass',true)
+  const world=globalThis.game.items=[light,glass,make('Hidden',false),{...glass,system:{portable:'broken'}}]
+  const choices=item=>worldBindingSkills(item).map(s=>s.name)
+  assert.deepEqual(choices({type:'flaw'}),['Light','Glass'])
+  assert.deepEqual(choices(glass),['Light'])
+  assert.deepEqual(choices({actor:{}}),[])
+  world.push({...light,name:'Another Light'})
+  assert.deepEqual(choices({type:'flaw'}),['Glass'])
+})
+
+test('Pending Improvement labels follow current Skill names without changing past marks',t=>{
+  const {actor,add}=keeper(t)
+  const light=add('Light',[tag('unique.shared-only')],true)
+  const pending={skillId:light.id,name:'Light',status:'pending'}
+  const removed={skillId:globalThis.crypto.randomUUID(),name:'Gone',status:'pending'}
+  const state={improvement:[pending,removed,{...removed,skillId:globalThis.crypto.randomUUID(),status:'resolved'}]}
+  const stored=JSON.parse(actor.system.portable)
+  stored.play.root.improvement=state.improvement
+  actor.system.portable=JSON.stringify(stored)
+  actor.items[0].name='Clear Light'
+  const names=view=>view.pending.map(m=>m.name)
+  assert.deepEqual(names(actorBuild(actorView(actor,true),true)),['Clear Light','Gone'])
+  const entry={entity:{skills:[{...light,name:'Sun Lamp'}],flaws:[]}}
+  assert.deepEqual(names(independentBuild(entry,{}, {},[],state,true)),['Gone','Sun Lamp'])
+  assert.equal(pending.name,'Light')
+})
+
+test('An Independent snapshots When X and its outcome using the same choices as the editor',async t=>{
+  const {actor,add}=keeper(t)
+  const other=add('Fire',[],true)
+  const light=add('Light',[tag('effect.attack'),tag('damage.fire')],true)
+  const debt=add('Debt',['','-success'].map(suffix=>tag('flaw.n-when-x'+suffix,{N:6,X:'Fire'})))
+  const glass={...add('Glass',[],true),function:'Independent',entity:{...emptyIndependentBuild(),skills:[light],flaws:[debt]}}
+  const roll={roller:'Item.Glass',skillName:light.name,skillId:light.id,flawTags:[{kind:'Damage',name:'Fire'}],
+    effects:[],tableOutcome:'Success'}
+  for (const scope of ['local','shared','private','explicit']){
+    glass.entity.skills=scope==='local'||scope==='explicit'?[light,other]:[light]
+    if(scope==='explicit')for(const trigger of debt.tags)trigger.whenTarget={kind:'Damage'}
+    const doc={...itemSource(glass,1),actor,id:'glass',documentName:'Item',uuid:roll.roller,isOwner:true}
+    actor.items=[doc]
+    if(scope==='shared'||scope==='private')actor.items.push({...itemSource({...other,
+      tags:scope==='shared'?[tag('unique.shared-only')]:[]},2),actor,id:'other'})
+    globalThis.fromUuidSync=uuid=>uuid===doc.uuid?doc:null
+    roll.flawUses=await snapshotUses(doc,roll)
+    const events=await matchingFlawEvents({id:scope},roll,[],true)
+    assert.equal(events.length,scope==='explicit'||scope==='private'?2:0,scope)
   }
 })

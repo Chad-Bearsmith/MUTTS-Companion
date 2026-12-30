@@ -1,3 +1,5 @@
+import { EntryContext } from './entry-context'
+import { librarySkills } from '../domain/saved-entries'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import { summonBinding } from '@mutts/core/library/summon-flaws'
 import { refreshWhenNames } from '@mutts/core/library/official-rules'
@@ -73,6 +75,12 @@ function selectFunction(skill: Skill, kind: SkillFunction): Skill {
   return kind === 'Passive'
     ? { ...common, function: kind, magnitude: null, remainder: null }
     : { ...common, function: kind, total: skill.function === 'Passive' ? null : skill.total }
+}
+
+function linkedFlaws(flaws: Flaw[], skills: Skill[]) {
+  if (!flaws.some(f => f.tags.some(t => t.whenTarget?.id))) return flaws
+  const copy = structuredClone(flaws)
+  return refreshWhenNames(skills, copy) ? copy : flaws
 }
 
 function updateEntry<T extends { id: string }>(entries: T[], entry: T): T[] {
@@ -403,6 +411,7 @@ function FlawFields({ editRow, subordinate, standalone, flaw, sheet, focused, on
   const [showCost,setShowCost]=useState(false)
   const Container = focused ? 'section' : 'details'
   const Heading = focused ? 'header' : 'summary'
+  const {bindings} = useContext(TagLibrariesContext)
   const cost = flawCost(coreReference, flaw)
   const magnitude = sheetFlawMagnitude(flaw, cost, sheet, 'display')
   const tags = orderedTags(flaw.tags, ['Flaw'])
@@ -426,7 +435,7 @@ function FlawFields({ editRow, subordinate, standalone, flaw, sheet, focused, on
   views['tags-divider'] = views['review-divider'] = views['remove-divider'] = () => <hr className="sheet-divider" />
   views.review = () => <>
     <BuildCostPreview open={showCost} cost={cost} tags={flaw.bane ? [...tags, flaw.bane] : tags} />
-    <BuildWarnings warnings={flawWarnings(coreReference, flaw, sheet.skills, subordinate)} />
+    <BuildWarnings warnings={flawWarnings(coreReference, flaw, bindings.skills, subordinate)} />
   </>
   return (
     <div className="build-entry"><Container id={"build-flaw-" + flaw.id} className="sheet-item ledger-entry flaw-editor" {...draftEvents}>
@@ -570,7 +579,9 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
 
   const token = foundryTokenSettings(sheet)
   const state = entityPlay(draftPlay ?? emptyPlay(), independent?.id)
-  const bindingSkills = independent ? availableSkills(sheet.skills, independent) : skills
+  const library = useContext(EntryContext)
+  const parents = libraryEntry ? librarySkills(library?.saved ?? [],base.id) : sheet.skills
+  const bindingSkills = independent ? availableSkills(parents, independent) : libraryEntry ? [...skills,...parents] : skills
   const bindings = {
     skills: bindingSkills, tags: [...bindingSkills.flatMap((skill) => skill.tags), ...flaws.flatMap(({ tags, bane }) => bane ? [...tags, bane] : tags)],
     effects: state.effects, hasStamina: !independent,
@@ -604,12 +615,19 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
 
   function updateSkills(next: Skill[]) {
     if (!conflict) setError('')
-    const updated=flaws.some(f=>f.tags.some(t=>t.whenTarget?.id)) ? structuredClone(flaws) : flaws
-    const renamed=updated!==flaws && refreshWhenNames(next,updated)
     if (!entity) {
-      setSheet({ ...sheet, skills: next, flaws:renamed?updated:flaws })
+      const names = new Map(skills.map(s => [s.id,s.name]))
+      const renamed = new Set(next.filter(s => names.has(s.id) && names.get(s.id) !== s.name).map(s => s.id))
+      const refreshed = !renamed.size ? next : next.map(skill => {
+        if (skill.function !== 'Independent' || !skill.entity) return skill
+        const before = skill.entity.flaws
+        if (!before.some(f => f.tags.some(t => t.whenTarget?.id && renamed.has(t.whenTarget.id)))) return skill
+        const after = linkedFlaws(before, availableSkills(next,skill))
+        return before === after ? skill : {...skill, entity:{...skill.entity, flaws:after}}
+      })
+      setSheet({ ...sheet, skills:refreshed, flaws:linkedFlaws(flaws,next) })
     } else if (next.every((skill): skill is SubordinateSkill => skill.function !== 'Independent')) {
-      updateEntity({ ...entity, skills: next, flaws:renamed?updated:flaws })
+      updateEntity({ ...entity, skills:next, flaws:linkedFlaws(flaws,next) })
     }
   }
 
@@ -688,7 +706,7 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
 
     const originalIndependent = original.skills.find(skill => skill.id === independentId && skill.function === 'Independent')
     const previousBuild = originalIndependent?.function === 'Independent' ? originalIndependent.entity : original
-    const duplicate = newDuplicateTag(skills, previousBuild?.skills ?? []) ?? newDuplicateTag(flaws, previousBuild?.flaws ?? [], skills)
+    const duplicate = newDuplicateTag(skills, previousBuild?.skills ?? []) ?? newDuplicateTag(flaws, previousBuild?.flaws ?? [], bindingSkills)
     if (duplicate) {
       setError(duplicate)
       return false
@@ -868,7 +886,7 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
             const entries = [...copy.skills,...copy.flaws]
             for (const entry of entries) {
               const entity = 'function' in entry && entry.function === 'Independent' ? entry.entity : undefined
-              const duplicate = newDuplicateTag([entry, ...entity?.skills ?? [], ...entity?.flaws ?? []], [], [...skills, ...copy.skills])
+              const duplicate = newDuplicateTag([entry, ...entity?.skills ?? [], ...entity?.flaws ?? []], [], [...bindingSkills, ...copy.skills])
               if (duplicate) throw new Error(duplicate)
             }
             for (const entry of copy[kind]) if (listKey) entry.layoutList = listKey

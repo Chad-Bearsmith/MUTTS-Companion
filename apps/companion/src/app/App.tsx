@@ -210,7 +210,7 @@ export function App() {
     const next = await trackSave(()=>changeEntry(base.id,base.revision,entry))
     if (!next) throw new Error('Could not save the entry.')
     setSavedEntries(current=>current.map(row=>row.id===next.id?next:row))
-    return editorRecord(next)
+    return editorRecord(next,savedEntries)
   }
 
   async function add(name: string) {
@@ -376,7 +376,7 @@ export function App() {
             <a className="back-link" href={editingChildren?entryPage+'/'+saved.id:entryPage}>← {editingChildren?saved.name:libraryName+'s'}</a>
             {!editingChildren && <h1>{libraryName} Editor</h1>}
             <BuildLoadBoundary key={hash} updateBlockReason={updateBlockReason}><Suspense fallback={<p role="status">Opening Editor…</p>}>
-              <BuildSheet libraryEntry entryActions={<footer className="sheet-footer"><EntryActions row={saved} dirty={sheetDirty} onAction={entryAction}/></footer>} path={entryPage+'/'+saved.id} character={editorRecord(saved)}
+              <BuildSheet libraryEntry entryActions={<footer className="sheet-footer"><EntryActions row={saved} dirty={sheetDirty} onAction={entryAction}/></footer>} path={entryPage+'/'+saved.id} character={editorRecord(saved,savedEntries)}
                 independentId={editingChildren?saved.id:undefined} entryId={editingChildren?undefined:saved.id}
                 onIdentity={editIdentity} onFinish={finishSession} onSave={saveEntry} onDirtyChange={onDirtyChange}
                 flushBuildRef={flushBuildRef} doneHref={editingChildren?entryPage+'/'+saved.id:entryPage}
@@ -384,7 +384,7 @@ export function App() {
                   const rows=await listEntries()
                   setSavedEntries(rows)
                   const fresh=rows.find(row=>row.id===base.id)
-                  return fresh && editorRecord(fresh)
+                  return fresh && editorRecord(fresh,rows)
                 }} onNavigate={navigate} />
             </Suspense></BuildLoadBoundary>
           </div> : <p role="status">This entry could not be found. <a href={entryPage}>Return to {libraryName}s</a></p>

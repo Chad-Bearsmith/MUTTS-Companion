@@ -90,11 +90,26 @@ export function worldEntries() {
   return entries
 }
 
+// World Items can supply choices without becoming part of the edited build.
+// A duplicated portable ID cannot identify a particular sibling.
+export function worldBindingSkills(item) {
+  if (item.pack || item.actor) return []
+  const byId = new Map()
+  for (const sibling of globalThis.game?.items?.values() ?? []) {
+    if (sibling === item || sibling.type !== 'skill' || !readable(sibling)) continue
+    try {
+      const {entry} = readItem(sibling)
+      byId.set(entry.id, byId.has(entry.id) ? null : entry)
+    } catch { /* Ignore unavailable or malformed builds. */ }
+  }
+  return [...byId.values()].filter(Boolean)
+}
+
 function destination(app) {
   if (!app) return worldEntries()
   if (app.document.items) return entriesOf(app.document.items)
   const independent = readItem(app.document).entry
-  const parent = skillsOf(entriesOf(app.document.actor?.items ?? []))
+  const parent = app.document.actor ? skillsOf(entriesOf(app.document.actor.items)) : worldBindingSkills(app.document)
   return [...availableSkills(parent, independent), ...(independent.entity?.flaws ?? [])]
 }
 
@@ -235,7 +250,8 @@ export function builderExchange(app, parent, entry, child) {
   const tools = el('div')
   tools.className = 'item-tools'
   const open = save => {
-    const siblings = child ? app.draft.entity.skills : skillsOf(entriesOf(item.actor?.items ?? globalThis.game.items.filter(i => i.isOwner)))
+    const skills = item.actor ? skillsOf(entriesOf(item.actor.items)) : worldBindingSkills(item)
+    const siblings = child ? availableSkills(skills, app.draft) : skills
     exportDialog(entry, siblings, item.actor?.name ?? 'Items Directory', save)
   }
   if (item.actor && canCreate()) {

@@ -62,14 +62,14 @@ export function whenIssue(value:string,choices:WhenChoice[],target?:Binding) {
   return ''
 }
 
-export function canMatchWhen(tag:ManualTag,skills:readonly Skill[]) {
+export function canMatchWhen(tag:ManualTag,skills:readonly Skill[],stamina=true) {
   if(summonBinding(tag.reference?.definitionId))return !!boundSummon(tag,skills)
   if(!whenBinding(tag.reference?.definitionId))return true
   const value=tag.variables.find(v=>v.name==='X')?.value??''
   if(!value.trim())return false
   if(tag.whenTarget?.kind==='Skill')return true
   if(incompleteWhen(value))return false
-  return !!tag.whenTarget || !skills.some(s=>same(s.name,value)) || !whenIssue(value,whenChoices(skills,true))
+  return !!tag.whenTarget || !skills.some(s=>same(s.name,value)) || !whenIssue(value,whenChoices(skills,stamina))
 }
 
 export type FlawRoll = {summoned?:boolean; skillName?:string; skillId?:string; name?:string; flawSkillTags?:string[];

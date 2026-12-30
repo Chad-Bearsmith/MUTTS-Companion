@@ -1,3 +1,5 @@
+import {buildChoices,buildSelection,selectionLeaves} from '@mutts/core/library/library-selection'
+import {editorRecord,entryRecord} from '../src/domain/saved-entries.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {emptySheet, emptyIndependentBuild, type Flaw, type IndependentSkill} from '@mutts/core/domain/sheet'
@@ -8,7 +10,7 @@ import {earnedFlawBP} from '@mutts/core/library/build-profile'
 import {flawWarnings} from '@mutts/core/library/build-warnings'
 import {flawCost} from '@mutts/core/library/build-cost'
 import {createBackup,parseBackup} from '@mutts/core/domain/backup'
-import {copyEntries,itemWarnings} from '@mutts/core/library/item-exchange'
+import {copyEntries,itemFile,itemWarnings} from '@mutts/core/library/item-exchange'
 import {summonFlawChanges,summonIncrease} from '@mutts/core/library/play-flaws'
 import {withSummons} from '@mutts/core/library/summon-flaws'
 import {newDuplicateTag} from '../src/app/build-tag-duplicates.ts'
@@ -179,5 +181,75 @@ test('Summon receipts retain their rule after Tag edits, deletion and a backup r
     const legacy={...event,signature:undefined}
     assert.equal(summonIncrease(legacy,sheet),'Accumulated +7')
     assert.equal(summonIncrease({...legacy,source:'Summon Prism 1',trigger:'7 When Summon Prism 1'},sheet),undefined)
+  }
+})
+
+test('Full backups preserve omitted sibling IDs and isolate pairs from sheets sharing IDs',()=>{
+  const person=example(), [glass]=prisms()
+  const light={name:'Only Light',id:id(),function:'Action' as const,total:55,buildPoints:null,description:'',tags:[tag('unique.shared-only')]}
+  glass.entity!.flaws=[debt({...tag('flaw.n-when-x',{X:light.name,N:'6'}),whenTarget:{kind:'Skill',id:light.id}})]
+  person.sheet.skills=[glass,light]
+  const backup=createBackup([person,{...person,id:id(),name:'Copy'}])
+  const leaves=selectionLeaves(buildChoices(JSON.stringify(backup),false,id).nodes)
+  const pick=(rows:typeof leaves)=>buildSelection(leaves,new Set(rows.map(r=>r.id)),[light])
+  const singles=pick(leaves.filter(r=>r.name===glass.name))
+  assert.equal(singles.entries.length,2)
+  for(const entry of singles.entries)assert.deepEqual(itemWarnings(entry,singles.available).filter(w=>w.includes('missing Skill')),[])
+  for(const skill of copyEntries(singles.entries,id).skills){
+    assert.ok(skill.function==='Independent')
+    assert.equal(skill.entity!.flaws[0].tags[0].whenTarget?.id,light.id)
+  }
+  const all=copyEntries(pick(leaves).entries,id).skills
+  const links=all.flatMap(s=>s.function==='Independent'?[s.entity!.flaws[0].tags[0].whenTarget?.id]:[])
+  assert.equal(new Set(links).size,2)
+  assert.deepEqual(links,all.filter(s=>s.name===light.name).map(s=>s.id))
+  assert.ok(!links.includes(light.id))
+})
+
+test('Standalone and repeat imports use the selected Summon or the original when omitted',()=>{
+  const [prism]=prisms()
+  const flaw=debt(...['when','while'].map(kind=>({...tag('flaw.n-'+kind+'-summon-x',{X:prism.name,N:'5'}),
+    whenTarget:{kind:'Skill' as const,id:prism.id}})))
+  const saved=entryRecord({entry:flaw}),renamed={...prism,name:'Bright Prism'}
+  const editor=editorRecord(saved,[saved,entryRecord({entry:renamed})])
+  assert.ok(editor.sheet)
+  assert.equal(editor.sheet.skills.length,0)
+  const x=(f:Flaw)=>f.tags.map(t=>t.variables.find(v=>v.name==='X')?.value)
+  assert.deepEqual(x(editor.sheet.flaws[0]),[renamed.name,renamed.name])
+  assert.deepEqual(x(flaw),[prism.name,prism.name])
+  for(const file of [itemFile([prism,flaw]),createBackup([],undefined,[],[],[{entry:prism},{entry:flaw}])]){
+    const leaves=selectionLeaves(buildChoices(JSON.stringify(file),false,id).nodes)
+    for(const both of [true,false,true]){
+      const ids=new Set(leaves.filter(r=>both || r.name===flaw.name).map(r=>r.id))
+      const {entries,available}=buildSelection(leaves,ids,[prism,flaw])
+      const incoming=entries.find(e=>e.name===flaw.name)!
+      assert.ok(!itemWarnings(incoming,available).some(w=>w.includes('missing or ambiguous')))
+      if(!both)assert.ok(itemWarnings(incoming,[]).some(w=>w.includes('missing or ambiguous')))
+      const copy=copyEntries(entries,id)
+      const expected=both?copy.skills[0].id:prism.id
+      assert.equal(expected!==prism.id,both)
+      assert.deepEqual(copy.flaws[0].tags.map(t=>t.whenTarget?.id),[expected,expected])
+    }
+  }
+})
+
+test('Direct Independent Flaws check local and shared choices at use and before queuing outcomes',()=>{
+  for(const scope of ['local','private','shared','explicit','duplicate'])for(const suffix of ['','-success','-failure']){
+    const sheet=emptySheet(),[glass]=prisms()
+    const light={name:'Light',id:id(),function:'Action' as const,total:55,description:'',buildPoints:null,tags:[tag('effect.attack'),tag('damage.fire')]}
+    const fire={...light,name:scope==='duplicate'?'Light':'Fire',id:id(),tags:scope==='shared'?[tag('unique.shared-only')]:[]}
+    sheet.skills=[glass]
+    glass.entity!.skills=[light]
+    if(scope==='private'||scope==='shared')sheet.skills.push(fire)
+    else glass.entity!.skills.push(fire)
+    const trigger=tag('flaw.n-when-x'+suffix,{N:'6',X:fire.name})
+    if(scope==='explicit')trigger.whenTarget={kind:'Damage'}
+    glass.entity!.flaws=[debt(trigger)]
+    const use=id(),state=resolveCorePlay(emptyPlay(),sheet).independent[0].state
+    const rolled=useFlaws(sheet,state,glass.id,light,'success',use)
+    const expected=scope==='explicit'||scope==='private'?1:0
+    assert.equal(rolled.flawEvents?.length??0,expected,scope+suffix)
+    const settled=settleRollFlaws(rolled,use,suffix==='-failure'?'failure':'success')
+    assert.equal(settled.flawEvents?.length??0,expected)
   }
 })

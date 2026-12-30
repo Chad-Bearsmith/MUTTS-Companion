@@ -1,7 +1,7 @@
 import { parseBackupData, type BackupEntry } from '../domain/backup.ts'
 import type { LibraryFolder } from '../domain/library-folders.ts'
 import { isEnemy } from '../domain/sheet-type.ts'
-import { importItems, isSkillEntry, itemSummary, parseItems, type BuildEntry } from './item-exchange.ts'
+import { importItems, isSkillEntry, itemSummary, parseItems, remapLibraryBindings, type BuildEntry } from './item-exchange.ts'
 
 export interface LibraryRow extends Choice {
   tab: string
@@ -17,6 +17,7 @@ export interface Choice {
   folder?: boolean
   file?: string
   entry?: BuildEntry
+  originalSkillId?: string
   description?: string
   points?: string
   build?: string[]
@@ -158,6 +159,7 @@ function savedRows(saved: BackupEntry[], subordinate: boolean, nextId?:()=>strin
   return saved.map(({entry,placement})=>{
     const isSkill = isSkillEntry(entry)
     return {...entryChoice(isSkill ? skills[skill++] : flaws[flaw++],subordinate),
+      ...(isSkill && nextId && {originalSkillId:entry.id}),
       tab:isSkill?'skills':'flaws', order:placement?.order ?? Number.MAX_SAFE_INTEGER,
       folderId:placement?.folderId ?? null}
   })
@@ -181,13 +183,46 @@ export function buildChoices(source: string, subordinate: boolean, nextId: ()=>s
   for (const {id,name,sheet,placement} of backup.characters) {
     if (!sheet.skills.length && !sheet.flaws.length) continue
     const {skills,flaws} = importItems([...sheet.skills,...sheet.flaws],nextId)
+    const children=looseChoices([...skills,...flaws],subordinate)
+    const original=new Map(skills.map((s,i)=>[s.id,sheet.skills[i].id]))
+    for(const leaf of selectionLeaves(children))if(original.has(leaf.id))leaf.originalSkillId=original.get(leaf.id)
     rows.push({id,name,actor:true,tab:isEnemy(sheet.sheetType)?'enemy':'character',
       order:placement?.order ?? Number.MAX_SAFE_INTEGER,folderId:placement?.folderId ?? null,
-      children:looseChoices([...skills,...flaws],subordinate).map(group=>({...group,id:id+'/'+group.id}))})
+      children:children.map(group=>({...group,id:id+'/'+group.id}))})
   }
   if (!rows.length) throw new Error('This file has no Skills or Flaws.')
   const preselect = !backup.folders?.length && backup.characters.length+saved.length+(backup.environmentalZones?.length ?? 0)===1
   return {nodes:buildTree(rows,backup.folders ?? []),preselect}
+}
+
+// A backup can contain several sheets with the same portable IDs. Keep
+// selected entries in their separate picker scopes until copyEntries runs.
+// Unselected Skills must still be addressable by their original ID.
+export function buildSelection(leaves: readonly Choice[], ids: ReadonlySet<string>, existing: readonly BuildEntry[]) {
+  const destination = existing.filter(isSkillEntry)
+  const names = new Map(destination.map(s => [s.id,s.name]))
+  const external = new Map<string, {id:string; name:string}>()
+  for (const row of leaves) {
+    if (!row.originalSkillId || ids.has(row.id)) continue
+    const id = row.originalSkillId
+    external.set(row.id, {id, name:names.get(id) ?? row.name})
+  }
+  const selected = new Map<string,BuildEntry>()
+  for (const row of leaves) {
+    if (!row.entry || !ids.has(row.id)) continue
+    const entry: BuildEntry = external.size ? JSON.parse(JSON.stringify(row.entry)) : row.entry
+    if (external.size) remapLibraryBindings(entry, external)
+    selected.set(row.id, entry)
+  }
+  const entries = [...selected.values()]
+  const incoming = entries.filter(isSkillEntry)
+  const copied = new Set(incoming.map(s => s.id))
+  // Item files may be imported back onto their source sheet. The preview
+  // must resolve a selected ID to the incoming Skill alone, while still
+  // checking name-only references against both. Never persist preview IDs.
+  const available = destination.map(s => copied.has(s.id) ? {...s,id:'existing/'+s.id} : s)
+  available.push(...incoming)
+  return {selected,entries,available}
 }
 
 export function entryChoice(entry: BuildEntry, subordinate=false): Choice {

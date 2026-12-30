@@ -37,8 +37,16 @@ export function refreshEntry(record: SavedEntry) {
 }
 
 // Adapt one definition to the existing Build editor. No Actor or play state is saved.
-export function editorRecord({id,name,revision,entry}: SavedEntry): Character {
-  return {id,name,revision,createdAt:'',updatedAt:'',sheet:entrySheet(entry)}
+export function librarySkills(library: readonly SavedEntry[], exclude: string) {
+  return library.filter(row => row.id !== exclude).map(row => row.entry).filter(isSkillEntry)
+}
+
+export function editorRecord({id,name,revision,entry}: SavedEntry, library: readonly SavedEntry[] = []): Character {
+  // A standalone editor can look up a sibling without saving that sibling
+  // into its own build or mutating the library's stored snapshot.
+  const sheet = entrySheet(structuredClone(entry))
+  if (library.length) refreshSheetRules(sheet, librarySkills(library,id))
+  return {id,name,revision,createdAt:'',updatedAt:'',sheet}
 }
 
 export function entryDetails(entry: BuildEntry) {

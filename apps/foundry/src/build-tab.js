@@ -12,11 +12,14 @@ function pool(name,spent,cap) {
 function selector(label,path,choices,current) {
   return {label,path,options:choices.map(value=>({value,text:value || 'No package selected',selected:value===(current ?? '')}))}
 }
-function overview(heading,editable,cards,state,skills,pools,extra) {
+function pendingMarks(state,skills) {
+  const names=new Map(skills.map(s=>[s.id,s.name]))
+  return state.improvement.filter(m=>m.status==='pending').map(m=>({...m,name:names.get(m.skillId) ?? m.name}))
+}
+function overview(heading,editable,cards,skills,pools,extra) {
   const flawCount=cards.filter(c=>c.flaw).length
   const functions=extra.independent ? skillFunctions.filter(fn=>fn!=='Independent') : skillFunctions
-  return {heading,editable,cards,skills,pools,functions,flawCount,skillCount:cards.length-flawCount,
-    pending:alphabetical(state.improvement.filter(m=>m.status==='pending')),...extra}
+  return {heading,editable,cards,skills,pools,functions,flawCount,skillCount:cards.length-flawCount,...extra}
 }
 export function actorBuild(view,editable) {
   const {sheet,play}=view.record
@@ -40,26 +43,26 @@ export function actorBuild(view,editable) {
     }
   ] : []
   const status=universalStatus(play.root.improvement)
-  const pending=play.root.improvement.filter(m=>m.status==='pending' && !isUniversalId(m.skillId))
+  const pending=pendingMarks(play.root,sheet.skills).filter(m=>!isUniversalId(m.skillId))
   if(status==='pending')pending.push({name:universalRow.label})
   const skills=view.universals.map(stat=>{
     return {...stat,rollId:stat.id,icon:stat.id,path:'sheet.'+stat.id+'.buildPoints',bp:sheet[stat.id].buildPoints,
       showImprovement,trackImprovement:showImprovement && editable && status!=='resolved',checked:Boolean(status),resolved:status==='resolved'}
   })
-  return overview(view.kind+' Build',editable,view.cards,play.root,skills,pools,{pending:alphabetical(pending),showImprovement,selectors,over:b?.overBudget,
+  return overview(view.kind+' Build',editable,view.cards,skills,pools,{pending:alphabetical(pending),showImprovement,selectors,over:b?.overBudget,
     character:view.kind==='Character',creationComplete:view.kind==='Character' && sheet.creationComplete===true,packageName:sheet.creationPackage ?? 'No Package Selected'})
 }
 
 export function independentBuild(entry,health,parentCard,cards,state,editable) {
   const entity = entry.entity ?? emptyIndependentBuild()
   const {skillBP, flawPoints} = independentInvestments(entity)
-  return overview('Independent Build',editable,cards,state,[{...parentCard,...health,rollId:health.id,id:entry.id,markName:entry.name,icon:'health',
+  return overview('Independent Build',editable,cards,[{...parentCard,...health,rollId:health.id,id:entry.id,markName:entry.name,icon:'health',
     path:'entry.buildPoints',bp:entry.buildPoints}],[
     {name:'Subordinate Skills',left:skillBP,caption:'BP invested'},
     {name:'Flaw Points',left:flawPoints,caption:'FP invested'},
     {name:'Creation Flaw BP',left:entity.flawAllowance ?? '—',caption:'BP',
       path:'entry.entity.flawAllowance',inputValue:entity.flawAllowance ?? ''},
-  ],{showImprovement:parentCard.showImprovement,independent:true,pending:alphabetical([...(parentCard.marked ? [{skillId:entry.id,name:entry.name}] : []),...state.improvement.filter(m=>m.status==='pending')])})
+  ],{showImprovement:parentCard.showImprovement,independent:true,pending:alphabetical([...(parentCard.marked ? [{skillId:entry.id,name:entry.name}] : []),...pendingMarks(state,entity.skills)])})
 }
 
 // Keep rapid edits in order and patch only the chosen path on the latest portable record.

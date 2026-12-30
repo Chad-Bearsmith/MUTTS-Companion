@@ -1,4 +1,4 @@
-import {activeFlaw,outcomeTrigger,summonFlawChanges,summonReceipt} from '@mutts/core/library/play-flaws'
+import {activeFlaw,flawScopes,outcomeTrigger,summonFlawChanges,summonReceipt} from '@mutts/core/library/play-flaws'
 import {playableFlawTags} from '@mutts/core/library/summon-flaws'
 // Flaw Tags → N On / N When. Capture eligibility before changes to resources or effects.
 import {canMatchWhen} from '@mutts/core/library/flaw-events'
@@ -9,22 +9,20 @@ import {receiptInfo} from './card-row.js'
 import {button,choose,el} from './controls.js'
 import {tagId} from './declarations.js'
 import {currentScope,storedState} from './play.js'
-import {readItem} from './exchange.ts'
 import {commitReceipt,stableId} from './card-receipt.js'
 import {effectOperations} from './cleanup.js'
 import {portableSources} from './conditions.js'
 
 function options(doc,activeOnly=true,atUse=false){
   if(doc?.type==='environment')return []
-  const {state,record}=currentScope(doc)
-  const flaws=[...record.sheet.flaws,...(doc.documentName==='Item'?readItem(doc).entry.entity?.flaws??[]:[])]
-  return flaws.flatMap(flaw=>{
+  const {state,record,independent}=currentScope(doc)
+  return flawScopes(record.sheet,independent?.id).flatMap(({flaw,skills,stamina})=>{
     const source=state.effects.find(e=>e.id==='auto:'+flaw.id+'/'+flaw.bane?.id)
     if(!source)return []
-    return playableFlawTags(flaw,record.sheet.skills).filter(t=>/^flaw\.n-(on|when)-/.test(tagId(t))).flatMap(tag=>{
+    return playableFlawTags(flaw,skills).filter(t=>/^flaw\.n-(on|when)-/.test(tagId(t))).flatMap(tag=>{
       if(doc.documentName==='Item' && tagId(tag).startsWith('flaw.n-when-summon'))return []
       if(activeOnly && !activeFlaw(source) && !(atUse && outcomeTrigger(tagId(tag))))return []
-      if(activeOnly && !canMatchWhen(tag,record.sheet.skills))return []
+      if(activeOnly && !canMatchWhen(tag,skills,stamina))return []
       const n=Number(tagVariableValue(tag,'N'))
       return Number.isSafeInteger(n)&&n>0?[{flaw,tag,n,source}]:[]
     })
