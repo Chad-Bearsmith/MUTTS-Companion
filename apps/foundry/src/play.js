@@ -6,7 +6,7 @@ import {linkedRolls} from './reaction-events.js'
 import {reactionControls,registerResponses,waitingResponse,requireResponses} from './responses.js'
 import { isUniversalId, markUniversals, universalStatus } from '@mutts/core/library/universal-improvement'
 import { lostRewards } from '@mutts/core/library/rewards'
-import { availableSkills } from '@mutts/core/library/shared-skills'
+import { availableSkills, isSharedSkill } from '@mutts/core/library/shared-skills'
 import { activationGroups } from '@mutts/core/library/activation'
 import { activationPrompt } from './activation.js'
 import {flawEvents,effectReview} from './flaw-events.js'
@@ -200,11 +200,19 @@ export function conditionGroups(effects) {
   }))
 }
 
-export async function setImprovement(doc,skill,status) {
+export async function setImprovement(doc,skill,status,shared=false) {
   requireOwner(doc)
   if((doc.actor ?? doc).type==='enemy')return
   const stored = JSON.parse(doc.system.portable)
   const state = storedState(doc,stored)
+  if(shared){
+    const current=gameplayBackup(doc).characters[0].sheet.skills.find(s=>s.id===skill.id)
+    if(!current || !isSharedSkill(current) || current.function==='Passive' ||
+        current.tags.some(t=>findLinkedTag(reference,t)?.id.endsWith('.no-improvement')) ||
+        state.improvement.some(m=>m.skillId===skill.id && m.status==='resolved'))
+      throw new Error('This shared Skill is no longer available for Improvement.')
+    skill=current
+  }
   if(doc.documentName==='Actor' && isUniversalId(skill.id)){
     if(universalStatus(state.improvement)==='resolved')return
     state.improvement=markUniversals(state.improvement,status==='pending')

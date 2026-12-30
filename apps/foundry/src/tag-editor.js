@@ -1,4 +1,4 @@
-import { inheritanceTag, summonBinding, summonConflict } from '@mutts/core/library/summon-flaws'
+import { inheritedFlaw, inheritanceTag, summonBinding, summonConflict } from '@mutts/core/library/summon-flaws'
 import {whenBinding,whenChoices,whenHelp,whenIssue,whenValue,selectWhen} from '@mutts/core/library/flaw-events'
 import { canApproveTagCost, editableTagCost, tagNeedsValue, referencesChild } from '@mutts/core/library/build-cost'
 import {buildTagChoice} from '@mutts/core/library/build-tag-choices'
@@ -26,7 +26,8 @@ function sortedDefinitions(options, categories) {
   return sortedTags(options, categories, option => option.def.label, option => option.def.category)
 }
 
-export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=false,skills=[],stamina=true) {
+export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=false,available=[],stamina=true,parentSkills=available) {
+  let skills = available
   const categories = categoryOrder[entry.function] ?? ['Flaw','Bane']
   const catalog = sortedDefinitions(definitions.filter(({def}) => canUseTagDefinition(def,categories,entry.function)), categories)
   const unit = entry.function ? 'BP' : 'FP'
@@ -351,6 +352,8 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
     }))
   }
   function rebuild(){
+    // Re-evaluate after adding or removing inheritance while the editor is open.
+    skills = !entry.function && !subordinate && inheritedFlaw(entry) ? parentSkills : available
     rows.clear();approvalFields.clear();heading.replaceChildren(title);content.replaceChildren()
     title.textContent='Selected Tags'
     selected()

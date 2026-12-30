@@ -1,3 +1,4 @@
+import { useFlawNotices } from './FlawEvents'
 import {Reactions} from './Reactions'
 import {TrackedTurn} from './TrackedTurn'
 import {joinOnce,prepareHosted} from '../storage/combat-return'
@@ -91,6 +92,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
   const inviteCode = id.split('~')[0]
   const [offline,setOffline]=useState<string[]>([])
   const [rawView, setView] = useState<View | null>(null)
+  useFlawNotices(rawView && (rawView.gm ? rawView.actors : rawView.actors.filter(a => rawView.owned.includes(a.id))))
   const view=rawView?.zones ? {...rawView,actors:rawView.actors.map(a=>projectedActor(a,rawView.zones!))} : rawView
   const latest = useRef<View | null>(null)
   const ended = useRef(false)

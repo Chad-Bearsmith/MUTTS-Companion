@@ -1,9 +1,9 @@
-import { inheritanceIssue, summonWarnings } from './summon-flaws.ts'
+import { inheritanceIssue, inheritedFlaw, summonRules, summonWarnings } from './summon-flaws.ts'
 import { repeatedModifier } from './build-cost.ts'
 import {incompleteBinding} from './when-variables.ts'
 import { bareName } from '../domain/bound-name.ts'
 import { categoryOrder, modifierFunctions } from '../domain/sheet.ts'
-import type { Flaw, ManualTag, Skill, SkillFunction, TagCategory } from '../domain/sheet.ts'
+import type { CharacterSheet, Flaw, ManualTag, Skill, SkillFunction, TagCategory } from '../domain/sheet.ts'
 import { incompatibleTags, requiredTags, woundConflicts } from './core-build-rules.ts'
 import { findLinkedTag, isPublishedCore, hasTagBinding, tagVariableValue } from './reference.ts'
 import type { ReferencePack, ReferenceTag } from './reference.ts'
@@ -240,4 +240,23 @@ export function flawWarnings(pack: ReferencePack, flaw: Flaw, skills?: readonly 
     for (const warning of summonWarnings(flaw, skills)) warnings.add(warning)
   }
   return [...warnings]
+}
+
+// Full-sheet imports keep the original entries so an older build can be repaired.
+export function sheetFlawWarnings(pack: ReferencePack, sheet: Pick<CharacterSheet, 'skills' | 'flaws'>) {
+  const messages = new Set<string>()
+  function check(flaws: readonly Flaw[], skills: readonly Skill[], parent?: string) {
+    for (const flaw of flaws) {
+      if (!inheritedFlaw(flaw) && !flaw.tags.some(t => summonRules.includes(t.reference?.definitionId ?? ''))) continue
+      for (const warning of flawWarnings(pack, flaw, skills, parent !== undefined)) {
+        messages.add([parent, flaw.name, warning].filter(Boolean).join(' · '))
+      }
+    }
+  }
+  check(sheet.flaws, sheet.skills)
+  for (const skill of sheet.skills) {
+    if (skill.function === 'Independent' && skill.entity)
+      check(skill.entity.flaws, skill.entity.skills, skill.name)
+  }
+  return [...messages]
 }

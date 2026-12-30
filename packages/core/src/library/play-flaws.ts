@@ -11,6 +11,12 @@ import { canMatchWhen } from './flaw-events.ts'
 import { findLinkedTag, tagVariableValue } from './reference.ts'
 import { coreReference } from './official-rules.ts'
 
+// A Summon's temporary bonus may already be present when the event is recorded.
+// Only the accumulated increase belongs to a When Summon receipt.
+export function summonReceipt(rule: string | undefined, amount: number) {
+  if (rule === 'flaw.n-when-summon' || rule === 'flaw.n-when-summon-x') return 'Accumulated +' + amount
+}
+
 export function activeFlaw(bane: Effect) {
   return bane.active && bane.eligibility !== 'inactive' &&
     (bane.eligibility !== 'table' || !!bane.conditionConfirmed)

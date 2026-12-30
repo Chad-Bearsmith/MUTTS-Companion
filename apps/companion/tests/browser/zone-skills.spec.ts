@@ -258,6 +258,7 @@ test('Detached Summons · choose Move or Redeploy on a phone and preview paid St
   await button('Destination 1').click()
   await expect(page.getByRole('dialog').getByText(/^Prism Debt/)).toHaveText(['Prism Debt · 0 → 12'])
   await button('Summon').click()
+  await expect(page.locator('.play-notice')).toContainText('Mara · Prism Debt · Accumulated +7')
   await button('Prism, ally, Zone 1').click()
   await button('Destination 5').click()
   await expect(button('Move')).toHaveCount(0)
@@ -277,8 +278,32 @@ test('Detached Summons · choose Move or Redeploy on a phone and preview paid St
   await page.getByRole('article',{name:'Mara',exact:true}).getByRole('link').click()
   await page.getByRole('link',{name:'Flaws',exact:true}).click()
   await page.locator('.entry-title').filter({hasText:'Prism Debt'}).click()
+  const history=page.getByRole('region',{name:'Flaw Events'})
+  await expect(history.locator('details details > summary')).toHaveText([/Prism Debt .* Accumulated \+7/,/Prism Debt .* Accumulated \+7/])
+  await expect(history).not.toContainText('Static Magnitude')
   const modifiers=page.locator('.skill-modifiers:visible')
   await expect(modifiers.locator('p')).toHaveText(['Base 0','Accumulated +14','Deployed Summons +5','Adjusted 19'])
   expect(await modifiers.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true)
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
+test('Full JSON preview identifies inherited and repeated Summon Tags and still allows repair',async ({page})=>{
+  const record=example()
+  const glass=emptyIndependentBuild()
+  glass.flaws=[{id:crypto.randomUUID(),name:'Bad Child',description:'',magnitude:5,flawPoints:65,
+    bane:tag('flaw-bane.hinder-initiative'),tags:[tag('flaw.inherited-only')]}]
+  record.sheet.skills=['Glass','Wisp'].map((name,i)=>({id:crypto.randomUUID(),name,description:'',function:'Independent',total:20,
+    buildPoints:null,tags:[tag('independent.summon')],entity:i?emptyIndependentBuild():glass}))
+  const bound=tag('flaw.n-when-summon-x',{N:'5',X:'Glass'})
+  bound.whenTarget={kind:'Skill',id:record.sheet.skills[0].id}
+  record.sheet.flaws=[{id:crypto.randomUUID(),name:'Two Echoes',description:'',magnitude:5,flawPoints:65,
+    bane:tag('flaw-bane.hinder-initiative'),tags:[bound,tag('flaw.n-when-summon-x',{N:'6',X:'Glass'})]}]
+  await page.goto('/')
+  await page.getByLabel('Import Sheets & Library',{exact:true}).setInputFiles({
+    name:'review.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(createBackup([record]))),
+  })
+  await expect(page.getByText(/Glass · Bad Child · .*cannot be built directly/).first()).toBeVisible()
+  await expect(page.getByText(/Two Echoes · Use each Summon/).first()).toBeVisible()
+  await page.getByRole('button',{name:'Import',exact:true}).click()
+  await expect(page.getByRole('link',{name:'Mara',exact:true})).toBeVisible()
 })

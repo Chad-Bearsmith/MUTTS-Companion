@@ -1,7 +1,7 @@
 import { inheritedFlaw, ownerFlaw } from '@mutts/core/library/summon-flaws'
 import { disablePools } from '@mutts/core/library/skill-payment'
 import { spendDisable } from '../library/removal'
-import {FlawEvents} from './FlawEvents'
+import {FlawEvents, useFlawNotices} from './FlawEvents'
 import { conditionGroups } from '../library/condition-groups'
 import { ActionButton } from './ActionButton'
 import '../activation.css'
@@ -219,6 +219,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
   const tracked = useContext(TrackedTurn)
   const deploying = !!tracked?.turn && tracked.round===1
   const template = enemy && !temporary
+  useFlawNotices(temporary || template || children ? null : [character], false)
   const groups = template || removed ? [] : activationGroups(sheet, play, independent)
   const [receipt, setReceipt] = useState<ActivationReceipt>()
   useEffect(() => {

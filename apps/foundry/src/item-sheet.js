@@ -42,17 +42,28 @@ function statistics(entry,backup) {
     value: !entry.function ? sheetFlawMagnitude(entry,cost,sheet) : fixed ? base.magnitude : base.total, fixed }
 }
 
+function parentEntries(record) {
+  const shared = [...record.sheet.skills.filter(s => isSharedSkill(s)), ...record.sheet.flaws.filter(inheritedFlaw)]
+  const marked = record.play.root.improvement.filter(m => shared.some(s => s.id === m.skillId))
+  return {shared, signature: JSON.stringify([shared, marked])}
+}
+
 export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemSheetV2 {
-  // Foundry refreshes an Item sheet for Item updates. Its Parent AP card also reads the Actor.
-  static refreshParentAP(actor, changes) {
-    if (!changes.system && !changes.name && !Object.hasOwn(changes, 'system.portable')) return
-    let current
+  // Foundry refreshes an Item for its own updates. Other Items and the Actor supply
+  // shared entries, Improvement marks and the Parent AP meter on Independent sheets.
+  static refreshParent(actor, changes) {
+    if (!actor || (changes && !changes.system && !changes.name && !Object.hasOwn(changes, 'system.portable'))) return
+    let record, meter, entries
     for (const app of globalThis.foundry.applications.instances.values()) {
       if (!(app instanceof MuttsItemSheet) || !app.rendered || app.document.actor?.uuid !== actor.uuid) continue
-      const meter = app.element.querySelector('[data-parent-ap-meter]')
-      if (!meter) continue
-      current ??= parentAPMeter(actor, gameplayBackup(actor).characters[0])
-      if (meter.dataset.parentApMeter !== current.signature) void app.render()
+      if (app.dirty || app.editRoot || app.childId || app.standaloneBuild) continue
+      const card = app.element.querySelector('[data-parent-ap-meter]')
+      if (!card && app.parentSignature == null) continue
+      record ??= gameplayBackup(actor).characters[0]
+      if (card) meter ??= parentAPMeter(actor, record)
+      if (app.parentSignature != null) entries ??= parentEntries(record)
+      if ((card && card.dataset.parentApMeter !== meter.signature) ||
+          (app.parentSignature != null && app.parentSignature !== entries.signature)) void app.render()
     }
   }
 
@@ -204,7 +215,8 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const state = playable && entityPlay(record.play,entry.id)
     const health = {id:'health',universal:true,tags:entry.tags}
     // Parent entries use the Independent's play state but open the original editor.
-    const shared=record ? [...record.sheet.skills.filter(s=>isSharedSkill(s)), ...record.sheet.flaws.filter(inheritedFlaw)] : []
+    const {shared, signature} = parentEntries(record)
+    this.parentSignature = signature
     const children = alphabetical([...(entry.entity?.skills ?? []),...(entry.entity?.flaws ?? []),...shared])
     const lost=playable && lostRewards(reference,children.filter(child=>child.function),state)
     const cards = playable ? children.map(child => entryCard(child,child.id,{sheet:record.sheet,lost,state:shared.some(s=>s.id===child.id)?{...state,improvement:record.play.root.improvement}:state,editable:this.isEditable})) : []
@@ -242,7 +254,9 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     })
     if(playable) bindPlaySheet(this,root)
     if(list)bindSkills(root,item,cards,this.isEditable,{record,state,independent:entry})
-    bindBuild(this,root,buildView,{markOwner:id=>id===entry.id || shared.some(s=>s.id===id) ? item.actor : item,
+    bindBuild(this,root,buildView,{
+      sharedCards:cards.filter(c=>shared.some(s=>s.id===c.id)),
+      markOwner:id=>id===entry.id ? item.actor : item,
       remove:id=>this.removeEntry(id),
       edit:(type,id)=>id ? this.openBuilder(id) : this.isEditable && this.addChild(type)})
     const sync = () => {
@@ -457,9 +471,10 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       }
     }
     const parentSkill=root.function === 'Independent' ? root : undefined
-    const available=availableSkills(backup?.characters[0].sheet.skills ?? [],parentSkill)
+    const parentSkills=backup?.characters[0].sheet.skills ?? []
+    const available=availableSkills(parentSkills,parentSkill)
     const bindings = skillTargets(available,parentSkill)
-    updateTagRows=tagEditor(find('[data-tags]'),entry,touched,bindings.map(b => b.label),ui,editable,child,available,!parentSkill)
+    updateTagRows=tagEditor(find('[data-tags]'),entry,touched,bindings.map(b => b.label),ui,editable,child,available,!parentSkill,parentSkills)
     if(independent)find('[data-edit-independent]').onclick=async()=>{
       parent.inert=true
       try {

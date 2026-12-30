@@ -1,7 +1,8 @@
-import { activeFlaw, flawOptions, outcomeTrigger, queue } from '@mutts/core/library/play-flaws'
+import { activeFlaw, flawOptions, outcomeTrigger, queue, summonReceipt } from '@mutts/core/library/play-flaws'
 export { flawOptions } from '@mutts/core/library/play-flaws'
 import { effectDisplayName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import type { CharacterSheet, Skill } from '@mutts/core/domain/sheet'
+import type { Character } from '@mutts/core/domain/character'
 import type { Effect, EntityPlay, PaidSkillUse } from '@mutts/core/domain/play'
 import { canMatchWhen, matchesIncoming, matchesUse, whenCategories } from '@mutts/core/library/flaw-events'
 import { referencedTags } from '@mutts/core/library/skill-totals'
@@ -70,4 +71,36 @@ export function decideFlaw(sheet:CharacterSheet,state:EntityPlay,owner:string|un
 export function receiveCondition(sheet:CharacterSheet,state:EntityPlay,owner:string|undefined,effect:Effect){
   const next=incomingFlaws(sheet,state,owner,effect)
   return effect.current ? {...next,effects:[...next.effects,effect]} : next
+}
+
+export function summonIncrease(sheet: CharacterSheet | undefined, tagId: string, amount: number) {
+  for (const flaw of sheet?.flaws ?? []) {
+    const tag = flaw.tags.find(t => t.id === tagId)
+    if (tag) return summonReceipt(tag.reference?.definitionId, amount)
+  }
+}
+
+// Compare committed receipts per combatant. Joining, reloading and opening a
+// different sheet must not replay history. Pending events have no receipt yet.
+export function freshFlawNotices(previous: readonly Character[], actors: readonly Character[], showOwner = true) {
+  const prior = new Map(previous.map(a => [a.id, a]))
+  const lines: string[] = []
+  for (const actor of actors) {
+    const old = prior.get(actor.id)
+    if (!old || !actor.play || actor.play === old.play) continue
+    function collect(state: EntityPlay, before?: EntityPlay, owner?: string) {
+      if (!state.flawEvents?.length || state.flawEvents === before?.flawEvents) return
+      const seen = new Set(before?.flawEvents?.filter(e => e.receipt).map(e => e.id))
+      for (const {id, tag, receipt} of state.flawEvents) {
+        if (!receipt || seen.has(id)) continue
+        const increase = summonIncrease(actor.sheet, tag, receipt.after - receipt.before)
+        lines.push([showOwner && actor.name, owner, receipt.name, increase ?? receipt.before+' → '+receipt.after].filter(Boolean).join(' · '))
+      }
+    }
+    collect(actor.play.root, old.play?.root)
+    for (const child of actor.play.independent)
+      collect(child.state, old.play?.independent.find(i => i.id === child.id)?.state,
+        actor.sheet?.skills.find(s => s.id === child.id)?.name)
+  }
+  return lines
 }

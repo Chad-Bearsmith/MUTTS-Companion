@@ -1,3 +1,4 @@
+import { useFlawNotices } from './FlawEvents'
 import {Reactions} from './Reactions'
 import {TrackedTurn} from './TrackedTurn'
 import {TurnControls} from './TurnControls'
@@ -60,6 +61,7 @@ export function CombatTracker({ path, library, track, updateLibrary, onZoneActio
 
 function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: TrackerProps) {
   const [rows, setRows] = useState<CombatParticipant[] | null>(null)
+  useFlawNotices(rows)
   const [review,setReview]=useState<{participants:CombatParticipant[];active:EnvironmentalZone[];selected:string[]}>()
   const [zones,setZones]=useState<EnvironmentalZone[]>([])
   const [panel, setPanel] = useState<TrackerPanel>(null)

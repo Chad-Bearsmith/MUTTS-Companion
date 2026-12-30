@@ -112,7 +112,12 @@ class ActorModel extends PortableModel {
 
 Hooks.once('init', () => {
   registerSrd()
-  Hooks.on('updateActor', MuttsItemSheet.refreshParentAP)
+  Hooks.on('updateActor', MuttsItemSheet.refreshParent)
+  for (const hook of ['createItem','updateItem','deleteItem']) {
+    Hooks.on(hook, item => {
+      if (item.actor && (item.type === 'skill' || item.type === 'flaw')) MuttsItemSheet.refreshParent(item.actor)
+    })
+  }
   registerTokenBars()
   registerEnvironment()
   registerFitName()

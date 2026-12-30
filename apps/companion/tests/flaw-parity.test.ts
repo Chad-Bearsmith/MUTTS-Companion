@@ -11,8 +11,8 @@ import {itemWarnings} from '@mutts/core/library/item-exchange'
 import {summonFlawChanges} from '@mutts/core/library/play-flaws'
 import {withSummons} from '@mutts/core/library/summon-flaws'
 import {newDuplicateTag} from '../src/app/build-tag-duplicates.ts'
-import {settleRollFlaws,useFlaws} from '../src/library/flaw-events.ts'
-import {tag} from './activation-fixture.ts'
+import {freshFlawNotices,settleRollFlaws,useFlaws} from '../src/library/flaw-events.ts'
+import {example,tag} from './activation-fixture.ts'
 
 const id=()=>crypto.randomUUID()
 function prisms(): IndependentSkill[] {
@@ -107,5 +107,25 @@ test('Conditional When X uses the roll state, final outcomes use the resolution 
     assert.equal(p.root.effects[0].current,expected)
     p.root.damage=initial
     assert.equal(resolveCorePlay(structuredClone(p),sheet).root.effects[0].current,expected)
+  }
+})
+
+test('Flaw notices follow committed receipts per recipient without replay on join or reload',()=>{
+  for(const specific of [false,true]){
+    const actor=example(),sheet=actor.sheet,skills=sheet.skills=prisms()
+    sheet.flaws=[debt(specific?tag('flaw.n-when-summon-x',{N:'7',X:'Prism 1'}):tag('flaw.n-when-summon',{N:'7'})),
+      {...debt(tag('flaw.inherited-only'),tag('flaw.n-when-x',{X:'Health',N:'5'})),name:'Echo'}]
+    actor.play=resolveCorePlay(emptyPlay(),sheet)
+    const after=structuredClone(actor)
+    after.play.root=useFlaws(sheet,after.play.root,undefined,skills[0],'summon')
+    const child=after.play.independent[1]
+    child.state=useFlaws(sheet,child.state,child.id,'Health','success')
+    assert.deepEqual(freshFlawNotices([actor],[after]),['Mara · Debt · Accumulated +7','Mara · Prism 2 · Echo · 0 → 5'])
+    assert.deepEqual(freshFlawNotices([], [after]),[])
+    assert.deepEqual(freshFlawNotices([after], [structuredClone(after)]),[])
+    const pending=structuredClone(after)
+    delete pending.play.root.flawEvents![0].receipt
+    assert.deepEqual(freshFlawNotices([pending],[after],false),['Debt · Accumulated +7'])
+    assert.deepEqual(freshFlawNotices([actor],[pending],false),['Prism 2 · Echo · 0 → 5'])
   }
 })

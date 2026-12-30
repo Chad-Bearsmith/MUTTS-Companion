@@ -1,4 +1,4 @@
-import {activeFlaw,outcomeTrigger,summonFlawChanges} from '@mutts/core/library/play-flaws'
+import {activeFlaw,outcomeTrigger,summonFlawChanges,summonReceipt} from '@mutts/core/library/play-flaws'
 import {playableFlawTags} from '@mutts/core/library/summon-flaws'
 // Flaw Tags → N On / N When. Capture eligibility before changes to resources or effects.
 import {canMatchWhen} from '@mutts/core/library/flaw-events'
@@ -87,7 +87,8 @@ async function record(doc,selected,key,eventLabel,validate,activeOnly=true){
     effect.current+=live.n;effect.baseline+=live.n
     if(!Number.isSafeInteger(effect.baseline)||!Number.isSafeInteger(effect.current))throw new Error('Magnitude out of range.')
     target.effects=[]
-    return {flawEvent:true,changes:{'system.portable':JSON.stringify(stored)},operations:effectOperations(doc,portableSources(state.effects)),details:live.flaw.name+' · '+tagDisplayName(live.tag)+' · '+eventLabel+' · Static Magnitude '+(effect.baseline-live.n)+' → '+effect.baseline}
+    const increase=summonReceipt(tagId(live.tag),live.n)??'Static Magnitude '+(effect.baseline-live.n)+' → '+effect.baseline
+    return {flawEvent:true,changes:{'system.portable':JSON.stringify(stored)},operations:effectOperations(doc,portableSources(state.effects)),details:live.flaw.name+' · '+tagDisplayName(live.tag)+' · '+eventLabel+' · '+increase}
   })
 }
 

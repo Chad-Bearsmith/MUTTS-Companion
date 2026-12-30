@@ -1,5 +1,4 @@
-import { inheritedFlaw, summonRules } from '@mutts/core/library/summon-flaws'
-import { flawWarnings } from '@mutts/core/library/build-warnings'
+import { sheetFlawWarnings } from '@mutts/core/library/build-warnings'
 import { readSheetBackup } from '@mutts/core/library/environment-exchange'
 import type { Character } from '@mutts/core/domain/character'
 import type { BackupEntry, BackupZone, CharacterBackup } from '@mutts/core/domain/backup'
@@ -288,18 +287,7 @@ function previewRecord(record: BackupCharacter) {
   delete record.selectedPacks
   prepareSheetImport(record)
   const official = new Set(bundled.availablePacks.map(packLockKey))
-  const warnings: string[] = []
-  for (const flaw of record.sheet.flaws) {
-    if (inheritedFlaw(flaw) || flaw.tags.some(t=>summonRules.includes(t.reference?.definitionId??''))) {
-      for (const warning of flawWarnings(reference,flaw,record.sheet.skills)) warnings.push(flaw.name+' · '+warning)
-    }
-  }
-  for (const skill of record.sheet.skills) {
-    if (skill.function !== 'Independent' || !skill.entity) continue
-    for (const flaw of skill.entity.flaws.filter(inheritedFlaw)) {
-      for (const warning of flawWarnings(reference,flaw,skill.entity.skills,true)) warnings.push(skill.name+' · '+flaw.name+' · '+warning)
-    }
-  }
+  const warnings = sheetFlawWarnings(reference,record.sheet)
   for (const { tag, owner } of sheetTagUses(record.sheet)) {
     const referenced = referencesChild(findLinkedTag(reference,tag)?.id)
     for (let entry: typeof tag | undefined = tag; entry; entry = entry.nestedTag) {

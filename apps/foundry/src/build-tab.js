@@ -70,7 +70,7 @@ function enqueue(doc,run) {
   return job
 }
 
-export function bindBuild(app,root,view,{edit,remove,markOwner}) {
+export function bindBuild(app,root,view,{edit,remove,markOwner,sharedCards=[]}) {
   const doc=app.document
   const build=root.querySelector('.build-study')
   const state=app.buildState ??= {list:'Skills',search:''}
@@ -218,13 +218,22 @@ export function bindBuild(app,root,view,{edit,remove,markOwner}) {
     })
   }
   async function mark(id,status){
-    const c=[...view.skills,...view.cards].find(s=>s.id===id)
-    if(!doc.isOwner || !app.isEditable || !c?.trackImprovement)return
-    const target=markOwner?.(id)??doc
-    await enqueue(target,()=>setImprovement(target,{id:c.portableId??id,name:c.markName??c.name},status))
-    if(target!==doc)await app.render()
+    // Shared Skills have play controls but are never investments in the Independent's Build.
+    const shared=sharedCards.find(s=>s.id===id)
+    const c=shared ?? [...view.skills,...view.cards].find(s=>s.id===id)
+    if(!doc.isOwner || !app.isEditable || !c?.trackImprovement)throw new Error('This Improvement mark is unavailable.')
+    const target=shared ? doc.actor : markOwner?.(id)??doc
+    await enqueue(target,()=>setImprovement(target,{id:c.portableId??id,name:c.markName??c.name},status,Boolean(shared)))
+    if(target!==doc && !shared)await app.render()
   }
   root.addEventListener('change',e=>{
-    if(e.target.dataset.improve)mark(e.target.dataset.improve,e.target.checked?'pending':null).catch(error=>globalThis.ui.notifications.error(error.message))
+    const input=e.target
+    if(!input.dataset.improve || input.disabled)return
+    const checked=input.checked
+    mark(input.dataset.improve,checked?'pending':null).catch(error=>{
+      input.checked=!checked
+      globalThis.ui.notifications.error(error.message)
+      if(app.rendered)void app.render()
+    })
   })
 }

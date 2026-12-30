@@ -27,7 +27,7 @@ test('committed Parent AP changes refresh every open dependent card and preserve
   const data = JSON.parse(actor.system.portable)
   data.play.root.ap = 4
   actor.system.portable = JSON.stringify(data)
-  MuttsItemSheet.refreshParentAP(actor,{system:{portable:actor.system.portable}})
-  MuttsItemSheet.refreshParentAP(actor,{system:{portable:actor.system.portable}})
+  MuttsItemSheet.refreshParent(actor,{system:{portable:actor.system.portable}})
+  MuttsItemSheet.refreshParent(actor,{system:{portable:actor.system.portable}})
   assert.deepEqual([first,second,other,selfDirected].map(app=>app.updates),[1,1,0,0])
 })

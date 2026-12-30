@@ -1,3 +1,5 @@
+import {bindBuild} from '../src/build-tab.js'
+import {setImprovement} from '../src/play.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {tagSnapshot} from '@mutts/core/library/reference'
@@ -123,4 +125,68 @@ test('The designated roller uses the contributing Skill and Tags and waits for t
   assert.deepEqual(await matches(),[5])
   roll.criticalChoice='flair'
   assert.deepEqual(await matches(),[5,7])
+})
+
+test('Independent play marks Shared and Shared Only Skills once on the owner, including manual unmark',async t=>{
+  const {actor,add}=keeper(t)
+  let writes=0
+  actor.update=async patch=>{writes++;actor.system.portable=patch['system.portable']}
+  const marks=()=>JSON.parse(actor.system.portable).play.root.improvement
+  const root={querySelector:()=>null,addEventListener(event,fn){this[event]=fn}}
+  const doc={actor,isOwner:true}
+  const skills=['unique.shared','unique.shared-only'].map(rule=>add(rule,[tag(rule)],true))
+  const sharedCards=skills.map(({id,name})=>({id,name,trackImprovement:true}))
+  bindBuild({document:doc,isEditable:true},root,{skills:[],cards:[]},{sharedCards})
+  const click=async(skill,checked)=>{
+    root.change({target:{checked,dataset:{improve:skill.id}}})
+    await new Promise(resolve=>globalThis.setTimeout(resolve,0))
+  }
+  for(const s of skills){
+    await click(s,true)
+    await click(s,true)
+    assert.deepEqual(marks(),[{skillId:s.id,name:s.name,status:'pending'}])
+    await click(s,false)
+    assert.deepEqual(marks(),[])
+  }
+  assert.equal(writes,4)
+  const stale=skills[0]
+  const state=JSON.parse(actor.system.portable)
+  state.play.root.improvement=[{skillId:stale.id,name:stale.name,status:'resolved'}]
+  actor.system.portable=JSON.stringify(state)
+  await assert.rejects(setImprovement(actor,stale,null,true),/unavailable|no longer/)
+  actor.items.pop()
+  await assert.rejects(setImprovement(actor,skills[1],'pending',true),/unavailable|no longer/)
+  assert.equal(writes,4)
+})
+
+test('Owner updates refresh Independent play sheets without touching drafts, other owners or closed sheets',async t=>{
+  const {actor,add}=keeper(t)
+  const previous=globalThis.foundry
+  t.after(()=>{globalThis.foundry=previous})
+  const instances=new Map()
+  globalThis.foundry={applications:{instances,sheets:{ItemSheetV2:class {}}}}
+  const {MuttsItemSheet}=await import('../src/item-sheet.js')
+  const updates=[]
+  function open(name,options={}){
+    const app=Object.create(MuttsItemSheet.prototype)
+    Object.assign(app,{document:{actor},rendered:true,element:{querySelector:()=>null},
+      parentSignature:JSON.stringify([[],[]]),render:()=>updates.push(name),...options})
+    instances.set(name,app)
+  }
+  open('Glass')
+  open('Wisp')
+  open('Draft',{dirty:true})
+  open('Editing',{editRoot:true})
+  open('Closed',{rendered:false})
+  open('Other',{document:{actor:{uuid:'Actor.other'}}})
+  add('Private',[],true)
+  MuttsItemSheet.refreshParent(actor)
+  assert.deepEqual(updates,[])
+  add('Only Light',[tag('unique.shared-only')],true)
+  MuttsItemSheet.refreshParent(actor)
+  assert.deepEqual(updates.splice(0),['Glass','Wisp'])
+  actor.items.pop()
+  add('Glare',[tag('flaw.inherited')])
+  MuttsItemSheet.refreshParent(actor)
+  assert.deepEqual(updates,['Glass','Wisp'])
 })

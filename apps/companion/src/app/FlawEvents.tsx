@@ -1,10 +1,23 @@
+import type { Character } from '@mutts/core/domain/character'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { playNotice } from './PlayNotice'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
 import { editEntity, type EntityPlay } from '@mutts/core/domain/play'
-import { decideFlaw, flawOptions, type FlawDecision } from '../library/flaw-events'
+import { decideFlaw, flawOptions, freshFlawNotices, summonIncrease, type FlawDecision } from '../library/flaw-events'
 import { SharedCombat } from '../shared/context'
 import type { ChangePlay } from '../storage/characters'
+
+export function useFlawNotices(rows: readonly Character[] | null, showOwner = true) {
+  const previous = useRef(rows)
+  useEffect(() => {
+    if (!rows) return
+    if (previous.current && previous.current !== rows) {
+      const lines = freshFlawNotices(previous.current, rows, showOwner)
+      if (lines.length) playNotice(...lines)
+    }
+    previous.current = rows
+  }, [rows, showOwner])
+}
 
 export function FlawEvents({sheet,state,id,owner,revision,onChange,manual}:{
   sheet:CharacterSheet; state:EntityPlay; id:string; owner?:string
@@ -16,14 +29,6 @@ export function FlawEvents({sheet,state,id,owner,revision,onChange,manual}:{
   const [message,notify]=useState('')
   const options=manual ? flawOptions(sheet,state,owner) : []
   const receipts=state.flawEvents?.filter(e=>e.receipt)??[]
-  const previous=useRef(state.flawEvents)
-  useEffect(()=>{
-    const seen=new Set(previous.current?.filter(e=>e.receipt).map(e=>e.id))
-    previous.current=state.flawEvents
-    const fresh=state.flawEvents?.flatMap(({id,receipt})=>receipt && !seen.has(id)
-      ? [receipt.name+' · '+receipt.before+' → '+receipt.after] : []) ?? []
-    if(fresh.length)playNotice(...fresh)
-  },[state.flawEvents])
   const selected=options.find(r=>r.tag.id===choice)??options[0]
 
   async function decide(decision:FlawDecision) {
@@ -40,10 +45,15 @@ export function FlawEvents({sheet,state,id,owner,revision,onChange,manual}:{
   if(!manual || (!receipts.length && !selected && !message))return null
   return <section className="sheet-fields flaw-events" aria-label="Flaw Events">
     {!!receipts.length && <details key="history"><summary>Flaw Events</summary>
-    {receipts.map(({id,source,trigger,receipt})=>receipt && <details key={id}>
-      <summary>{receipt.name} · {source} · +{receipt.after-receipt.before}</summary>
-      <small>{trigger} · Static Magnitude {receipt.before} → {receipt.after}</small>
-    </details>)}
+      {receipts.map(({id,tag,source,trigger,receipt})=>{
+        if (!receipt) return null
+        const amount = receipt.after - receipt.before
+        const increase = summonIncrease(sheet, tag, amount)
+        return <details key={id}>
+          <summary>{receipt.name} · {source} · {increase ?? '+'+amount}</summary>
+          <small>{trigger}{!increase && <> · Static Magnitude {receipt.before} → {receipt.after}</>}</small>
+        </details>
+      })}
     </details>}
     {selected && <details key="declare">
       <summary>Declare a Flaw Event</summary>

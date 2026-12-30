@@ -83,4 +83,21 @@ test('Tag Selection closes on add and offers additional copies only for variable
     await option(variable).getByRole('button',{name:'Add Another'}).click()
     assert.equal(await page.locator('.builder-tag').count(),2)
   }
+
+  for(const inherited of ['flaw.inherited','flaw.inherited-only',null]){
+    const result=await page.evaluate(inherited=>{
+      const panel=globalThis.document.querySelector('main')
+      panel.replaceChildren()
+      const make=id=>globalThis.tagUI.tagInstance(globalThis.tagUI.definitions.find(({def})=>def.id===id))
+      const skill={id:globalThis.crypto.randomUUID(),name:'Only Light',function:'Action',tags:[make('unique.shared-only')]}
+      const when=make('flaw.n-when-x')
+      when.whenTarget={kind:'Skill',id:skill.id}
+      when.variables=[{name:'N',value:'6'},{name:'X',value:skill.name}]
+      const entry={tags:inherited?[make(inherited),when]:[when],bane:null}
+      globalThis.tagUI.tagEditor(panel,entry,()=>{},[],{open:when.id},true,false,[],true,[skill])
+      return {missing:panel.textContent.includes('Review the missing Skill.'),
+        listed:[...panel.querySelectorAll('datalist option')].some(o=>o.value===skill.name)}
+    },inherited)
+    assert.deepEqual(result,{missing:!inherited,listed:Boolean(inherited)})
+  }
 })

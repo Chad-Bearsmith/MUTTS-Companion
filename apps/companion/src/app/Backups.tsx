@@ -1,3 +1,5 @@
+import { sheetFlawWarnings } from '@mutts/core/library/build-warnings'
+import { coreReference } from '@mutts/core/library/official-rules'
 import { exportFilename, selectionName, libraryChoices, type Choice, type ImportDecisions } from '@mutts/core/library/library-selection'
 import { libraryTab } from '../domain/library-folders'
 import { ChoiceDialog } from './LibraryChoice'
@@ -105,7 +107,11 @@ async function previewBackup(backup: CharacterBackup, filename: string): Promise
     ...entries.map(({character,existing})=>{
       const tab = 'entry' in character ? libraryTab(character) : 'coverage' in character ? 'environment' : character.sheet.sheetType === 'enemy' ? 'enemy' : 'character'
       const match = existing && {name:existing.name,copyOnly:libraryTab(existing)!==tab}
+      const warnings = 'sheet' in character ? sheetFlawWarnings(coreReference, character.sheet)
+        : 'entry' in character && 'function' in character.entry && character.entry.function === 'Independent'
+          ? sheetFlawWarnings(coreReference, {skills: [character.entry], flaws: []}) : []
       return {id:character.id, name:character.name, tab, match,
+        ...(warnings.length > 0 && {warnings, needsReview: true}),
         order:character.placement?.order ?? 0,folderId:character.placement?.folderId ?? null}
     }),
   ])
