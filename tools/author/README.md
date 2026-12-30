@@ -17,3 +17,5 @@ Before publishing, confirm that changes to programmed behavior (such as turn tim
 Chapter Preview builds the Companion reader and its styles from this checkout. Its private frame receives the current draft in memory. Contents, Search Rules, and reference links all use the draft chapters and catalog overrides.
 
 Edition 47 was published alongside the Summon mechanics. The editor recognizes the exact reviewed transition from Edition 46 by both rules digests. On opening an Edition 46 draft it copies only unchanged Tag definitions and preserves any conflicting private edits, additions and deletions for review. Other rule changes still use the existing conflict check.
+
+Edition 48 updates Expertise and Group Skill Rolls. When the saved base is Edition 47, the editor checks the two reviewed revisions before applying changed chapters. Chapters containing private edits remain available for manual review.
