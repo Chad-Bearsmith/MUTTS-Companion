@@ -19,6 +19,7 @@ Read docs/RULES.md, docs/SPECIFICATION.md, docs/ROADMAP.md, docs/RULES_REVIEW.md
 
 ## Engineering workflow
 
+- When committing for the owner, verify the connected GitHub account is `Chad-Bearsmith` (ID `46057286`). Run `node tools/git-identity.cjs --owner` from this repository's root before committing or pushing, including after a fresh checkout or reset. This sets the owner's GitHub no-reply identity for this checkout. Keep hooks enabled, check author and committer before pushing, and omit Codex credit trailers. Preserve other contributors' and GitHub Actions' own identities.
 - Build UI mock-ups for Companion and Foundry in an isolated preview using the current app's actual components or templates, styles and icons. Before sharing, compare each flow with the running version on desktop and, where supported, phone layouts. Check entry points, conditional controls, permissions, follow-up steps and sample calculations. Show the current version alongside proposed changes and identify any simulated or unverified behavior. Keep mock-ups separate from implementation until approved.
 - Implement one approved migration milestone at a time. The current package boundaries and baseline are recorded in docs/ROADMAP.md. Companion development continues independently.
 - Prefer TypeScript strict mode, small pure functions for mechanics, and a UI separated from persistence and rule logic. Exact libraries are proposals until approved. Never evaluate arbitrary user-provided formula strings as code.
