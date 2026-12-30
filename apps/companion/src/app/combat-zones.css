@@ -293,7 +293,15 @@
   border-color: var(--metal);
   color: var(--metal);
 }
+.zo-method {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.zo-method button { min-width: 0; padding-inline: 4px; }
+.zo-method button[aria-pressed=true] { background: var(--tint); border-color: var(--accent); }
 .zo-buttons {
+  flex-wrap: wrap;
   justify-content: flex-end;
 }
 @media (max-width: 700px) {

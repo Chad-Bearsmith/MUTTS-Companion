@@ -1,3 +1,4 @@
+import { bindPlacementButtons } from './independent-token.js'
 import { zonePortraitUpdate } from './import-art.js'
 import { sizeWealth } from './wealth-input.js'
 import { emptyIndependentBuild } from '@mutts/core/domain/sheet'
@@ -65,6 +66,7 @@ export function portraitDialog(app){
 }
 
 export function bindPlaySheet(app,root){
+  bindPlacementButtons(root,app.document)
   const doc=app.document,actor=doc.actor??doc
   root.addEventListener('click',e=>{
     if(!app.isEditable)return

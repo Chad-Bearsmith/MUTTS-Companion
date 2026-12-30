@@ -1,7 +1,8 @@
 import { useState, useContext } from 'react'
 import { entityPlay } from '@mutts/core/domain/play'
-import { combatZones as zones, independentRules } from '@mutts/core/library/combat-zones'
-import { tagDisplayName } from '@mutts/core/domain/bound-name'
+import { combatZones as zones, independentRules, summonPlan } from '@mutts/core/library/combat-zones'
+import { matchesUse } from '@mutts/core/library/flaw-events'
+import { flawOptions } from '../library/flaw-events'
 import { SheetDialog } from './SheetDialog'
 import { SheetIcon } from './SheetIcon'
 import { SheetThumbnail } from './SheetThumbnail'
@@ -146,6 +147,7 @@ function MovePrompt({
   close,
 }: ZoneProps & { owner?: string; initial?: number; close: () => void }) {
   const [dest, choose] = useState(initial)
+  const [preferSummon, toggle] = useState(false)
   const [error, fail] = useState('')
   const from = position(actor, owner)
   const independent = child(actor, owner)
@@ -153,21 +155,31 @@ function MovePrompt({
   const removed = actor.review?.children?.[owner ?? ''] === null
   const ready = !!send && actor.id === turn && round > 1 && !busy
   const canMove = ready && !openingTasks(actor,round) && !rules?.fixed && !removed
-  const legal = (n: number) =>
-    removed ? rules?.detached || n === actor.position : canMove && from && Math.abs(from - n) === 1
+  const canRedeploy = ready && !removed && !!rules?.summon && rules.detached && !openingTasks(actor, round)
+  const adjacent = (n: number) => !!from && Math.abs(from - n) === 1
+  const legal = (n: number) => removed ? rules?.detached || n === actor.position
+    : n !== from && (canRedeploy || (canMove && adjacent(n)))
   const to = removed && !rules?.detached ? actor.position : dest
-  let plan: ReturnType<typeof preview> | undefined,
-    problem = ''
+  const both = canRedeploy && canMove && !!to && adjacent(to)
+  const redeploy = canRedeploy && (rules.fixed || (!!to && (!adjacent(to) || preferSummon)))
+  const action = removed ? 'Summon' : redeploy ? 'Redeploy' : 'Move'
+  let plan: ReturnType<typeof preview> | undefined
+  let payment: ReturnType<typeof summonPlan> | undefined
+  let problem = ''
   try {
-    if (to && canMove) plan = preview(actor, owner, to)
+    if ((removed || redeploy) && independent) payment = summonPlan(independent, actor.play!)
+    else if (to && canMove) plan = preview(actor, owner, to)
   } catch (e) {
     problem = (e as Error).message
   }
+  const flaws = payment && independent ? flawOptions(actor.sheet!,actor.play!.root)
+    .filter(row => matchesUse(row.rule,row.x,{summoned:true,skillName:independent.name})) : []
   async function commit(remove = false) {
     if (!send || !ready) return
     try {
       const base = command(actor, round)
       if (owner && (remove || removed)) await send({ ...base, action: 'summon', owner, to: remove ? null : to! })
+      else if (owner && redeploy && payment && to) await send({ ...base, action:'redeploy', owner, to })
       else if (to && plan) await send({ ...base, action: 'move', owner, to })
       else return
       close()
@@ -177,24 +189,32 @@ function MovePrompt({
   }
   return (
     <SheetDialog
-      title={removed ? 'Deploy' : 'Move'}
+      title={rules?.fixed && !canRedeploy && !removed ? 'Unsummon' : action}
       caption={(independent?.name ?? actor.name) + ' · Round ' + round}
       busy={busy}
       onClose={close}
     >
       <div className="zo-content">
-        {rules?.fixed && !removed ? (
+        {rules?.fixed && !removed && !canRedeploy ? (
           <b>{rules.anchored ? 'Anchored · Follows ' + actor.name : 'Stationary · Cannot move'}</b>
         ) : (
-          <Destinations from={from} to={to} legal={legal} choose={choose} />
+          <Destinations from={from} to={to} legal={legal} choose={n => { choose(n); fail('') }} />
         )}
-        {removed && rules && (
-          <>
-            {rules.costs.map(({ tag }) => (
-              <small key={tag.id}>{tagDisplayName(tag)}</small>
-            ))}
-            {rules.revive && <b>Revive · Damage {entityPlay(actor.play!, owner).damage} → 0</b>}
-          </>
+        {both && (
+          <div className="zo-method">
+            <button className="secondary-button" aria-pressed={!redeploy} onClick={() => { toggle(false); fail('') }}>Ordinary Move</button>
+            <button className="secondary-button" aria-pressed={redeploy} onClick={() => { toggle(true); fail('') }}>Redeploy Summon</button>
+          </div>
+        )}
+        {canRedeploy && !to && <small>{rules.fixed ? 'Stationary · Redeploy only' : 'Move one Zone or redeploy to any other Zone.'}</small>}
+        {redeploy && from && !!to && <ZoneChange from={from} plan={{end:to,prevented:0}} areas={areas} />}
+        {payment && rules && (
+          <div className="zo-cost">
+            <b>{payment.restrictions.join(' · ') || 'Free Action'}</b>
+            {payment.costs.map((text,i) => <span key={i}>{text}</span>)}
+            {rules.revive && <span>Revive · Damage {entityPlay(actor.play!, owner).damage} → 0</span>}
+            {flaws.map(row => <span key={row.tag.id}>When Summon · {row.flaw.name}</span>)}
+          </div>
         )}
         {plan && (
           <>
@@ -212,19 +232,19 @@ function MovePrompt({
       <div className="condition-actions zo-buttons">
         {owner && rules?.summon && !removed && (
           <button className="secondary-button" disabled={!ready} onClick={() => commit(true)}>
-            Remove
+            Unsummon
           </button>
         )}
         <button className="secondary-button" onClick={close}>
           Cancel
         </button>
-        {(!rules?.fixed || removed) && (
+        {(!rules?.fixed || removed || canRedeploy) && (
           <button
-            disabled={!ready || (!plan && !removed) || !to}
+            disabled={!ready || (!plan && !payment) || !to || !legal(to)}
             className="primary-button"
             onClick={() => commit()}
           >
-            {removed ? 'Deploy' : 'Move'}
+            {action}
           </button>
         )}
       </div>
@@ -438,7 +458,7 @@ export function CombatZones({
             .filter((a) => a.removed && a.editable)
             .map((a) => (
               <button className="zo-stop" key={a.key} onClick={() => choose(a)}>
-                Deploy {a.name}
+                Summon {a.name}
               </button>
             ))}
         </>

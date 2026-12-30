@@ -72,12 +72,12 @@ export function fixed(doc) {
 }
 // Test actual token footprints against other tokens. Prefer grid positions,
 // falling back to a finer scan for narrow Regions and gridless scenes.
-function nearest(t, to, reserved) {
+export function nearest(t, to, reserved = new Map(), origin = t) {
   const { w, h } = size(t),
     scene = t.parent,
     { sceneRect: r } = scene.dimensions
   const blocked = Array.from(scene.tokens)
-    .filter((o) => o !== t && !reserved.has(o.id))
+    .filter((o) => o !== t && !o.flags?.mutts?.removed && !reserved.has(o.id))
     .map((o) => ({ ...size(o), x: o.x, y: o.y }))
     .concat([...reserved.values()])
   let best,
@@ -85,7 +85,7 @@ function nearest(t, to, reserved) {
   for (const step of [scene.grid.size, Math.max(8, scene.grid.size / 4)]) {
     for (let y = r.y; y <= r.bottom - h; y += step)
       for (let x = r.x; x <= r.right - w; x += step) {
-        const distance = (t.x - x) ** 2 + (t.y - y) ** 2
+        const distance = (origin.x - x) ** 2 + (origin.y - y) ** 2
         if (
           distance >= min ||
           !at(t, { x, y }).includes(to) ||

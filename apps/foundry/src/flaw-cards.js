@@ -110,7 +110,7 @@ function renderCard(message,element){
   const data=promptData(message,kind)
   if(!data || !message.isContentVisible)return
   const source=message.getFlag('mutts','promptSource'),doc=globalThis.fromUuidSync(source.uuid)
-  const card=el('article');card.className='mutts-chat'
+  const card=el('article');card.className='mutts-chat mc-flaws'
   card.append(el('strong',doc.name),el('h3','Flaw Events'))
   const list=el('div')
   list.dataset.sceneRecipients=''

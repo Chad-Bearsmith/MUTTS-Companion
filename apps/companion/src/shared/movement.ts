@@ -81,12 +81,15 @@ export function move(a: Positioned, id: string | undefined, to: number, fdos?: n
   place(a, id, plan.end)
   return play
 }
-export function summon(a: Positioned, id: string, to: number | null): PlayState {
+export function summon(a: Positioned, id: string, to: number | null, redeploy = false): PlayState {
   const owner = child(a, id)
   if (!owner || !a.position || !a.play || !independentRules(owner).summon) throw new Error('Summon unavailable.')
   const removed = a.review?.children?.[id] === null
+  const rules = independentRules(owner)
+  if (redeploy && (!rules.detached || removed || to === null || to === position(a, id) || !availableTarget(a, id)))
+    throw new Error('Choose a different Zone for a deployed Detached Summon.')
   if (
-    (to !== null) !== removed ||
+    (!redeploy && (to !== null) !== removed) ||
     (to !== null && (!combatZones.includes(to) || (to !== a.position && !independentRules(owner).detached)))
   )
     throw new Error('Review deployment.')

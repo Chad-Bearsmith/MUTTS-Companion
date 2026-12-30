@@ -5,15 +5,18 @@ import {offerOccurrence,requireResponses} from './responses.js'
 import {eventScope} from './reaction-events.js'
 import { combatZones, movementPlan, independentRules } from '@mutts/core/library/combat-zones'
 import { paymentPools } from '@mutts/core/library/skill-payment'
-import { el, button, sheetDialog, showDialog, showPanel, field, promptActions, isCarouselPortrait } from './controls.js'
-import { at, zoneOf, tokenDoc, relocate, removed, fixed, mapped, placement, tokenFor } from './zone-position.js'
+import { el, button, sheetDialog, showPanel, field, promptActions, isCarouselPortrait } from './controls.js'
+import { at, zoneOf, tokenDoc, relocate, removed, fixed, mapped, placement } from './zone-position.js'
 import { currentScope, conditionReduction, storedState } from './play.js'
 import { groupsOf } from './effect-panel.js'
 import { ruleOf } from './effect-rules.js'
 import { documentUpdate } from './cleanup.js'
 import { readItem } from './exchange.ts'
 import { zoneSetup } from './zone-setup.js'
-import { placeIndependent } from './independent-token.js'
+import { declaring, pendingStep } from './step-lock.js'
+export { pendingStep } from './step-lock.js'
+import { placeIndependent, refreshPlaceButtons } from './independent-token.js'
+import { renderSummonPreview } from './summoning.js'
 
 // SRD · Movement. A standalone token remains usable outside tracked combat.
 function trackedMember(t, doc, combat) {
@@ -30,9 +33,23 @@ export function movementTurn(t, doc, combat = activeCombat()) {
   return !member || (combat.round > 1 && member.id === combat.combatant?.id)
 }
 
+// Keep the last combat position of a fixed Independent across unassigned
+// ground. The actual Zone for targeting still comes from the map.
+function manualOrigin(t) {
+  const doc=tokenDoc(t)
+  return zoneOf(t) ?? (fixed(doc) ? placement(doc)?.children?.[readItem(doc).entry.id] : undefined)
+}
+
+function canRedeploy(t) {
+  const doc=tokenDoc(t)
+  if(doc?.documentName!=='Item'||!doc.isOwner||!placement(doc)||removed(doc)||!movementTurn(t,doc))return false
+  const rules=independentRules(readItem(doc).entry)
+  return rules.detached && rules.summon && !rules.anchored
+}
+
 function plan(t, to, correction, paid=false) {
   const doc = tokenDoc(t),
-    from = zoneOf(t)
+    from = manualOrigin(t)
   if (!doc?.isOwner || removed(doc) || !combatZones.includes(to))
     throw new Error('Review token ownership and deployment.')
   if (correction && !globalThis.game.user.isGM) throw new Error('Only the GM can correct a position.')
@@ -62,14 +79,6 @@ export function chargeStep(doc, p, changes, parentChanges) {
 }
 function signature(p) {
   return JSON.stringify([p.from, p.end, p.group?.value, p.points, p.payer?.uuid, p.blocked, p.ap])
-}
-// SRD 42 · Movement and Reaction Skills. The first transaction pays for
-// one step. The second consumes its receipt, even if another client resumes.
-export function pendingStep(t) {
-  return Array.from(globalThis.game?.messages ?? []).find(message=>{
-    const m=message.flags?.mutts?.movement
-    return m?.pending && !m.effect && m.token===t.uuid && m.eventScope===eventScope()
-  })
 }
 function stepChange(doc,p){
   return p.prevented ? conditionReduction(doc,p.group,p.prevented,true) : {changes:{},operations:[]}
@@ -143,14 +152,14 @@ function refreshSteps(){
     stepControls(message,row.parentElement,row)
   }
 }
-const declaring=new Set()
 function movePrompt(t, to, point, choices = combatZones) {
   const doc = tokenDoc(t)
   const combat = activeCombat()
   const prior=Array.from(document.querySelectorAll('dialog[open][data-move-token]')).find(d=>d.dataset.moveToken===t.uuid)
   if(prior){prior.focus();return}
   const caption = trackedMember(t, doc, combat) ? t.name + ' · Round ' + combat.round : t.name
-  const dialog = sheetDialog(zoneOf(t) ? 'Move' : 'Set Combat Zone', caption),
+  const offer=canRedeploy(t),stationary=fixed(doc)
+  const dialog = sheetDialog(offer && stationary ? 'Redeploy' : manualOrigin(t) ? 'Move' : 'Set Combat Zone', caption),
     box = el('div'),
     grid = el('div'),
     preview = el('div')
@@ -163,11 +172,22 @@ function movePrompt(t, to, point, choices = combatZones) {
   const heading=el('div'),current=el('small')
   heading.className='pair'
   heading.append(el('b','Destination'),current)
-  box.append(heading,grid, preview)
-  const gm = globalThis.game.user.isGM && zoneOf(t) ? field(box, 'GM Correction', false, 'checkbox') : null
-  let expected
+  const methods=el('div')
+  methods.className='move-methods'
+  box.append(heading,grid,methods,preview)
+  const gm = globalThis.game.user.isGM && manualOrigin(t) ? field(box, 'GM Correction', false, 'checkbox') : null
+  let expected,preferSummon=false,redeploy=false
   const confirm = button('Move', async () => {
     const correction = gm?.checked
+    if(redeploy){
+      if(!canRedeploy(t)||!t.parent.tokens.has(t.id)||!expected||globalThis.canvas.scene!==t.parent||
+         (point&&!at(t,point).includes(to)))throw new Error('Review the destination again.')
+      const member=trackedMember(t,doc,combat)
+      if(member && await startPending(combat,member,combat.round))return
+      await placeIndependent(doc,globalThis.canvas,point??t,to,{redeploy:true,expected})
+      dialog.close()
+      return
+    }
     const p = plan(t, to, correction)
     if (
       !t.parent.tokens.has(t.id) ||
@@ -201,6 +221,7 @@ function movePrompt(t, to, point, choices = combatZones) {
             current.textContent='From Zone '+p.from
             grid.querySelectorAll('button').forEach(b=>{b.disabled=true})
             gm?.parentElement.remove()
+            methods.remove()
             box.querySelector('.total')?.remove()
             dialog.querySelector('footer')?.remove()
             await openCardPrompt(occurrence,true,undefined,dialog)
@@ -226,9 +247,20 @@ function movePrompt(t, to, point, choices = combatZones) {
     } finally {declaring.delete(t.uuid)}
   })
   function render() {
-    const from = zoneOf(t)
+    const from = manualOrigin(t)
     current.textContent=from?'Current Zone '+from:''
-    confirm.textContent=gm?.checked || !from ? 'Set Zone' : 'Move'
+    const adjacent=!!to && !!from && Math.abs(from-to)===1
+    const choice=offer && !gm?.checked
+    methods.replaceChildren()
+    if(choice && adjacent && !stationary){
+      for(const [label,useSummon] of [['Ordinary Move',false],['Redeploy Summon',true]]){
+        const b=button(label,()=>{preferSummon=useSummon;render()})
+        b.setAttribute('aria-pressed',String(preferSummon===useSummon))
+        methods.append(b)
+      }
+    }
+    redeploy=choice && (stationary || !adjacent || preferSummon)
+    confirm.textContent=redeploy?'Redeploy':gm?.checked || !from ? 'Set Zone' : 'Move'
     grid.replaceChildren()
     box.querySelector('.total')?.remove()
     preview.replaceChildren()
@@ -239,11 +271,17 @@ function movePrompt(t, to, point, choices = combatZones) {
         render()
       })
       b.className = n === from ? 'curr' : n === to ? 'dest' : ''
-      b.disabled = !choices.includes(n) || n === from || (!!from && !gm?.checked && Math.abs(n - from) !== 1)
+      b.disabled = !choices.includes(n) || n === from || (!!from && !gm?.checked && !choice && Math.abs(n - from) !== 1)
       grid.append(b)
     }
     if (!to || to === from || !choices.includes(to)) return preview.append(el('small', 'Choose a destination.'))
     try {
+      if(redeploy){
+        preview.append(el('b','Combat Zone '+(from?from+' → ':'')+to))
+        expected=renderSummonPreview(preview,doc,t.parent)
+        confirm.disabled=false
+        return
+      }
       const p = plan(t, to, gm?.checked)
       expected = signature(p)
       const row = (name, value) => {
@@ -278,7 +316,8 @@ export function handleDrag(t, point, options) {
   if (!point || options?.muttsRelocate || !mapped(t.parent) || !tokenDoc(t) || t.actor?.type === 'environment')
     return
   const matches = at(t, point),
-    from = zoneOf(t)
+    from = manualOrigin(t)
+  if (removed(tokenDoc(t))) return false
   if (matches.length === 1 && matches[0] === from) return
   const active=pendingStep(t)
   if(active){void openCardPrompt(active);return false}
@@ -291,56 +330,12 @@ export function handleDrag(t, point, options) {
   movePrompt(t, possible.length === 1 ? possible[0] : undefined, { x: point.x, y: point.y }, possible)
   return false
 }
-function summonActions(container, t) {
-  const doc = tokenDoc(t),
-    combat = globalThis.game.combat,
-    prior = placement(doc)
-  if (!prior || !doc?.isOwner || doc.actor || combat.combatant?.actor?.uuid !== doc.uuid || combat.round < 2)
-    return
-  for (const item of doc.items) {
-    if (item.type !== 'skill' || !item.system.portable) continue
-    const entry = readItem(item).entry
-    if (entry.function !== 'Independent' || !independentRules(entry).summon) continue
-    const absent = removed(item)
-    container.append(
-      button((absent ? 'Deploy ' : 'Remove ') + item.name, async () => {
-        if (combat.combatant?.actor?.uuid !== doc.uuid || removed(item) !== absent)
-          throw new Error('Review the active turn.')
-        const token = tokenFor(item)
-        if (absent) {
-          const n = zoneOf(t)
-          if (independentRules(entry).detached) {
-            const dialog = sheetDialog('Deploy', item.name),
-              pad = el('div')
-            pad.className = 'zp-grid'
-            dialog.append(pad)
-            for (const z of combatZones)
-              pad.append(
-                button(String(z), async () => {
-                  await placeIndependent(item, globalThis.canvas, t, z)
-                  dialog.close()
-                }),
-              )
-            showDialog(dialog)
-          } else await placeIndependent(item, globalThis.canvas, t, n)
-        } else {
-          const operations = [
-            documentUpdate(doc, { ['flags.mutts.placements.' + combat.id + '.children.' + entry.id]: null }),
-          ]
-          if (token) operations.push(documentUpdate(token, { hidden: true, 'flags.mutts.removed': true }))
-          await globalThis.foundry.documents.modifyBatch(operations)
-        }
-        container.remove()
-      }),
-    )
-  }
-}
 function picker(t, b) {
   document.getElementById('mutts-zone-picker')?.remove()
   const r = b.getBoundingClientRect(),
     pop = el('div'),
     grid = el('div'),
-    from = zoneOf(t)
+    from = manualOrigin(t)
   pop.id = 'mutts-zone-picker'
   grid.className = 'zp-grid'
   pop.append(el('b', 'Combat Zone'), grid)
@@ -350,7 +345,7 @@ function picker(t, b) {
       if (n !== from) movePrompt(t, n)
     })
     control.className = n === from ? 'curr' : ''
-    control.disabled = !!from && !globalThis.game.user.isGM && Math.abs(n - from) > 1
+    control.disabled = !!from && !globalThis.game.user.isGM && !canRedeploy(t) && Math.abs(n - from) > 1
     grid.append(control)
   }
   document.body.append(pop)
@@ -451,6 +446,7 @@ export function registerZones() {
       pending = true
       globalThis.requestAnimationFrame(() => {
         pending = false
+        refreshPlaceButtons()
         refreshSteps()
         refresh()
       })
@@ -507,7 +503,7 @@ export function registerZones() {
     'updateActor',
     'updateUser',
     'updateCombat',
-    'updateToken', 'deleteToken', 'updateItem', 'deleteItem', 'deleteActor',
+    'createToken', 'updateToken', 'deleteToken', 'deleteCombat', 'createCombat', 'updateItem', 'deleteItem', 'deleteActor',
     'updateCombatant', 'deleteCombatant', 'updateChatMessage', 'deleteChatMessage',
     'createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect',
     'createRegion',
@@ -515,14 +511,4 @@ export function registerZones() {
     'updateRegion',
   ])
     hooks.on(event, queue)
-  hooks.on('renderTokenHUD', (hud) => {
-    const t = hud.object?.document,
-      el = hud.element?.querySelector('.col.right')
-    if (t && el && !el.querySelector('.mutts-summons')) {
-      const group = document.createElement('div')
-      group.className = 'mutts-summons'
-      summonActions(group, t)
-      if (group.children.length) el.append(group)
-    }
-  })
 }

@@ -9,6 +9,11 @@
   --mc-paper:#252421; --mc-ink:#f5efe5; --mc-muted:#c5bdb1; --mc-line:#504b44; --mc-chip:#35322c;
   --mc-win:#b1e4c6; --mc-win-bg:#263d32; --mc-loss:#ffc1c7; --mc-loss-bg:#462e33;
 }
+/* Native heading and paragraph margins would double the grid spacing. */
+.mutts-chat :is(h3,h4,p) { margin:0; border:0; padding:0 }
+.mutts-chat h3:not(.mc-title) {font-weight:700; font-family:inherit; font-size:16px; line-height:1.25; color:inherit}
+.mutts-chat:is(.mc-flaws,.mc-summon) {gap:5px;padding:9px 11px}
+.mutts-chat.mc-summon summary {color:var(--mc-win);font-size:12px}
 .mutts-chat .mc-title {font:600 23px/1.1 Georgia,serif;color:inherit;border:0;padding:0;margin:0}
 .mutts-chat .mc-kind {font-size:10px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;color:var(--mc-muted)}
 .mutts-chat .mc-tags {display:flex;flex-wrap:wrap;gap:3px}

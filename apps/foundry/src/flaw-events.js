@@ -34,6 +34,11 @@ function signature({flaw,tag,n}){
     ...(tag.whenTarget?[tag.whenTarget.kind,tag.whenTarget.id]:[])])
 }
 
+export function summonFlaws(doc,entry){
+  return options(doc).filter(({tag})=>matchesUse(tagId(tag),tagVariableValue(tag,'X'),
+    {summoned:true,skillName:entry.name})).map(({flaw,n})=>flaw.name+' (+'+n+')')
+}
+
 export async function snapshotUses(doc,roll){
   if(!doc?.isOwner || !doc.system?.portable)return []
   const rules=options(doc).filter(({tag})=>{

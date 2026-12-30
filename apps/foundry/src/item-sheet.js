@@ -280,7 +280,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
           if(control.chooseRoll)await control.chooseRoll(start);else start()
         }
         if ('untrained' in data) rollDialog(item.actor,'Untrained Skill Roll',() => ({base:25,total:25,modifiers:[]}),true,item)
-        if ('place' in data) await placeAtViewCenter(item)
+        if ('place' in data) await placeAtViewCenter(item,data.placementAction)
         if (data.resource) {
           control.disabled = true
           const parent = 'parentAp' in data

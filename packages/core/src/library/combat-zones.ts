@@ -20,12 +20,10 @@ export function movementPlan(from: number, to: number, kind: MoveKind, immobile 
 
 import type { IndependentSkill } from '../domain/sheet.ts'
 import type { PlayState } from '../domain/play.ts'
-import { linked, skillCostPlan, spendPlan } from './skill-payment.ts'
+import { linked, skillCostPlan, spendPlan, boonPaymentText } from './skill-payment.ts'
 import { boundRestriction } from './build-cost.ts'
 import { coreReference } from './official-rules.ts'
-import { requirement } from './passive-conditions.ts'
-import { bareName, effectDisplayName } from '../domain/bound-name.ts'
-import { isEffectActive } from './skill-totals.ts'
+import { tagDisplayName } from '../domain/bound-name.ts'
 
 export function independentRules(s: IndependentSkill) {
   const tags = linked(s)
@@ -41,25 +39,27 @@ export function independentRules(s: IndependentSkill) {
 }
 
 // Independent Tags · X Summon applies to deploying, never to removal.
-export function paySummon(skill: IndependentSkill, play: PlayState) {
+export function summonPlan(skill: IndependentSkill, play: PlayState, threshold = play.root.defeatThreshold ?? null) {
   const { costs } = independentRules(skill)
-  if (!costs.length) return play
-  const names = new Set(
-    play.root.effects.filter(isEffectActive).flatMap((e) => {
-      const name = bareName(effectDisplayName(e)).toLowerCase()
-      return [name, name + ' ' + e.kind.toLowerCase()]
-    }),
-  )
+  if (!costs.length) return { paid: play, costs: [], restrictions: [] }
   const tags = costs.map((t) => {
     const tag = boundRestriction(coreReference, t.tag)
     if (!tag) throw new Error('Complete the Summon restriction first.')
-    const check = requirement(
-      tag,
-      play.root,
-      coreReference,
-    )?.({ names, threshold: play.root.defeatThreshold ?? null })
-    if (check?.met === false) throw new Error(check.reason)
     return tag
   })
-  return spendPlan(play, undefined, skillCostPlan({ ...skill, tags }, play, undefined, 'ap', 'parent', true))
+  const plan = skillCostPlan({ ...skill, tags }, play, undefined, 'ap', 'parent', true, () => threshold)
+  if (plan.restriction) throw new Error(plan.restriction)
+  if (plan.points > plan.ap) throw new Error('Requires ' + plan.points + ' AP · ' + plan.ap + ' available.')
+  const paid = spendPlan(play, undefined, plan)
+  const lines = [
+    ...(plan.points ? ['Action Points ' + plan.ap + ' → ' + paid.root.ap] : []),
+    ...(plan.damage ? ['Damage Value ' + play.root.damage + ' → ' + paid.root.damage] : []),
+    ...plan.boons.map(boonPaymentText),
+    ...plan.counters.map(c => c.label + ' ' + c.count + ' → ' + (c.count - 1)),
+  ]
+  return { paid, costs: lines, restrictions: tags.map(t => tagDisplayName(t)) }
+}
+
+export function paySummon(skill: IndependentSkill, play: PlayState) {
+  return summonPlan(skill, play).paid
 }

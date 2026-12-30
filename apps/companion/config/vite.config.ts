@@ -43,5 +43,19 @@ function offlineShell(version: string): Plugin {
 export default defineConfig({
   base: './',
   define: { __SRD_CHANGELOG__: JSON.stringify(publishedHistory()) },
+  // Keep immutable vendor code and shared rules independently cacheable.
+  // offlineShell includes every emitted chunk in the versioned precache.
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'vendor', test: /node_modules/ },
+            { name: 'rules', test: /packages\/(core|data)\// },
+          ],
+        },
+      },
+    },
+  },
   plugins: [react(), offlineShell(buildVersion)],
 })

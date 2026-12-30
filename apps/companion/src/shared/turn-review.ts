@@ -62,6 +62,7 @@ export type TaskCommand = { type: 'turn-task'; id: string; revision: number; rou
   | { action: 'reaction-pass';key:string;others?:string[] }
   | { action: 'reaction-mode';mode:'Guided'|'Assisted'|'Manual' }
   | { action: 'move'; owner?:string; to:number }
+  | { action: 'redeploy'; owner:string; to:number }
   | { action: 'summon'; owner:string; to:number|null }
   | { action: 'side'; side:'Character'|'Enemy' }
   | { action: 'deploy'; choice: ActivationChoice; placement: Placement }
@@ -462,7 +463,7 @@ export function complete(room: Order, cmd: TaskCommand) {
   }
   const task=a.review?.reactionTask
   const pending=task&&task.success===undefined?task:undefined
-  if(task?.success!==undefined && (cmd.action==='move'||cmd.action==='complete')){
+  if(task?.success!==undefined && (cmd.action==='move'||cmd.action==='summon'||cmd.action==='redeploy'||cmd.action==='complete')){
     if(pendingReaction(room.actors,task.id))throw new Error('Resolve the pending Reaction first.')
     requireResponses(room.actors,room.round,task.id,room.zones)
   }
@@ -492,7 +493,7 @@ export function complete(room: Order, cmd: TaskCommand) {
     if(cmd.action!=='complete'||pending.key!==cmd.key||cmd.entry)throw new Error('Resolve the pending event first.')
   }
   if(cmd.action==='finish-step'||cmd.action==='adjudicate')throw new Error('That event has already finished.')
-  if(cmd.action==='move'||cmd.action==='summon'){
+  if(cmd.action==='move'||cmd.action==='summon'||cmd.action==='redeploy'){
     if(room.round===1||a.play.root.recoveryLocked)throw new Error('Wait for the combatant’s turn.')
     if(cmd.action==='move'){
       if(openingTasks(a,room.round))throw new Error('Finish Start of Turn before moving.')
@@ -501,9 +502,10 @@ export function complete(room: Order, cmd: TaskCommand) {
       if(openWindow({id:a.id+'/step/'+a.revision,round:room.round,key:'step',label:'Move · Zone '+from+' → '+cmd.to,
         keys:['move','other'],owner:cmd.owner,from,to:cmd.to,paid:true},paid))return
     }
-    const added=cmd.action==='summon'&&cmd.to===null?formerDelays(room,a,stamina(a),cmd.owner):[]
-    let next=cmd.action==='move'?move(a,cmd.owner,cmd.to):summon(a,cmd.owner,cmd.to)
-    if(cmd.action==='summon' && cmd.to!==null && a.id===room.turn && a.review?.round===room.round){
+    if(cmd.action==='redeploy' && openingTasks(a,room.round))throw new Error('Finish Start of Turn before redeploying.')
+    const added=cmd.action==='redeploy'||(cmd.action==='summon'&&cmd.to===null)?formerDelays(room,a,stamina(a),cmd.owner):[]
+    let next=cmd.action==='move'?move(a,cmd.owner,cmd.to):summon(a,cmd.owner,cmd.to,cmd.action==='redeploy')
+    if(cmd.action!=='move' && cmd.to!==null && a.id===room.turn && a.review?.round===room.round){
       next=editEntity(next,cmd.owner,s=>s.compelTurn?s:{...s,compelTurn:[]})
     }
     if(occurrence)a.review={...a.review,lastMove:undefined,reactionTask:{...occurrence,success:position(a,cmd.owner)===cmd.to}}

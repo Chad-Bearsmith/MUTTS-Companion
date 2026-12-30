@@ -1,6 +1,6 @@
 import {recordSummon} from './flaw-events.js'
 import {deploying} from './combat-phases.js'
-import {tokenSide,tokenMoves,zoneOf} from './zone-position.js'
+import {tokenSide,tokenMoves,zoneOf,removed} from './zone-position.js'
 import { activate, activationGroups } from '@mutts/core/library/activation'
 import { activationDialog } from '../../companion/src/activation-dialog.ts'
 import { documentUpdate, effectOperations } from './cleanup.js'
@@ -22,7 +22,7 @@ function deploymentFor(member,record){
   return deployment(record.sheet,record.play,occupied,zoneOf(member.token))
 }
 export function activationPrompt(doc,skill,toggle,member){
-  if(!doc?.isOwner)return
+  if(!doc?.isOwner||removed(doc))return
   const owner=doc.documentName==='Item'?readItem(doc).entry:undefined
   const {record,state}=currentScope(doc)
   const {sheet,play}=record
@@ -31,6 +31,7 @@ export function activationPrompt(doc,skill,toggle,member){
   return activationDialog({name:doc.name,groups,play,owner,skill,toggle,createDialog:sheetDialog,
     plan:member&&deploymentFor(member,record),
     submit:async(choice,receipt,placement)=>{
+      if(removed(doc))throw new Error('Summon this Independent first.')
       if(!member && deploying(doc))throw new Error('Declare active Boons through Deployment.')
       const live=currentScope(doc)
       if(!doc.isOwner || expected!==JSON.stringify([live.record.sheet,live.state,live.record.play.root.ap,live.record.play.root.defeated]))

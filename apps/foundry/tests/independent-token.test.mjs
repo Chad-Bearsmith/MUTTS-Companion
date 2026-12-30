@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {emptyIndependentBuild} from '@mutts/core/domain/sheet'
+import {emptyEntityPlay} from '@mutts/core/domain/play'
+import {conditionPin} from '@mutts/core/library/official-rules'
+import {tag} from '../../companion/tests/activation-fixture.ts'
+import {prepareEffectTask,turnTasks} from '../src/effect-actions.js'
+import {activeEntities} from '../src/turn-boundary.js'
+import {inEncounter} from '../src/combat-recipients.js'
+import {reviewSummon,unsummon} from '../src/summoning.js'
 import {newActor,newItem,readItem,itemSource} from '../src/exchange.ts'
-import {placeIndependent,repairIndependentArt} from '../src/independent-token.js'
+import {placeIndependent,placementAction,repairIndependentArt} from '../src/independent-token.js'
 
 const bag='icons/svg/item-bag.svg'
 const portrait='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
@@ -117,4 +124,82 @@ test('Autonomous N · one grant per granted owner turn, including deployment and
   assert.equal(delayed,undefined)
   grant()
   assert.equal(state.ap,2)
+})
+
+function deployed(t,restrictions=[]){
+  const entry=readItem(newItem('skill','Prism','Independent')).entry
+  entry.entity=emptyIndependentBuild()
+  entry.total=20
+  entry.tags=[tag('independent.summon'),tag('independent.detached'),
+    ...restrictions.map(X=>tag('independent.x-summon',{X}))]
+  const prior={zone:2,children:{[entry.id]:3}}
+  const actor={...newActor('character','Tester'),documentName:'Actor',uuid:'Actor.a',isOwner:true,
+    getFlag:(_,k)=>k==='placements'?{test:prior}:undefined,getTokenDocument:data=>({toObject:()=>data})}
+  const state=emptyEntityPlay(null)
+  state.damage=7
+  state.effects=[{id:globalThis.crypto.randomUUID(),kind:'Boon',name:'Regenerate',source:'Quick',current:3,active:true,
+    static:false,baseline:null,catalog:{...conditionPin,definitionId:'condition.boon.regenerate'}}]
+  const child={...itemSource(entry,0,{order:0,state}),documentName:'Item',id:'b',uuid:'Actor.a.Item.b',
+    isOwner:true,actor,getFlag(){}}
+  actor.items=[child]
+  actor.items.has=id=>id===child.id
+  const scene={id:'map',tokens:[]}
+  const combat={id:'test',started:true,scene,round:3,getFlag(){}},member={id:'c',actor,parent:combat}
+  combat.combatants=[member]
+  combat.combatant=member
+  const token={id:'t',uuid:'Token.t',flags:{mutts:{independentItem:child.uuid}},parent:scene}
+  scene.tokens.push(token)
+  const writes=[]
+  setup(t,{game:{user:{},combat,combats:[combat],actors:[]},fromUuidSync:()=>child,canvas:{scene},
+    CONFIG:{Token:{documentClass:{canUserCreate:()=>true}}},CONST:{GRID_SNAPPING_MODES:{TOP_LEFT_CORNER:1}},
+    foundry:{documents:{modifyBatch:ops=>writes.push(ops)}}})
+  function pools(ap,damage){
+    const raw=JSON.parse(actor.system.portable)
+    Object.assign(raw.play.root,{ap,damage})
+    actor.system.portable=JSON.stringify(raw)
+  }
+  return {child,actor,combat,member,scene,entry,prior,writes,pools}
+}
+
+test('Both sheet actions follow deployment, missing tokens and suspended turn effects',async t=>{
+  const {child,combat,member,scene,entry,prior,writes}=deployed(t,['Draining 5'])
+  const task=turnTasks(child,'start').find(t=>t.kind==='regenerate')
+  assert.ok(prepareEffectTask(child,task))
+  assert.equal(placementAction(child),'Unsummon')
+  await unsummon(child,scene)
+  const key='flags.mutts.placements.test.children.'+entry.id
+  assert.equal(writes[0][0].updates[0][key],null)
+  assert.equal(writes[0][1].updates[0].hidden,true)
+  prior.children[entry.id]=null
+  assert.equal(placementAction(child),'Summon')
+  assert.equal(inEncounter(combat,child),false)
+  assert.ok(!activeEntities(member).includes(child))
+  assert.equal(prepareEffectTask(child,task),null)
+  assert.deepEqual(turnTasks(child,'start'),[])
+  prior.children[entry.id]=4
+  assert.ok(prepareEffectTask(child,task))
+  scene.tokens=[]
+  assert.equal(placementAction(child),'Place Token')
+  await placeIndependent(child,{ready:true,scene,grid:{getSnappedPoint:p=>p}},{x:10,y:10},2)
+  assert.deepEqual(writes[1].map(op=>op.documentName),['Token'])
+  assert.equal(writes[1][0].data[0].flags.mutts.zone,4)
+})
+
+test('X Summon checks the owner and previews the exact cost without spending on cancellation',async t=>{
+  const {child,scene,pools,prior,entry,combat,writes}=deployed(t,['Exhausting 2','If Wounded','Draining 5'])
+  prior.children[entry.id]=null
+  pools(2,0)
+  assert.throws(()=>reviewSummon(child,scene),/Wounded|Damage/)
+  pools(1,3)
+  assert.throws(()=>reviewSummon(child,scene),/2 AP/)
+  pools(2,3)
+  const {plan,signature}=reviewSummon(child,scene)
+  assert.equal(plan.paid.root.ap,0)
+  assert.equal(plan.paid.root.damage,8)
+  assert.equal(reviewSummon(child,scene).signature,signature)
+  pools(3,3)
+  assert.notEqual(reviewSummon(child,scene).signature,signature)
+  combat.combatant=null
+  assert.throws(()=>reviewSummon(child,scene),/turn/)
+  assert.deepEqual(writes,[])
 })

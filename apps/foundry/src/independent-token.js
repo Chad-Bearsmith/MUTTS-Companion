@@ -1,14 +1,10 @@
-import {mapped,tokenFor,tokenMoves,placement,zoneOf,removed} from './zone-position.js'
-import {independentRules} from '@mutts/core/library/combat-zones'
+import {mapped,tokenFor,tokenMoves,placement,zoneOf,removed,nearest,at} from './zone-position.js'
+import {combatZones,independentRules} from '@mutts/core/library/combat-zones'
 import { activationPrompt } from './activation.js'
-import {autonomousGrant} from './autonomous.js'
-import {recordSummon} from './flaw-events.js'
-import {restrictionAction} from './restriction-action.js'
-import {currentScope,storedState} from './play.js'
-import {locked} from './effect-actions.js'
-import {documentUpdate} from './cleanup.js'
-import {hasRule} from './declarations.js'
+import { renderSummonPreview, summonOperations, unsummon } from './summoning.js'
 import { readItem } from './exchange.ts'
+import { icon } from './icons.js'
+import { el, button, promptActions, sheetDialog, showDialog } from './controls.js'
 
 export function independentLink(actor) {
   return actor?.token?.getFlag('mutts', 'independentItem')
@@ -45,61 +41,161 @@ export async function repairIndependentArt(item) {
   }
 }
 
-export async function placeIndependent(item, board, point, requested) {
-  if (!board?.ready || !board.scene) throw new Error('Open a scene to place this Independent.')
-  const entry=item?.actor && item.isOwner && readItem(item).entry
-  if (entry?.function !== 'Independent')
+// A placed Independent and its map token have separate lifetimes. In
+// particular, replacing a deleted token must not reapply deployment effects.
+export function placementAction(item,scene=globalThis.canvas?.scene){
+  const entry=readItem(item).entry,prior=placement(item)
+  if(prior && independentRules(entry).summon){
+    if(removed(item))return 'Summon'
+    if(tokenFor(item,scene))return 'Unsummon'
+  }
+  return 'Place Token'
+}
+
+function updateButton(b,item){
+  const action=placementAction(item)
+  if(b.dataset.placementAction===action && b.dataset.placementName===item.name)return
+  b.dataset.placementAction=action
+  b.dataset.placementName=item.name
+  const label=action==='Place Token' ? (b.dataset.place?'Place Token for '+item.name:'Place Token') : action+' '+item.name
+  b.setAttribute('aria-label',label)
+  b.title=label
+  b.innerHTML=icon(action==='Place Token'?'place':action.toLowerCase())
+}
+
+export function bindPlacementButtons(root,doc){
+  for(const b of root.querySelectorAll('[data-place]')){
+    const item=b.dataset.place?doc.items.get(b.dataset.place):doc
+    if(!item?.actor||!item.isOwner){b.remove();continue}
+    b.dataset.placementItem=item.uuid
+    updateButton(b,item)
+  }
+}
+export function refreshPlaceButtons(){
+  for(const b of document.querySelectorAll('[data-placement-item]')){
+    const item=globalThis.fromUuidSync(b.dataset.placementItem)
+    if(item?.actor && item.isOwner)updateButton(b,item)
+    else b.remove()
+  }
+}
+
+function verify(item,board){
+  if(!board?.ready || !board.scene)throw new Error('Open a scene to place this Independent.')
+  if(!item?.actor||!item.isOwner||!item.actor.items.has(item.id)||readItem(item).entry.function!=='Independent')
     throw new Error('Choose an Independent Skill you own.')
-  const existing=tokenFor(item,board.scene)
-  if (!existing&&!globalThis.CONFIG.Token.documentClass.canUserCreate(globalThis.game.user))
-    throw new Error('Token creation requires scene token permission.')
-  const owner = item.actor
-  const position = board.grid.getSnappedPoint(point, { mode: globalThis.CONST.GRID_SNAPPING_MODES.TOP_LEFT_CORNER })
-  const token = await owner.getTokenDocument({
-    ...position, name: item.name, actorLink: false,
-    texture: { src: tokenArt(item,entry) }, flags: { mutts: { independentItem: item.uuid } }
-  })
-  const scene=board.scene
-  const combat=globalThis.game.combat,prior=placement(item),rules=independentRules(entry)
-  const parent=tokenFor(owner,scene),zone=rules.detached?(requested??zoneOf(parent)):zoneOf(parent)
-  const tracked=prior&&rules.summon
-  if(tracked&&(!zone||!removed(item)||combat.combatant?.actor?.uuid!==owner.uuid||combat.round<2))throw new Error('Deploy a removed Summon during its owner’s turn.')
-  if(existing&&!tracked)throw new Error('This Independent already has a token.')
-  const actions=await restrictionAction(entry,'independent.x-summon',owner,'Deploy Independent')
-  if(!actions)return
-  if(!item.isOwner || !owner.items.has(item.id) || board.scene!==scene)throw new Error('Review this deployment again.')
-  const revive=hasRule(entry,'independent.revive')
-  if(revive || tracked){
-    if(revive && locked(item))throw new Error('Recovery is locked until combat ends.')
-    const data=JSON.parse(item.system.portable),state=storedState(item,data)
-    const recover=revive && (currentScope(item).state.damage || state.defeated)
-    if(recover)Object.assign(state,{damage:0,defeated:false})
-    const grant=tracked?autonomousGrant(item,state,{deployed:true}):undefined
-    if(grant || recover)actions.push(documentUpdate(item,{'system.portable':JSON.stringify(data),...grant}))
-  }
-  // Placement alone can be scene setup. Only a confirmed deployment establishes a Summon event.
-  const declaration=actions.find(op=>op.documentName==='ChatMessage')
-  if((tracked||declaration) && hasRule(entry,'independent.summon'))
-    await recordSummon(actions,owner,entry,declaration)
-  if(tracked){
-    if(!removed(item)||combat.combatant?.actor?.uuid!==owner.uuid)throw new Error('Review the current turn.')
-    actions.push(documentUpdate(owner,{['flags.mutts.placements.'+combat.id+'.children.'+entry.id]:zone}))
-  }
-  if(existing)actions.push(tokenMoves(existing,zone))
-  else{
-    const data=token.toObject()
-    if(zone){
-      data.flags.mutts.zone=zone
-      if(mapped(scene)){
-        const target=tokenMoves(token,zone).updates[0]
-        Object.assign(data,{x:target.x,y:target.y})
-      }
+  const combat=globalThis.game.combat
+  if(placement(item) && combat?.scene && combat.scene.id!==board.scene.id)
+    throw new Error('Open the combat scene to manage this Independent.')
+}
+
+function tokenAt(item,board,point){
+  const {x,y}=board.grid.getSnappedPoint(point,{mode:globalThis.CONST.GRID_SNAPPING_MODES.TOP_LEFT_CORNER})
+  return item.actor.getTokenDocument({
+    x,y,name:item.name,actorLink:false,texture:{src:tokenArt(item,readItem(item).entry)},
+    flags:{mutts:{independentItem:item.uuid}},
+  },{parent:board.scene})
+}
+
+const placing=new Set()
+export async function placeIndependent(item,board,point,requested,{redeploy=false,expected,action,expectedOwnerZone}={}){
+  verify(item,board)
+  const key=item.actor.uuid
+  if(placing.has(key))throw new Error('Wait for the previous placement to finish.')
+  placing.add(key)
+  try{
+    const scene=board.scene
+    const existing=tokenFor(item,scene)
+    const mode=placementAction(item,scene)
+    if(action && action!==mode)throw new Error('Review the current deployment.')
+    if(!redeploy && existing && mode!=='Summon')throw new Error('This Independent already has a token.')
+    if(!existing && !globalThis.CONFIG.Token.documentClass.canUserCreate(globalThis.game.user))
+      throw new Error('Token creation requires scene token permission.')
+    const token=existing??await tokenAt(item,board,point)
+    const entry=readItem(item).entry,rules=independentRules(entry)
+    const prior=placement(item)
+    const saved=prior?.children?.[entry.id]
+    const current=zoneOf(existing)??saved
+    if(redeploy && (mode!=='Unsummon'||!rules.detached||rules.anchored||requested===current))
+      throw new Error('Choose another Zone for a deployed Detached Summon.')
+    const deploying=redeploy||mode==='Summon'
+    const ownerZone=zoneOf(tokenFor(item.actor,scene))
+    if(expectedOwnerZone!=null && ownerZone!==expectedOwnerZone)throw new Error('The owner moved. Review the destination again.')
+    const zone=!deploying && saved!=null?saved:rules.detached?requested:ownerZone
+    if((deploying||rules.detached||zone!=null) && !combatZones.includes(zone))throw new Error('Choose a Combat Zone.')
+    const operations=deploying?await summonOperations(item,scene,zone,redeploy,expected):[]
+    verify(item,board)
+    if(scene!==board.scene||tokenFor(item,scene)!==existing||placementAction(item,scene)!==mode||
+      (!rules.detached && zoneOf(tokenFor(item.actor,scene))!==ownerZone)||
+      (redeploy && (zoneOf(existing)??placement(item)?.children?.[entry.id])!==current))
+      throw new Error('Review this deployment again.')
+    const coords=zone && mapped(scene)?nearest(token,zone,new Map(),point):undefined
+    if(existing)operations.push(tokenMoves(existing,zone,coords))
+    else{
+      const data=token.toObject()
+      if(zone)data.flags.mutts.zone=zone
+      if(coords)Object.assign(data,coords)
+      operations.push({action:'create',documentName:'Token',parent:scene,data:[data]})
     }
-    actions.push({action:'create',documentName:'Token',parent:board.scene,data:[data]})
+    const result=await globalThis.foundry.documents.modifyBatch(operations)
+    if(deploying && rules.costs.length)activationPrompt(item)
+    return result
+  }finally{placing.delete(key)}
+}
+
+async function requestPlacement(item,board,point,drop=false){
+  verify(item,board)
+  const scene=board.scene,action=placementAction(item,scene)
+  const entry=readItem(item).entry,rules=independentRules(entry)
+  const existing=tokenFor(item,scene)
+  if(action==='Unsummon'){
+    if(drop)throw new Error('This Independent already has a token. Drag the token to move it.')
+    return unsummon(item,scene)
   }
-  const result=await globalThis.foundry.documents.modifyBatch(actions)
-  if(declaration)activationPrompt(item)
-  return result
+  if(existing && action!=='Summon')throw new Error('This Independent already has a token.')
+  const select=rules.detached && placement(item)?.children?.[entry.id]==null
+  let matches=[]
+  if(select && drop && mapped(scene)){
+    const target=await tokenAt(item,board,point)
+    matches=at(target,target)
+  }
+  let zone=matches.length===1?matches[0]:undefined
+  if((!select || zone) && action==='Place Token')return placeIndependent(item,board,point,zone,{action})
+  const dialog=sheetDialog(action,item.name)
+  const body=el('div')
+  body.className='zr'
+  dialog.append(body)
+  const expectedOwnerZone=select?undefined:zoneOf(tokenFor(item.actor,scene))
+  const pad=el('div')
+  pad.className='zp-grid'
+  const confirm=button(action,async()=>{
+    if(board.scene!==scene)throw new Error('The scene changed. Review this placement.')
+    await placeIndependent(item,board,point,zone,{expected,action,expectedOwnerZone})
+    dialog.close()
+  })
+  const refresh=()=>{
+    confirm.disabled=select && !zone
+    for(const b of pad.children){
+      const chosen=Number(b.textContent)===zone
+      b.classList.toggle('dest',chosen)
+      b.setAttribute('aria-pressed',String(chosen))
+    }
+  }
+  const expected=action==='Summon'?renderSummonPreview(body,item,scene):undefined
+  if(select){
+    body.append(el('b','Combat Zone'),pad)
+    for(const n of combatZones){
+      const b=button(String(n),()=>{zone=n;refresh()})
+      b.disabled=matches.length>1 && !matches.includes(n)
+      pad.append(b)
+    }
+  }else{
+    const n=expectedOwnerZone
+    if(!n)throw new Error('Place the owner in a Combat Zone first.')
+    body.append(el('b','Combat Zone '+n+' · '+item.actor.name))
+  }
+  dialog.append(promptActions(dialog,confirm))
+  refresh()
+  showDialog(dialog)
 }
 
 export function registerIndependentDrops() {
@@ -109,13 +205,14 @@ export function registerIndependentDrops() {
   })
   globalThis.Hooks.on('dropCanvasData', (board, data) => {
     if (data.type !== 'mutts-independent') return
-    globalThis.fromUuid(data.uuid).then(item => placeIndependent(item,board,data)).catch(error => globalThis.ui.notifications.error(error.message))
+    globalThis.fromUuid(data.uuid).then(item => requestPlacement(item,board,data,true)).catch(error => globalThis.ui.notifications.error(error.message))
     return false
   })
 }
 
-export function placeAtViewCenter(item) {
-  const board = globalThis.canvas
-  if (!board?.ready) throw new Error('Open a scene to place this Independent.')
-  return placeIndependent(item,board,board.stage.pivot)
+export function placeAtViewCenter(item,action) {
+  const board=globalThis.canvas
+  verify(item,board)
+  if(action && placementAction(item,board.scene)!==action)throw new Error('Review the current deployment.')
+  return requestPlacement(item,board,{x:board.stage.pivot.x,y:board.stage.pivot.y})
 }

@@ -6,7 +6,7 @@ import {inEncounter} from './combat-recipients.js'
 import {reactionTotals} from '@mutts/core/library/reactions'
 import {offerOccurrence,requireResponses,reactionControls} from './responses.js'
 import {linkedRolls,eventScope} from './reaction-events.js'
-import {tokenFor} from './zone-position.js'
+import {tokenFor,removed} from './zone-position.js'
 import {stableId} from './card-history.js'
 import {recipientStepper} from './recipient-values.js'
 import { isEffectActive } from '@mutts/core/library/skill-totals'
@@ -51,6 +51,7 @@ export function priorityGroups(effects,kind){
 }
 
 export function turnTasks(doc,type){
+  if(removed(doc))return []
   const {state}=currentScope(doc)
   const groups=groupsOf(state.effects).filter(g=>g.value)
   const tasks=[]
@@ -88,6 +89,7 @@ export function disableReductions(doc){
   })
 }
 export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
+  if(removed(doc))return null
   const data=currentScope(doc),{state,record}=data,groups=groupsOf(state.effects)
   const group=groups.find(g=>effectIdentity(g.first)===task.group && g.value && (!task.sources||g.sources.some(e=>task.sources.includes(e.id)&&isEffectActive(e))))
   const stored=JSON.parse(doc.system.portable), target=storedState(doc,stored),operations=[]
@@ -322,6 +324,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
     confirm.disabled=adjustable && (!opposing.validity.valid||!adjustment.validity.valid)
   }
   const confirm=button(adjustable?'Apply':'Confirm '+task.label,async()=>{
+    if(removed(doc))throw new Error('Effects are suspended while unsummoned.')
     if(adjustable&&!occurrence){
       validate()
       const id=await eventKey
@@ -396,6 +399,12 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
       }
       return
     }
+    if(removed(doc) && task.kind!=='delayed'){
+      delete node.dataset.turnPending
+      update(true,'Suspended')
+      body.append(el('small','Effects are suspended while unsummoned.'))
+      return
+    }
     if(expired){update(true,'Expired');body.append(el('small','Turn Expired'));return}
     if(task.kind==='delayed'){
       const schedule=doc.getFlag('mutts','delayedEffects')?.[task.schedule]
@@ -445,7 +454,7 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
   normalizeNumbers(node)
   node.addEventListener('mutts-turn-refresh',()=>{
     if(!node.isConnected||node.closest('[data-turn-review]'))return
-    if(confirm.isConnected && !doc.getFlag('mutts','appliedCards')?.[key])preview()
+    if(confirm.isConnected && !removed(doc) && !doc.getFlag('mutts','appliedCards')?.[key])preview()
     else render()
   })
   render()

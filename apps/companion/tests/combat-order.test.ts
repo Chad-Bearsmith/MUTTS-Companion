@@ -1710,3 +1710,41 @@ test('Autonomous N · recovery without redeployment can grant AP only once durin
   change(false)
   assert.equal(entityPlay(a.play,id).ap,0)
 })
+
+// Independent Tags · redeployment is a new Summon, not a Move or a fresh turn.
+test('Detached Summon · atomically redeploy, pay the owner and preserve the turn',()=>{
+  const a=participant('Mara'),room=encounter(a),id=crypto.randomUUID()
+  const tags=[tag('independent.summon'),tag('independent.detached'),tag('independent.stationary'),
+    tag('independent.autonomous-n',{N:'2'}),tag('independent.x-summon',{X:'Draining 5'})]
+  a.sheet.skills=[{id,name:'Prism',description:'',function:'Independent',total:20,buildPoints:null,entity:emptyIndependentBuild(),tags}]
+  a.sheet.flaws=[{id:crypto.randomUUID(),name:'Bond',description:'',flawPoints:null,magnitude:5,
+    tags:[tag('flaw.n-when-summon-x',{N:'5',X:'Prism'})],bane:tag('flaw-bane.hinder-x',{X:'Health'})}]
+  a.play=resolveCorePlay(a.play,a.sheet)
+  room.round=3
+  Object.assign(a,{position:2,review:{children:{[id]:null}}})
+  applyCommand(room,'gm',order(room,'start'))
+  const review=room.actors[0].review!
+  review.done=[JSON.stringify([undefined,'Stamina'])]
+  const use=(action:'redeploy'|'summon'|'move',to:number)=>applyCommand(room,'gm',{
+    type:'turn-task',id:a.id,revision:a.revision,round:room.round,action,owner:id,to,
+  })
+  assert.throws(()=>use('redeploy',1))
+  use('summon',1)
+  assert.equal(a.play.root.damage,5)
+  a.play.independent[0].state.ap=1
+  assert.throws(()=>use('move',2))
+  assert.throws(()=>use('redeploy',1))
+  use('redeploy',5)
+  assert.equal(room.actors[0].review?.children?.[id],5)
+  assert.equal(a.play.root.damage,10)
+  assert.equal(a.play.root.flawEvents?.length,2)
+  assert.equal(a.play.independent[0].state.ap,1)
+  assert.equal(room.actors[0].review?.reactionTask,undefined)
+  tags.splice(-1,1,tag('independent.x-summon',{X:'Exhausting 2'}))
+  a.play.root.ap=1
+  const initial=structuredClone(a)
+  assert.throws(()=>use('redeploy',2),/2 AP/)
+  assert.deepEqual(a,initial)
+  tags.splice(1,1)
+  assert.throws(()=>use('redeploy',2),/Detached/)
+})

@@ -1,5 +1,6 @@
 import { history, registerCompel } from './compel.js'
 import {inEncounter} from './combat-recipients.js'
+import {removed} from './zone-position.js'
 import {activeEntities,refreshTurn,dueNow} from './turn-boundary.js'
 import { activationPrompt,placementOf } from './activation.js'
 import {addResolutionButton,openCardPrompt} from './card-prompt.js'
@@ -241,7 +242,6 @@ function reminder(t,dialog,message){
     const next=reminder(t,dialog,message)
     if(message && card.closest('.message-content'))addResolutionButton(message,next)
     card.replaceWith(next)
-    if(dialog?.querySelector?.('[data-pending-count]'))dialog.querySelector('[data-pending-count]').textContent=next.querySelectorAll('[data-turn-pending]').length+' Pending'
     if(dialog && !next.querySelector('[data-turn-pending]') && (card.querySelector('[data-turn-pending]') || !next.querySelector('[data-delay-reminders]')))dialog.close()
     if(focused)next.querySelectorAll('input')[inputs.indexOf(focused)]?.focus({preventScroll:true})
   }
@@ -261,11 +261,14 @@ function reminder(t,dialog,message){
   let displayed
   for(const [index,task] of (t.tasks??[]).entries()){
     const doc=globalThis.fromUuidSync(task.doc)
-    if(!doc?.isOwner)continue
+    if(!doc?.isOwner || removed(doc))continue
     const taskKey=awardKey(t)+'_'+t.type+'_'+index
     if(doc!==actor && doc!==displayed)card.append(el('h4',doc.name))
     displayed=doc
-    const validate=()=>requireTurn(t,true)
+    const validate=()=>{
+      if(removed(doc))throw new Error('This Independent is unsummoned.')
+      return requireTurn(t,true)
+    }
     if(task.kind==='health'){
       const rolled=globalThis.game.messages.find(m=>m.isContentVisible && m.getFlag('mutts','rollCard')?.healthTurn?.key===taskKey)
       if(!rolled && (!c || !currentScope(doc).state.defeated || locked(doc)))continue
@@ -291,13 +294,13 @@ function reminder(t,dialog,message){
   }
   if(start)for(const [id,uuid] of Object.entries(actor.getFlag('mutts','turnEvents')?.[key]??{})){
     const doc=globalThis.fromUuidSync(uuid),task=doc?.getFlag('mutts','cardPrompts')?.[id]
-    if(doc?.isOwner && task)card.append(el('small',doc.name),taskControl(task,id+'_event',()=>{},refresh))
+    if(doc?.isOwner && !removed(doc) && task)card.append(el('small',doc.name),taskControl(task,id+'_event',()=>{},refresh))
   }
   if(start)for(const message of globalThis.game.messages){
     const task=promptData(message,'effectTask')
     if(task?.turn!==awardKey(t)||!message.isContentVisible)continue
     const doc=globalThis.fromUuidSync(task.doc)
-    if(doc?.isOwner){card.append(el('small',doc.name),taskControl(task,message.id+'_event',()=>{},refresh))}
+    if(doc?.isOwner && !removed(doc)){card.append(el('small',doc.name),taskControl(task,message.id+'_event',()=>{},refresh))}
   }
   if(start && c && message)appendDelayedActions(card,t,c,message.timestamp)
   const saved=actor.getFlag('mutts','appliedCards')?.[key]
@@ -391,10 +394,7 @@ function showTurn(t,message){
     const dialog=sheetDialog(t.type==='start'?'Start of Turn':'End of Turn',t.name+' · Round '+t.round)
     const review=reminder(t,dialog,message)
     if(!review.querySelector('[data-turn-pending],[data-delay-reminders]'))return
-    const footer=el('div'),count=el('small',review.querySelectorAll('[data-turn-pending]').length+' Pending')
-    count.dataset.pendingCount=''
-    footer.className='mutts-turn-footer';footer.append(count,button('Later',()=>dialog.close()))
-    dialog.append(review,footer)
+    dialog.append(review)
     let stack=document.querySelector('.mutts-turn-prompts')
     if(!stack){
       stack=el('div');stack.className='mutts-turn-prompts'

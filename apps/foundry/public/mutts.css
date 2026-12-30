@@ -251,7 +251,13 @@ dialog.mutts-prompt.mutts-txt {
 #combat-popout .combatant .mutts-zone.mz-pin[data-fixed]{cursor:default}
 #combat-popout .combatant .mutts-zone.mz-pin:not([data-fixed]):hover{background:#3b2c2a;border-color:#f5bd9a}
 #combat-popout .combatant .mutts-zone.mz-pin[data-fixed] i:last-child{visibility:hidden}
-.mutts-zone[data-fixed] i:last-child{visibility:hidden}.mutts-summons{display:grid;gap:4px}.mutts-summons button{white-space:nowrap}
+.mutts-zone[data-fixed] i:last-child{visibility:hidden}
+#token-hud .col button.mutts-zone.zt:not([aria-disabled]){pointer-events:auto}
+.mutts-prompt .summon-review{display:grid;gap:5px;padding:9px;background:var(--soft);border-radius:5px}
+.mutts-prompt .move-methods:not(:empty){display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mutts-prompt .move-methods:empty{display:none}
+.mutts-prompt .move-methods button[aria-pressed=true]{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+
 .mutts-map-preview:not([hidden]){position:fixed;pointer-events:none;display:flex;z-index:10}
 .mutts-map-preview>div{flex:1;min-width:0;text-align:center;padding:15px 0;color:white;font-weight:bold;text-shadow:1px 1px 3px black;border:1px solid}
 dialog.mutts-prompt.mutts-zone-setup{width:340px;margin:0;position:fixed;inset:100px 20px auto auto}
@@ -264,10 +270,8 @@ dialog.mutts-prompt.mutts-zone-setup{width:340px;margin:0;position:fixed;inset:1
 :is(#combat,#combat-popout) .combatant button.mutts-zone.zt{width:50px!important;margin:0 7px 0 1px!important;height:var(--mutts-zone-height,32px)!important}
 #combat-popout .combatant button.mutts-zone.mz-pin{width:40px!important;height:24px!important;margin:0!important}
 .mutts-chat[data-turn-review] .mc-action-body .mutts-adjustments summary{cursor:pointer;font-size:12px}
-.mutts-turn-prompts .mutts-chat[data-turn-review] .mc-action-body:has(.mutts-adjustments){display:grid;grid-template-columns:1fr auto;align-items:center}
-.mutts-turn-prompts .mutts-adjustments{grid-column:1/-1}
-.mutts-turn-prompts .mutts-turn-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
-.mutts-turn-prompts .mutts-turn-footer button{width:auto;margin-left:auto}
+.mutts-chat[data-turn-review] .mc-action-body:has(>.mutts-adjustments){grid-template-columns:minmax(0,1fr)}
+.mutts-chat[data-turn-review] .mc-action-body>button{width:100%}
 .mutts-map-preview>canvas{width:100%;height:100%;image-rendering:pixelated}
 .mutts-map-preview>span{position:absolute;transform:translate(-50%,-50%);padding:4px 8px;white-space:nowrap;background:#201e1ef2;color:#fff;border-radius:5px;border:1px solid var(--pin-color);font:bold 13px sans-serif;box-shadow:0 1px 5px #0008}
 .mutts-map-preview>span i{color:var(--pin-color);margin-right:5px}

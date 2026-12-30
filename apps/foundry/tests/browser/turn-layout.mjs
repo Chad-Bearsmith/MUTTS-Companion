@@ -192,3 +192,126 @@ test('Paid Move refreshes both open controls after leaving, returning and losing
     assert.equal(await page.locator('dialog[open]').count(),1)
   }
 })
+
+test('Token HUD leaves Summons on sheets and allows pointer clicks only on editable Zones',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const assets=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+    entry:fileURLToPath(new URL('../../src/zone-controls.js',import.meta.url)),name:'zoneUI',formats:['iife']
+  }}})
+  for(const theme of ['', 'crlngn-ui crlngn-combat-tracker']){
+    const page=await browser.newPage()
+    await page.setContent(`<body class="${theme}"><form id="token-hud" style="pointer-events:none">
+      <div class="col left"><div class="attribute elevation"></div></div>
+      <div class="col right"><button data-action="combat"></button></div></form></body>`)
+    await page.addStyleTag({path:fileURLToPath(new URL('../../public/mutts.css',import.meta.url))})
+    await page.addScriptTag({content:assets[0].output[0].code})
+    await page.evaluate(()=>{
+      const scene={id:'map',tokens:[],regions:[]}
+      const token={parent:scene,id:'owner',actor:{type:'character',isOwner:true},flags:{mutts:{zone:2}}}
+      const hud={object:{document:token},element:globalThis.document.querySelector('#token-hud')}
+      globalThis.canvas={tokens:{hud},scene}
+      globalThis.game={user:{isGM:false},messages:[]}
+      globalThis.Hooks={on(name,fn){if(name==='renderTokenHUD')globalThis.refreshHUD=()=>fn(hud)}}
+      globalThis.zoneUI.registerZones()
+      globalThis.refreshHUD()
+    })
+    const pin=page.locator('#token-hud .mutts-zone')
+    await pin.click({timeout:3000})
+    assert.equal(await page.locator('#mutts-zone-picker .curr').textContent(),'2')
+    assert.equal(await page.locator('#token-hud .mutts-summons').count(),0)
+    await page.evaluate(()=>{
+      globalThis.document.querySelector('#mutts-zone-picker').remove()
+      globalThis.canvas.scene.regions=[{testPoint:()=>true,flags:{mutts:{zone:3}}}]
+      globalThis.canvas.scene.grid={size:100}
+      globalThis.refreshHUD()
+    })
+    await page.waitForSelector('#token-hud [aria-disabled=true]',{timeout:3000})
+    assert.equal(await pin.textContent(),'3')
+    assert.equal(await pin.evaluate(b=>globalThis.getComputedStyle(b).pointerEvents),'none')
+    await page.close()
+  }
+})
+
+test('Detached Stationary Summon retains its last Zone across a gap and offers only Redeploy', async t=>{
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  const {newActor,newItem,readItem,itemSource}=await import('../../src/exchange.ts')
+  const {tag}=await import('../../../companion/tests/activation-fixture.ts')
+  const {emptyIndependentBuild}=await import('@mutts/core/domain/sheet')
+  const entry=readItem(newItem('skill','Prism','Independent')).entry
+  entry.entity=emptyIndependentBuild()
+  entry.tags=['summon','detached','stationary'].map(id=>tag('independent.'+id))
+  entry.tags.push(tag('independent.x-summon',{X:'Draining 5'}))
+  await page.setContent('<div><button data-place="b" data-placement-item="Actor.a.Item.b"></button></div>'+
+    '<div><button data-place="" data-placement-item="Actor.a.Item.b"></button></div>')
+  const assets=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+    entry:fileURLToPath(new URL('../../src/zone-controls.js',import.meta.url)),name:'zoneUI',formats:['iife']
+  }}})
+  await page.addScriptTag({content:assets[0].output[0].code})
+  const actual=await page.evaluate(({root,item,id})=>{
+    const prior={zone:2,children:{[id]:1}}
+    const actor={...root,uuid:'Actor.a',documentName:'Actor',isOwner:true,
+      getFlag:(_,key)=>key==='placements'?{battle:prior}:undefined}
+    const child={...item,id:'b',uuid:'Actor.a.Item.b',actor,documentName:'Item',isOwner:true,getFlag(){}}
+    actor.items=[child]
+    actor.items.has=i=>i===child.id
+    const regions=[1,2,4].map(zone=>({flags:{mutts:{zone}},testPoint:p=>Math.ceil(p.x/100)===zone}))
+    const scene={id:'map',grid:{size:100},regions}
+    const token={id:'t',uuid:'Token.t',parent:scene,name:'Prism',flags:{mutts:{independentItem:child.uuid}},
+      width:1,height:1,x:0,y:0}
+    scene.tokens=[token]
+    const member={actor,id:'a'}
+    const combat={id:'battle',started:true,round:3,scene,combatants:[member],combatant:member,getFlag(){}}
+    globalThis.game={user:{isGM:false},combat,combats:[combat],actors:[],messages:[],
+      settings:{get:()=>({colorScheme:{applications:'dark'}})}}
+    globalThis.canvas={scene}
+    globalThis.fromUuidSync=()=>child
+    globalThis.Hooks={on(name,fn){if(name==='updateActor')globalThis.placement=z=>{prior.children[id]=z;fn()}}}
+    globalThis.zoneUI.registerZones()
+    globalThis.placement(1)
+    const drag=x=>globalThis.zoneUI.handleDrag(token,{x,y:0})!==false
+    const gap=drag(200)
+    token.x=200
+    return [gap,drag(210),drag(0),drag(300)]
+  },{root:newActor('character','Tester'),item:itemSource(entry,0),id:entry.id})
+  assert.deepEqual(actual,[true,true,true,false])
+  const dialog=page.locator('dialog[open]')
+  assert.match(await dialog.innerText(),/Combat Zone 1 → 4/)
+  assert.match(await dialog.innerText(),/Damage Value 0 → 5/)
+  assert.equal(await dialog.getByText('Ordinary Move').count(),0)
+  assert.ok(await dialog.getByRole('button',{name:'Redeploy',exact:true}).isEnabled())
+  await dialog.getByRole('button',{name:'Cancel'}).click()
+  assert.equal(await page.locator('[data-placement-action="Unsummon"]').count(),2)
+  await page.evaluate(()=>globalThis.placement(null))
+  await page.waitForSelector('[data-placement-action="Summon"]',{timeout:2000})
+  assert.equal(await page.locator('[data-placement-action="Summon"]').count(),2)
+})
+
+test('Chat margins stay compact and Apply fills its row before and after moving the turn prompt',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  await page.setContent(`<style>h3,p{margin-block:2em}button{width:auto}</style>
+    <article class="mutts-chat mc-flaws"><h3>Flaw Events</h3><p>Applied</p></article>
+    <div class="mutts-turn-prompts"><dialog open class="mutts-prompt">
+      <article class="mutts-chat" data-turn-review><div class="mc-action-body">
+        <details class="mutts-adjustments"><summary>Adjustments</summary></details>
+        <div>Damage Value</div><button>Apply</button>
+      </div></article></dialog></div>`)
+  for(const name of ['mutts','chat']){
+    await page.addStyleTag({path:fileURLToPath(new URL('../../public/'+name+'.css',import.meta.url))})
+  }
+  for(const moved of [false,true]){
+    const sizes=await page.evaluate(moved=>{
+      const {document,getComputedStyle}=globalThis
+      if(moved)document.body.append(document.querySelector('dialog'))
+      const row=document.querySelector('.mc-action-body')
+      return [row.lastElementChild.offsetWidth,row.firstElementChild.offsetWidth,
+        ...Array.from(document.querySelectorAll('h3,p'),n=>getComputedStyle(n).margin)]
+    },moved)
+    assert.deepEqual(sizes,[sizes[1],sizes[1],'0px','0px'])
+    assert.ok(sizes[0]>250)
+  }
+})

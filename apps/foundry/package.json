@@ -1,6 +1,6 @@
 {
   "name": "@mutts/foundry",
-  "version": "0.15.257",
+  "version": "0.15.258",
   "private": true,
   "type": "module",
   "scripts": {
