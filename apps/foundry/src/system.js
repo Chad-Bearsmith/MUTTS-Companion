@@ -22,7 +22,7 @@ import { registerTurns } from './turns.js'
 import { registerInitiative } from './initiative.js'
 import { actorSheetClass } from './actor-sheet.js'
 import { el, button, sheetDialog, showDialog } from './controls.js'
-import { actorBackup, registerCards } from './play.js'
+import { actorBackup, registerCards, currentScope, applyRollEffect } from './play.js'
 import { newActor, newItem, previewSheet, previewText, readItem, reference } from './exchange.ts'
 import { MuttsItemSheet } from './item-sheet.js'
 import { registerIndependentDrops } from './independent-token.js'
@@ -132,7 +132,7 @@ Hooks.once('init', () => {
   registerGroupRolls()
   registerCardPrompts()
   registerSkillControls()
-  registerRecipientRequests()
+  registerRecipientRequests(currentScope,applyRollEffect)
   registerTransfers()
   for (const [key, types, Sheet] of [['Actor', ['character', 'enemy'], MuttsActorSheet], ['Item', ['skill', 'flaw'], MuttsItemSheet]]) {
     const Model = key === 'Actor' ? ActorModel : PortableModel

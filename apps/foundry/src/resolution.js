@@ -9,19 +9,19 @@ import {reactionResult,reactionTotals} from '@mutts/core/library/reactions'
 import {confirmRemovals,groupKey,removalId,removalOptions,selectableGroups} from './removal.js'
 import {captureCardPosition} from './card-scroll.js'
 import {zoneOf,fixed} from './zone-position.js'
-import {zones,zone,moveTo} from './movement.js'
+import {zones,zone} from './movement.js'
 import {recipientReview} from './recipient-review.js'
 import {recipientValues} from './recipient-values.js'
 import {selectionId} from './card-history.js'
 import {effectIndex} from './flaw-triggers.js'
-import {requestResolution,resolutionRecipients,resolutionRecipient,declarationLocked} from './recipient-request.js'
+import {remoteEffect} from './remote-effect.js'
+import {resolutionRecipients,resolutionRecipient,declarationLocked} from './recipient-request.js'
 import {appliedReceipt,commitReceipt} from './card-receipt.js'
 import {cardRow,receiptLine,receiptInfo} from './card-row.js'
 import {taskControl} from './effect-actions.js'
-import { movement, ruleOf, effectIdentity } from './effect-rules.js'
+import { movement } from './effect-rules.js'
 import { button, choose, el, field, sheetDialog, showDialog, promptActions } from './controls.js'
-import { finalDegrees } from './final-degrees.ts'
-import { recipientAdjustments } from './incoming-degrees.js'
+import { effectResult, movementResult, finishEffect } from './effect-result.js'
 import { targetsSelf, resolutionRoll, sceneRecipients, rollRecipients } from './scene-recipients.js'
 import { groupsOf } from './effect-panel.js'
 
@@ -103,16 +103,11 @@ function proposalForm({tokenId,lockedPick,roll,effect,index,row,uuid,draft,scope
   if(!['degrees','moveTo'].includes(effect.action))preview.append(amountLine)
   function calculate(state){
     const removed=removal && selectableGroups(effect,state.groups).find(g=>groupKey(g)===removal.value)
-    const lines=recipientAdjustments(state.groups,effect,{own:roller?roller===state.doc?.uuid:null,unreducable:roll.unreducable,removed})
-    const {opposing,support}=values()
-    const delta=lines.reduce((n,l)=>n+l.amount,support)
-    const result=state.readable && (!removal || removed) && finalDegrees(initial?initial.valueAsNumber:roll.degrees*(roll.criticalChoice==='double'?2:1),opposing,delta,critical,condition,roll)
-    const moving=attempted?state.doc:mover
-    const effects=attempted?state.groups:mover?.isOwner?groupsOf(scope(mover).state.effects):[]
-    const immobile=moving && effects.find(g=>g.value && ruleOf(g.first)==='immobile')
-    let move
-    if(movingTo)move=moveTo(startZone(),endZone(),immobile?.value??0)
-    if(attempted && result){
+    const calc=effectResult(roll,effect,state.doc,state.groups,values(),removed,initial?.valueAsNumber)
+    if(!state.readable || (removal && !removed))calc.result=null
+    if(movingTo)Object.assign(calc,movementResult(calc,mover?.isOwner?groupsOf(scope(mover).state.effects):[],{start:startZone(),end:endZone()}))
+    if(attempted && calc.result){
+      const result=calc.result
       const max=movement(result.degrees,0,0).max
       const token=tokenId && globalThis.fromUuidSync(tokenId),from=zoneOf(token)
       const choices=from?zones.filter(([z])=>Math.abs(Number(z)-from)<=max&&(!fixed(state.doc)||+z===from))
@@ -120,13 +115,9 @@ function proposalForm({tokenId,lockedPick,roll,effect,index,row,uuid,draft,scope
       options(attempted,[['','Choose Destination'],...choices])
       if(draft.attempted!=null&&choices.some(([v])=>v===draft.attempted))attempted.value=draft.attempted
       if(choices.length===1)attempted.value=choices[0][0]
-      const dest=Number(attempted.value)
-      const distance=!attempted.value?NaN:from?Math.abs(dest-from):dest
-      const resultMove=movement(result.degrees,distance,immobile?.value??0)
-      move={...resultMove,max,attempted:distance,from,end:from?from+Math.sign(dest-from)*resultMove.moved:undefined,token:token?.uuid}
+      Object.assign(calc,movementResult(calc,state.groups,{token:token?.uuid,from,destination:attempted.value}))
     }
-    return {removed,lines,delta,result,move,immobile,opposing,support}
-
+    return calc
   }
   let displayed
   function signature(state,calc){
@@ -145,16 +136,8 @@ function proposalForm({tokenId,lockedPick,roll,effect,index,row,uuid,draft,scope
     validate()
     if((attempted || movingTo) && calc.result.degrees>=0 && critical!=='failure' &&
       (calc.move?.prevented===undefined || movingTo && (!mover?.isOwner || roll.reachable && calc.move.prevented)))throw new Error('Review the movement before confirming.')
-    const degrees=calc.result.degrees
-    const failed=degrees<0 || critical==='failure'
-    const outcome=failed?'Failed':degrees===0 && effect.action!=='moveTo'?'Success · 0':undefined
-    const signed=n=>n>0?'+'+n:String(n)
-    const components=calc.lines.map(line=>line.name+' '+(line.ignored?'(Ignored)':signed(line.amount)))
-    if(calc.support)components.push('Support '+signed(calc.support))
-    const initialDegrees=initial?initial.valueAsNumber:roll.degrees*(roll.criticalChoice==='double'?2:1)
-    const notes=['Initial '+initialDegrees,'Opposing '+calc.opposing,'Total Adjustment '+signed(calc.delta),
-      ...(components.length?[components.join(', ')]:[]),...(roll.weak?['Weak']:[]),...(roll.minimal?['Minimal']:[]),'Final DoS '+degrees].join(' · ')
-    await open(effect,effect.action==='degrees'?degrees:calc.result.amount,index,row,{direct:true,roll,message,outcome,notes,uuid:state.doc.uuid,roller,validate,removed:calc.removed,removalId:lockedPick?.id,selection:removal?.value,start:startZone(),end:endZone(),move:calc.move,immobile:calc.immobile&&effectIdentity(calc.immobile.first)})
+    return finishEffect(open,{message,roll,effect,index,row,doc:state.doc,calc,validate,
+      removalId:lockedPick?.id,selection:removal?.value,start:startZone(),end:endZone()})
   }
   const compact=!removal&&!movingTo&&!attempted&&effect.action!=='degrees'
   let amount='',review
@@ -273,7 +256,11 @@ export function applicationHistory(message,recipients) {
     for(const [transaction,archive] of Object.entries(entries??{})){
       if(!archive.key.startsWith(prefix)||local.has(transaction))continue
       local.add(transaction)
-      records.push({key:archive.key,uuid:archive.recipient,name:archive.name,info:archive})
+      // A private recipient already publishes the outcome for Reaction triggers.
+      // Show that outcome without disclosing adjustments or resource values.
+      const info=archive.label || !archive.effectOutcome ? archive :
+        {...archive,label:archive.effectOutcome==='failure'?'Failed':'Resolved'}
+      records.push({key:archive.key,uuid:archive.recipient,name:archive.name,info})
     }
   }
   for(const actor of globalThis.game.actors)if(actor.isOwner)include(actor.getFlag('mutts','tokenHistory'))
@@ -521,18 +508,6 @@ export function resolutionView(message,roll,scope,open){
           section.className='mc-recipient-effect'
           if(!self || !roll.removals || g.effect.action!=='remove')section.append(el('strong',label))
           g.body.append(section)
-          if(!doc.isOwner){
-            const recipient=recipients.find(r=>r.doc.uuid===uuid)
-            const selectionKey=targetKey(recipient)
-            if(message.isAuthor && roll.removals && g.effect.action==='remove' && !declaredFor(g,selectionKey)){
-              if(selectionKey)section.append(confirmRemovals(message,roll,selectionKey,g.index,recipient.observed??doc,scope))
-              continue
-            }
-            const sent=requested.includes(recipient.token)
-            if(sent || !message.isAuthor)section.append(el('small',sent?'Awaiting GM Resolution':'The roller or GM can request resolution.'))
-            else section.append(button('Request GM Resolution',()=>requestResolution(message,recipient)))
-            if(!recipient.observed)continue
-          }
           const isAdded=()=>enrolled(uuid) && recipients.some(r=>r.doc.uuid===uuid && r.token===token)
           const id=g.key+'/'+uuid,draft=state.drafts.get(id)??{}
           state.drafts.set(id,draft)
@@ -558,6 +533,23 @@ export function resolutionView(message,roll,scope,open){
           const values=()=>{
             const totals=reactionTotals(linkedRolls(message),key)
             return {opposing:totals.opposing+reactions.get(key,'opposing'),support:totals.support+reactions.get(key,'support')}
+          }
+          if(!doc.isOwner){
+            const recipient=recipients.find(r=>r.doc.uuid===uuid)
+            const picks=declaredFor(g,key)
+            if(!message.isAuthor || requested.includes(token)){
+              section.append(el('small',requested.includes(token)?'Awaiting GM Review':'Awaiting Resolution'))
+            }else if(roll.removals && g.effect.action==='remove' && !picks){
+              section.append(confirmRemovals(message,roll,key,g.index,recipient.observed??doc,scope))
+            }else{
+              const remaining=picks?.filter(id=>!records.some(h=>belongs(h,recipient)&&h.key===g.key+'_'+id))
+              const editor=remoteEffect({message,roll,recipient,index:g.index,draft,values,notify,picks:remaining,
+                canResolve:()=>isAdded() && !departed(roll,key,doc,token) && !linkedRolls(message).some(l=>l.pending) &&
+                  !waitingResponse(message) && reactions.valid(key)})
+              section.append(editor.node)
+              g.editors.set(uuid,editor)
+            }
+            continue
           }
           const create=(lockedPick,editorId,fields)=>{
             const editor=proposalForm({tokenId:token,lockedPick,roll,effect:g.effect,index:g.index,row:g.node,uuid,draft:fields,scope,open,isAdded,message,values,declared,canResolve,notify})

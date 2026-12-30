@@ -1,5 +1,9 @@
 # MUTTS for Foundry VTT
 
+## Resolving effects on other sheets in 0.15.267
+
+When you roll a Skill against a visible token you don't own, confirm the pending effects on the card or in the prompt. The active GM's client checks the roll, applies the effects and records the result automatically. You don't need permission to edit the target's sheet.
+
 ## Expertise and transfers in 0.15.266
 
 Edition 48 limits contributions to relevant [Expertise] Skills or Untrained. A Character may use an Independent's relevant [Expertise] Skill as their contribution. Unavailable contributions require a new selection. Removed combatants cannot transfer Rewards. When a [Transferable] Independent changes owners, it keeps its deployment, Zone and recovery state.
@@ -116,7 +120,7 @@ Use **Import Sheets & Library** in either directory for a mixed JSON file or **I
 
 In 0.15.176, choose a visible target and select eligible Banes or Boons in the roll dialog. Players can see their names and current Magnitudes without Observer access. Choose up to one condition per target for **Remove**, several with **Multiremoval**, or all eligible conditions with **Automatic**. **Roll D100** locks those choices. If conditions change before rolling, review the updated list.
 
-The card stores selection IDs. For a target you do not own, use **Request GM Resolution** to have the GM apply the reductions. A missing selection can be recorded as unavailable. If you explicitly defer selections to **On Resolution**, choose and confirm them on the card before requesting application. Existing rolls keep their recorded choices.
+The card stores your selections. Choose **Apply Removal** to reduce the selected conditions. If an Interpose changes the recipient, the original selection still applies. A missing condition fails without a replacement. If you defer selections to **On Resolution**, choose and confirm them on the card first.
 
 ## Universal Skill Improvement
 
@@ -348,7 +352,11 @@ The turn owner can resolve each entry separately and in any order. An Enemy or a
 
 ### Resolving a roll with the GM
 
-Choose a visible token in the current scene and select **Add**. For an enemy you do not own, choose **Request GM Resolution**. The active GM receives the card and reviews opposition, adjustments and the application. Players can see the resolution status without receiving access to the enemy sheet. Negative Final DoS can be confirmed as a failure. Zero Final DoS is a success and can trigger applicable rules.
+After Reactions settle, the roller can **Confirm** an effect or use **Apply All Effects** for the ordinary effects on one recipient. Use **Record Opposition** or **Record Support** for a Reaction. For **Move**, choose a destination and confirm movement. The same controls work from chat and the open prompt.
+
+For a token you don't own, the active GM's client checks your selection, the original roll, costs, Reactions and the recipient's current effects. It applies the result once. You see the result status and any Opposition or Support needed for the next roll. The recipient's private modifiers and resource values stay on their sheet. Negative Final DoS fails. Zero Final DoS succeeds and can trigger applicable rules.
+
+**Awaiting GM Connection** means the result remains pending. Confirm it once the GM reconnects. A GM still handles choices that require private information, such as selecting between multiple possible bindings or encounters. Older cards without a verifiable declaration and requests from a different scene also go to GM review. The GM can still correct targets.
 
 Actionable cards also open in movable prompts. Drag the heading to move a prompt, or use **Open Resolution** beside the die result, resource change, or task heading to reopen it. The prompt stays open for outstanding costs, choices, and selected recipients, including requests awaiting the GM. It closes after the last outcome is recorded, including a failed effect. Results remain on the chat card. On rolls with the ordinary Critical options, the roller chooses a Critical Success and a GM chooses a Critical Failure. Initiative, Resting, turn Stamina and Defeated Health keep their specific result tables.
 

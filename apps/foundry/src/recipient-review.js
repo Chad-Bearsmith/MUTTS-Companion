@@ -5,8 +5,8 @@ import { cardRow } from './card-row.js'
 import { appliedReceipt } from './card-receipt.js'
 import { finalDegrees } from './final-degrees.ts'
 
-// Keep the original effect groups as the authority for card completion, GM
-// requests and follow-ups. Move their live forms, never clones, into the rows.
+// Keep the original effect groups as the authority for card completion, delegated
+// applications and follow-ups. Move their live forms, never clones, into the rows.
 export function recipientReview({ state, message, roll, reactions, notify, groups }) {
   const { host, lines } = reactions
   host.classList.add('target-review')
@@ -48,10 +48,16 @@ export function recipientReview({ state, message, roll, reactions, notify, group
         const row = cardRow(message.id + '/target/' + key, label)
         row.node.classList.add('target-item')
         host.append(row.node)
+        const awaiting = !doc.isOwner && Object.values(message.getFlag('mutts', 'requestedTokens') ?? {}).includes(recipient.token)
         if (!item.pending) {
           const labels = records.map((r) => r.info?.details?.split(' · ')[0] || r.info?.label).filter(Boolean)
           row.update(true, [...new Set(labels)].join(' · ') || 'Resolved')
         } else {
+          if (awaiting) {
+            row.update(false, 'Awaiting GM Review')
+            row.setOpen(false)
+            continue
+          }
           row.node.firstChild.onclick = (event) => {
             event.preventDefault()
             toggle(key)
@@ -67,8 +73,7 @@ export function recipientReview({ state, message, roll, reactions, notify, group
               false,
               roll,
             )
-            const sent = Object.values(message.getFlag('mutts', 'requestedTokens') ?? {}).includes(recipient.token)
-            row.update(false, !doc.isOwner && sent ? 'Awaiting GM' : result ? result.degrees + ' FDoS' : '—')
+            row.update(false, result ? result.degrees + ' FDoS' : '—')
             row.setOpen(state.currentTarget === key)
           })
         }
@@ -81,7 +86,7 @@ export function recipientReview({ state, message, roll, reactions, notify, group
               row.body.append(entry)
               continue
             }
-            if (!doc.isOwner && g.effect.action !== 'remove') {
+            if (!doc.isOwner && !g.editors.has(uuid) && g.effect.action !== 'remove') {
               entry.hidden = request
               for (const child of entry.children) child.hidden = !child.matches('button,small')
               row.body.append(entry)
@@ -112,9 +117,9 @@ export function recipientReview({ state, message, roll, reactions, notify, group
             const checks = editors.map(({ editor }) => editor.signature())
             for (const [i, { editor, g }] of editors.entries()) {
               if (editor.signature() !== checks[i]) throw new Error('The recipient changed. Review the remaining effects.')
-              if (appliedReceipt(doc, g.key)) continue
-              await editor.resolve()
-              if (!appliedReceipt(doc, g.key)) break
+              if (!editor.remote && appliedReceipt(doc, g.key)) continue
+              const applied = await editor.resolve()
+              if (editor.remote ? !applied : !appliedReceipt(doc, g.key)) break
             }
           } finally {
             jobs.delete(uuid)

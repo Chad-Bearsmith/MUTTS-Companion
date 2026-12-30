@@ -140,6 +140,6 @@ export async function commitCritical(message,roll,choice,allowed,selected){
         update(payer,{'system.portable':JSON.stringify(stored)})
       }
     }
-    return {changes,operations}
+    return {changes,operations,review:()=>({criticalChoice:choice})}
   })
 }

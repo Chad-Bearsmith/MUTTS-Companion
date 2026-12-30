@@ -228,13 +228,65 @@ export async function setImprovement(doc,skill,status,shared=false) {
   await doc.update({'system.portable':JSON.stringify(stored)})
 }
 
+export async function applyRollEffect(effect,amount,index,row,review){
+  const {message,roll:r}=review
+  const rolled=message.getFlag('mutts','rolledSkill')
+  const {notes}=review
+  const {uuid,outcome}=review
+  review={...review,notes:resolvedEffect=>effectReview(globalThis.fromUuidSync(uuid),{...effect,...resolvedEffect},outcome,notes)}
+  let key=message.id+'_'+index
+  if(review.removalId)key+='_'+review.removalId
+  else if(effect?.action==='remove' && r.multiremoval)key+='_'+await stableId(review.selection)
+  if(review.outcome && !(effect.action==='move' && review.outcome==='Success · 0')){
+    const doc=globalThis.fromUuidSync(uuid)
+    await commitReceipt(doc,key,outcome,()=>{
+      review.validate()
+      const changes=effect.action==='heal' && rollResuscitates(review.roll,outcome) ? resuscitateAtZero(doc) : {}
+      const details=review.removed?review.removed.name+' · '+outcome:outcome
+      return {changes,value:outcome,details:details+(changes['system.portable']?' · Recovered from Defeat':''),review:review.notes}
+    })
+    return
+  }
+  if(effect?.action==='degrees'){
+    const doc=globalThis.fromUuidSync(review.uuid)
+    await commitReceipt(doc,key,effect.label,()=>{review.validate();return {changes:{},details:'Final DoS '+amount,review:()=>({...review.notes(),reactionValue:amount})}})
+    return
+  }
+  if(effect.action==='move' || effect.action==='moveTo'){
+    const doc=globalThis.fromUuidSync(uuid),to=effect.action==='moveTo'
+    const mover=to?globalThis.fromUuidSync(review.roller):doc
+    const {attempted,prevented,moved,end}=review.move
+    const movement=to?mover.name+' → '+doc.name+' · Zone '+review.start+' toward '+review.end+' · Ends in Zone '+end:doc.name+' · Move'
+    const details=movement+' · '+attempted+' attempted · '+prevented+' prevented · '+moved+' moved'+(to?' · Move To trigger: '+mover.name+' is initiator and target.':'')
+    await commitReceipt(doc,key,effect.label,()=>{
+      review.validate()
+      if(!mover?.isOwner)throw new Error('A GM or owner of the mover must confirm movement.')
+      const group=groupsOf(currentScope(mover).state.effects).find(g=>effectIdentity(g.first)===review.immobile)
+      const reduction=prevented?conditionReduction(mover,group,prevented,true):{changes:{},operations:[]}
+      if(!to&&moved&&end){
+        const token=globalThis.fromUuidSync(review.move.token)
+        if(!token)throw new Error('Movement target unavailable. Review the recipient.')
+        relocate(mover,end,reduction.changes,reduction.operations,undefined,token)
+      }
+      if(doc!==mover){
+        reduction.operations.push(documentUpdate(mover,reduction.changes))
+        reduction.changes={}
+      }
+      return {...reduction,details:details+(end?' · Zone '+end:'')+(reduction.details?' · '+reduction.details:''),review:review.notes}
+    },prevented?mover.uuid:doc.uuid)
+    return
+  }
+  return resolveFromRoll(rolled,effect,amount,key,row,review)
+}
+
 function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   const dialog = sheetDialog(proposal?'Apply '+proposal.label.replace(/^(Boon|Bane) · /,''):'Resolve '+name,proposal?name:undefined)
-  const choices=resolutionRecipients(review?.roll,review?.message).map(r=>[r.doc.uuid,r.label])
+  const recipients=()=>review?.delegated?[{doc:review.doc,label:review.doc.name}]:resolutionRecipients(review?.roll,review?.message)
+  const choices=recipients().map(r=>[r.doc.uuid,r.label])
   const target = choose(dialog,'Recipient',[['','Choose a Scene Token'],...choices])
   if(review?.uuid)target.value=review.uuid
   if(proposal || review?.uuid)target.disabled=true
-  const recipient=()=>resolutionRecipients(review?.roll,review?.message).find(r=>r.doc.uuid===target.value)?.doc
+  const recipient=()=>recipients().find(r=>r.doc.uuid===target.value)?.doc
   if(target.disabled){
     const line=el('div','Recipient');line.className='pool';line.append(el('b',target.selectedOptions[0]?.text??''));dialog.append(line);target.parentElement.hidden=true
   }
@@ -375,6 +427,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   if(review?.direct && proposal && (!proposal.delay||combats.length===1) && bindingPanel.hidden && !submit.disabled && amount.valueAsNumber>0){
     return applyReviewed()
   }
+  if(review?.delegated)return 'review'
   document.body.append(dialog)
   dialog.onclose = () => dialog.remove()
   dialog.showModal()
@@ -669,54 +722,7 @@ export function registerCards() {
       }else if(r.apRecipient && r.initiative===undefined){
         card.append(staminaAward(message,r))
       }else if (r.initiative === undefined && ((r.fn !== 'Expertise' && !r.skipAP) || r.effects.length)) {
-        const pane = resolutionView(message,r,currentScope,async(effect,amount,index,row,review)=>{
-          const {notes}=review
-          const {uuid,outcome}=review
-          review={...review,notes:resolvedEffect=>effectReview(globalThis.fromUuidSync(uuid),{...effect,...resolvedEffect},outcome,notes)}
-          let key=message.id+'_'+index
-          if(review.removalId)key+='_'+review.removalId
-          else if(effect?.action==='remove' && r.multiremoval)key+='_'+await stableId(review.selection)
-          if(review.outcome && !(effect.action==='move' && review.outcome==='Success · 0')){
-            const doc=globalThis.fromUuidSync(uuid)
-            await commitReceipt(doc,key,outcome,()=>{
-              review.validate()
-              const changes=effect.action==='heal' && rollResuscitates(review.roll,outcome) ? resuscitateAtZero(doc) : {}
-              const details=review.removed?review.removed.name+' · '+outcome:outcome
-              return {changes,value:outcome,details:details+(changes['system.portable']?' · Recovered from Defeat':''),review:review.notes}
-            })
-            return
-          }
-          if(effect?.action==='degrees'){
-            const doc=globalThis.fromUuidSync(review.uuid)
-            await commitReceipt(doc,key,effect.label,()=>{review.validate();return {changes:{},details:'Final DoS '+amount,review:()=>({...review.notes(),reactionValue:amount})}})
-            return
-          }
-          if(effect.action==='move' || effect.action==='moveTo'){
-            const doc=globalThis.fromUuidSync(uuid),to=effect.action==='moveTo'
-            const mover=to?globalThis.fromUuidSync(review.roller):doc
-            const {attempted,prevented,moved,end}=review.move
-            const movement=to?mover.name+' → '+doc.name+' · Zone '+review.start+' toward '+review.end+' · Ends in Zone '+end:doc.name+' · Move'
-            const details=movement+' · '+attempted+' attempted · '+prevented+' prevented · '+moved+' moved'+(to?' · Move To trigger: '+mover.name+' is initiator and target.':'')
-            await commitReceipt(doc,key,effect.label,()=>{
-              review.validate()
-              if(!mover?.isOwner)throw new Error('A GM or owner of the mover must confirm movement.')
-              const group=groupsOf(currentScope(mover).state.effects).find(g=>effectIdentity(g.first)===review.immobile)
-              const reduction=prevented?conditionReduction(mover,group,prevented,true):{changes:{},operations:[]}
-              if(!to&&moved&&end){
-                const token=globalThis.fromUuidSync(review.move.token)
-                if(!token)throw new Error('Movement target unavailable. Review the recipient.')
-                relocate(mover,end,reduction.changes,reduction.operations,undefined,token)
-              }
-              if(doc!==mover){
-                reduction.operations.push(documentUpdate(mover,reduction.changes))
-                reduction.changes={}
-              }
-              return {...reduction,details:details+(end?' · Zone '+end:'')+(reduction.details?' · '+reduction.details:''),review:review.notes}
-            },prevented?mover.uuid:doc.uuid)
-            return
-          }
-          return resolveFromRoll(rolled,effect,amount,key,row,review)
-        })
+        const pane = resolutionView(message,r,currentScope,applyRollEffect)
         card.append(pane)
       }
       normalizeNumbers(card)

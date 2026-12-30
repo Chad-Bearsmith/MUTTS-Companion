@@ -496,7 +496,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     }else{
       if(!untrained)await markCritical(markTarget,snapshot)
       const data=cardData(snapshot,speaker,roller)
-      if(id || snapshot.funding){
+      if(id || snapshot.funding || targetsDeferred && snapshot.effects?.length){
         const prepared=await roll.toMessage(data,{create:false})
         await postPaidRoll(roller,snapshot,id??globalThis.foundry.utils.randomID(),prepared)
       }else await roll.toMessage(data)

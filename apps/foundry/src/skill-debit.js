@@ -4,6 +4,7 @@
 import {button,choose,field,promptActions,sheetDialog,showDialog} from './controls.js'
 import {paymentChoices,defaultPayment} from './payment.js'
 import {commitReceipt} from './card-receipt.js'
+import {rollBasis} from './roll-basis.js'
 import {documentUpdate,effectOperations} from './cleanup.js'
 import {checkCosts,currentScope,storedState,debitBoon,withDamage} from './play.js'
 import {portableSources} from './conditions.js'
@@ -129,11 +130,15 @@ export function prepareDebit(user,roll){
 }
 
 export async function postPaidRoll(user,roll,id,data){
-  if(!roll.funding)
-    return globalThis.ChatMessage.create({...data,_id:id},{keepId:true})
-  await commitReceipt(user,id+'_payment','Skill Cost',()=>{
-    const debit=prepareDebit(user,roll)
-    if(!roll.criticalChoiceRequired)data.flags.mutts.rollCard.costReceipt=debit.details
+  // An out-of-combat Skill may have effects but no cost. Pin the declaration
+  // in the same batch as its die, without creating a payment or spending AP.
+  const basis=roll.effects?.length && ['Action','Reaction'].includes(roll.fn)?await rollBasis(roll):undefined
+  if(!roll.funding && !basis)return globalThis.ChatMessage.create({...data,_id:id},{keepId:true})
+  const key=roll.funding?'_payment':'_declaration'
+  await commitReceipt(user,id+key,roll.funding?'Skill Cost':'Skill Declaration',()=>{
+    const debit=roll.funding?prepareDebit(user,roll):{changes:{},operations:[]}
+    if(basis)debit.review=()=>({rollBasis:basis})
+    if(roll.funding && !roll.criticalChoiceRequired)data.flags.mutts.rollCard.costReceipt=debit.details
     debit.operations.push({action:'create',documentName:'ChatMessage',keepId:true,data:[{...data,_id:id}]})
     return debit
   })

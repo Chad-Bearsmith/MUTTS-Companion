@@ -125,7 +125,7 @@ export function watchSceneRecipients(hooks){
         view.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))
     })
   }
-  for(const event of ['canvasReady','canvasTearDown','sightRefresh','updateUser','updateActor',
+  for(const event of ['canvasReady','canvasTearDown','sightRefresh','userConnected','updateUser','updateActor',
     'createToken','updateToken','deleteToken','createActiveEffect','updateActiveEffect','deleteActiveEffect',
     'createRegion','updateRegion','deleteRegion','createItem','updateItem','deleteItem'])hooks.on(event,schedule)
 }
