@@ -80,18 +80,32 @@ export function linkKind(keys:string[] = []) {
 export interface ReactionLink {
   source: string
   recipientOnly?: boolean
-  results: {target:string; original?:string; value:number}[]
+  results: {target:string; value:number}[]
+  redirect?: {from:readonly string[]; to:string}
   keys:string[]
   pending:boolean
   label:string
 }
+// Keep results on their original targets until a replacement is confirmed.
+// Only the recipients merged by this one Opposition compete for its value.
+export function reactionResult(link:ReactionLink, key:string) {
+  const wide=link.recipientOnly?undefined:link.results.find(r=>r.target===link.source)
+  const {redirect}=link
+  if(!redirect || linkKind(link.keys)!=='opposing')return wide??link.results.find(r=>r.target===key)
+  if(key!==redirect.to)return wide??(redirect.from.includes(key)?undefined:link.results.find(r=>r.target===key))
+  let best=wide
+  for(const row of link.results){
+    if((row.target===key||redirect.from.includes(row.target)) && (!best||row.value>best.value))best=row
+  }
+  return best
+}
+
 export function reactionTotals(links:ReactionLink[], key:string) {
   const totals={opposing:0,support:0}
   for(const link of links) {
     const kind=linkKind(link.keys)
     if (!kind||link.pending) continue
-    // A single Skill targeting both the initiator and recipient counts once.
-    const row=(!link.recipientOnly ? link.results.find(r=>(r.original??r.target)===link.source) : undefined)??link.results.find(r=>r.target===key)
+    const row=reactionResult(link,key)
     if(row) totals[kind]+=Math.max(0,row.value)
   }
   return totals

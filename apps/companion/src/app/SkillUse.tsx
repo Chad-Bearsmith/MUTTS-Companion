@@ -1,3 +1,4 @@
+import {reactionResult} from '@mutts/core/library/reactions'
 import {skillRestriction, frozenBoon} from '@mutts/core/library/passive-conditions'
 import {defeatLimit} from '@mutts/core/library/official-play'
 import {needsCompulsion} from '@mutts/core/library/compulsion'
@@ -493,9 +494,9 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       <small>{[pending.rollMode,pending.combat?.total!=null?'Skill Total '+pending.combat.total:'',pending.combat?.damage].filter(Boolean).join(' · ')}</small></div>}
     {pending?.roll&&<div className="roll-receipt"><div className="roll-pair"><b>D100 {pending.roll.raw}{pending.roll.raw!==pending.roll.die?' → '+pending.roll.die:''}</b><b>{Math.abs(pending.roll.degrees)} {pending.roll.degrees<0?'DoF':'DoS'}</b></div>
       {pending.roll.choice&&<small>{pending.roll.choice}</small>}{pending.roll.receipt&&<small className="good">✓ {pending.roll.receipt}</small>}</div>}
-    {pending?.redirects?.map(r=>{
+    {effectiveUse?.redirects?.map(r=>{
       const guard=links.find(l=>l.useId===r.reaction)
-      const outcome=guard?.results.find(row=>row.target===guard.source||row.target===r.to)
+      const outcome=guard && reactionResult(guard,r.to)
       return <div key={r.reaction} className="reaction-hold redirected">
         <b>{nameOf(r.to)} · Interposed for {r.from.map(nameOf).join(', ')}</b>
         {guard&&<small>{guard.label.slice(guard.label.indexOf(' · ')+3)}{outcome&&!guard.pending?' · '+outcome.value+' FDoS':''}</small>}

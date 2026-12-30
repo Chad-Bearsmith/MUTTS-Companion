@@ -248,13 +248,11 @@ export function linkedRolls(message) {
     const results=Object.values(child.flags.mutts.history??{}).flatMap(row=>{
       if(!Number.isSafeInteger(row.reactionValue)||row.effectOutcome==='failure')return []
       return (row.selectionIds??[]).flatMap(id=>{
-        // Opposition against the initiator applies even after further redirects.
-        const original=roll.linkTargets?.[id]
-        const target=original==='all'?original:roll.interpose??original
+        const target=roll.linkTargets?.[id]
         return target?[{target,value:row.reactionValue}]:[]
       })
     })
-    return {source:'all',keys:roll.eventTags??[],label:roll.name,results,pending:pendingRoll(child)||!!pendingChildren(child).length}
+    return {source:'all',redirect:message.flags?.mutts?.redirects?.[child.id],keys:roll.eventTags??[],label:roll.name,results,pending:pendingRoll(child)||!!pendingChildren(child).length}
   })
 }
 
@@ -284,11 +282,27 @@ export async function correctionLinks(message,roll,removed,added,scene=reactionS
   if(!movement&&!rollCard)throw new Error('Original trigger unavailable.')
   const {origin}=await eventParticipants(scene,movement,rollCard,parent)
   if(!origin)throw new Error('Original initiator unavailable.')
+  return relinkTargets(message,roll,parent,origin.token,removed,added,role)
+}
+
+// A Reaction can itself be intercepted. Translate the new token into both
+// cards' independent selection IDs in the same update as the replacement.
+export async function interposeLinks(message,removed,token,scene=reactionScene()){
+  const roll=message.flags.mutts.rollCard
+  const parent=globalThis.game.messages.get(roll.triggerMessage)
+  const {movement,rollCard}=parent?.flags?.mutts??{}
+  if(!movement&&!rollCard)return {}
+  const {origin}=await eventParticipants(scene,movement,rollCard,parent)
+  const role=roll.reactionRole??roll.roleOptions?.[0]??(roll.eventTags?.includes('x:recipient only')?'Recipient':undefined)
+  return relinkTargets(message,roll,parent,origin?.token,removed,[{target:token}],role)
+}
+
+async function relinkTargets(message,roll,parent,source,removed,added,role){
   const ids=await Promise.all(added.map(t=>selectionId(message,t.target)))
   if(role && roll.roleOptions && !roll.roleOptions.includes(role))throw new Error('Review the Reaction role.')
-  const links=await reactionTargets(parent,{source:origin.token},{uuid:roll.roller},added,ids,role)
+  const links=await reactionTargets(parent,{source},{uuid:roll.roller},added,ids,role)
   const changes={}
-  if(role && added.some(t=>t.target===origin.token))changes['flags.mutts.rollCard.reactionRole']=role
+  if(role && added.some(t=>t.target===source))changes['flags.mutts.rollCard.reactionRole']=role
   for(const id of removed)if(!Object.hasOwn(links,id))changes['flags.mutts.rollCard.linkTargets.-='+id]=null
   for(const [id,value] of Object.entries(links))changes['flags.mutts.rollCard.linkTargets.'+id]=value
   return changes

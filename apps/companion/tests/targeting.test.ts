@@ -200,13 +200,16 @@ test('SRD 42 · Interpose against the initiator survives a second redirect, reci
   const guard=counter('trigger.on-attack','opposition.defend','unique.interpose','restriction.recipient-only')
   assert.equal(reactionHints(guard),'Recipient Only · Interpose')
   function defend(actor:typeof a,id:string,value:number){
-    actor.play.root.skillUses=[{id:guard.id,range:'any',options:[],triggerId:'bite',eventTags:['defend','interposing'],
+    actor.play.root.skillUses=[{id:guard.id,useId:actor.id,range:'any',options:[],triggerId:'bite',eventTags:['defend','interposing'],
       result:{title:'Resolved',detail:'Guard'},combat:{remaining:[],tags:[],history:[],total:75,unreducable:false,
         resolved:[{id,mode:'apply',opposing:0,support:0,name:id,summary:'Guard',fdos:value}]}}]
   }
   defend(a,'hound',21)
   defend(b,a.id,11)
-  const damage=()=>45-reactionTotals(reactionLinks([a,b],{useId:'bite'},'hound'),b.id).opposing
+  const parent={id:'attack',useId:'bite',range:'any' as const,options:[],redirects:[
+    {reaction:a.id,from:['rowan'],to:a.id},{reaction:b.id,from:[a.id],to:b.id},
+  ]}
+  const damage=()=>45-reactionTotals(reactionLinks([a,b],parent,'hound'),b.id).opposing
   assert.equal(damage(),13)
   defend(a,'rowan',21)
   assert.equal(damage(),34)

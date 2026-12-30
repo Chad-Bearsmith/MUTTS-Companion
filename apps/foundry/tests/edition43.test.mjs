@@ -323,3 +323,31 @@ test('Edition 45 · a historical roll needs the matching official Tag key to use
     assert.ok(applies(old))
   }
 })
+
+test('Edition 46 · custom Source and official Initiator Restrictions on one roll trigger their own On X and When X',async t=>{
+  const {tag}=await import('../../companion/tests/activation-fixture.ts')
+  const {emptyPlay}=await import('@mutts/core/domain/play')
+  const {eventTags}=await import('@mutts/core/library/reactions')
+  const {matchesUse}=await import('../src/flaw-triggers.js')
+  const {eventOffer}=await import('../src/reaction-events.js')
+  const saved=globalThis.game
+  t.after(()=>{globalThis.game=saved})
+  globalThis.game={messages:[]}
+  const state=emptyPlay().root
+  const event={source:'caster',recipients:['ally']}
+  for(const [name,official] of [['Source Only',tag('restriction.source-only')],['If Source Blind',tag('restriction.if-source-x',{X:'Blind'})]]){
+    const custom={id:globalThis.crypto.randomUUID(),category:'Restriction',label:name,variables:[]}
+    for(const tags of [[custom],[official],[custom,official],[official,custom]]){
+      const skill={name:'Reflex',id:globalThis.crypto.randomUUID(),function:'Reaction',total:60,
+        tags:[tag('trigger.on-attack'),tag('effect.recover'),...tags]}
+      const roll={...rollProfile(skill,state),degrees:35,eventTags:eventTags(skill)}
+      const message={id:'m',visible:true,isContentVisible:true,flags:{mutts:{rollCard:roll}}}
+      for(const [X,expected] of [[name,tags.includes(custom)],[name.replace('Source','Initiator'),tags.includes(official)]]){
+        const watcher={name:'Witness',id:globalThis.crypto.randomUUID(),function:'Reaction',total:60,
+          tags:[tag('trigger.on-x',{X}),tag('effect.recover'),tag('range.any')]}
+        assert.equal(!!eventOffer(message,event,{uuid:'watcher'},watcher,{state,limits:{}}),expected,'On '+X)
+        assert.equal(matchesUse('flaw.n-when-x',X,roll,'success',{kind:'Restriction'}),expected,'When '+X)
+      }
+    }
+  }
+})

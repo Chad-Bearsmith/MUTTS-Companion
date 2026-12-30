@@ -11,7 +11,7 @@ import { allowsStunt } from './stunting.js'
 import { targetOffer, reactionFunding } from './reaction-preview.js'
 import { isSharedSkill } from '@mutts/core/library/shared-skills'
 import { eventRows, reactionScene, reactionToken, targetFacts } from './scene-recipients.js'
-import { linkedRolls, pendingRoll, childRolls, pendingChildren, eventOffer, eligibleEvent, reactionEvent, eventScope, recentEvents } from './reaction-events.js'
+import { interposeLinks, linkedRolls, pendingRoll, childRolls, pendingChildren, eventOffer, eligibleEvent, reactionEvent, eventScope, recentEvents } from './reaction-events.js'
 import { readItem } from './exchange.ts'
 import { hasRule } from './declarations.js'
 import { tokenDoc } from './zone-position.js'
@@ -608,6 +608,8 @@ async function applyInterpose(child, roll) {
       ['flags.mutts.redirects.'+child.id]:{from,to}}
     if(globalThis.game.combat?.started && inEncounter(globalThis.game.combat,roller,token))
       update['flags.mutts.rollCard.combatMembers']=[...new Set([...(flags.rollCard.combatMembers??[]),to])]
+    if(flags.rollCard.triggerMessage && flags.rollCard.linkTargets)
+      Object.assign(update,await interposeLinks(parent,from,token.uuid))
     await bindRedirectedRemovals(parent,roller,from,to,update)
     if(parent.flags.mutts.redirects?.[child.id]||resolved(to)||from.some(id=>resolved(id)||!parent.flags.mutts.selectedRecipients[id]))return
     await parent.update(update)

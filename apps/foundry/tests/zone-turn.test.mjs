@@ -220,6 +220,7 @@ test('SRD 42 · delayed opposition restores private target links and preserves i
   const child=(id,links,n)=>({id,visible:true,isContentVisible:true,flags:{mutts:{
     rollCard:{triggerMessage:attack.id,eventTags:['defend'],effects:[],interpose:id,linkTargets:links},
     history:{receipt:{selectionIds:['a'],reactionValue:n,effectOutcome:'success'}}}}})
+  attack.flags.mutts.redirects={knight:{from:[linkTargets.b],to:'knight'},mira:{from:['knight'],to:'mira'}}
   globalThis.game={messages:[child('knight',linkTargets,21),child('mira',{a:'knight'},11)]}
   try{assert.equal(45-reactionTotals(linkedRolls(attack),'mira').opposing,13)}
   finally{delete globalThis.game}
@@ -538,5 +539,78 @@ test('Edition 45 · the selected linked token represents both roles, including G
   for(const role of ['Initiator','Recipient']){
     const correction=await correctionLinks(child,roll,[],[{target:'south'}],rows,role)
     assert.equal(correction['flags.mutts.rollCard.linkTargets.'+await selectionId(child,'south')],role==='Initiator'?'all':south)
+  }
+})
+
+test('Edition 46 · one Interpose merges successful Opposition only on confirmed replacement',async t=>{
+  const {reactionTargets}=await import('../src/reaction-events.js')
+  const {interposeTargets}=await import('../src/responses.js')
+  const previous=globalThis.game
+  t.after(()=>{globalThis.game=previous})
+  const parent={id:'attack',flags:{mutts:{rollCard:{roller:'mara',fn:'Action'}}}}
+  const event={source:'mara',recipients:['mara','rowan']}
+  const to=await selectionId(parent,'guard')
+  const ids=['a','b']
+  const linkTargets=await reactionTargets(parent,event,{uuid:'guard'},event.recipients.map(target=>({target})),ids,'Recipient')
+  const roll={triggerMessage:parent.id,fn:'Reaction',reactionRole:'Recipient',declaredTargets:ids,linkTargets,interpose:to,
+    eventTags:['defend','x:interpose','x:automatic','x:recipient only'],effects:[{action:'degrees',tagName:'Defend'}]}
+  const flags={rollCard:roll,selectedRecipients:{a:true,b:true}}
+  const child={id:'child',visible:true,isContentVisible:true,flags:{mutts:flags}}
+  globalThis.game={messages:[child]}
+  const opposing=id=>reactionTotals(linkedRolls(parent),id).opposing
+  for(const order of [ids,[...ids].reverse()]){
+    flags.history=Object.fromEntries(order.map(id=>[id,{key:'child_0',selectionIds:[id],
+      reactionValue:id==='a'?5:10,effectOutcome:'success'}]))
+    const from=interposeTargets(child,roll)
+    assert.deepEqual(new Set(from),new Set(Object.values(linkTargets)))
+    parent.flags.mutts.redirects={child:{from,to}}
+    assert.equal(opposing(to),10)
+    assert.equal(opposing(linkTargets.a),0)
+    assert.equal(opposing(linkTargets.b),0)
+    assert.equal(opposing('bystander'),0)
+    // A different Skill contributes separately, even on this same guard.
+    const extra={...roll,eventTags:['oppose'],linkTargets:{a:to},effects:[]}
+    globalThis.game.messages.push({...child,id:'extra',flags:{mutts:{rollCard:extra,history:{a:flags.history.a}}}})
+    assert.equal(opposing(to),15)
+    globalThis.game.messages.pop()
+  }
+})
+
+test('Edition 46 · a delayed Defend still protects the pending recipient if the guard already resolved',t=>{
+  const previous=globalThis.game
+  t.after(()=>{globalThis.game=previous})
+  const parent={id:'attack',flags:{mutts:{selectedRecipients:{guard:true,other:true},
+    history:{guard:{key:'attack_0',effectOutcome:'success',selectionIds:['guard']}}}}}
+  const roll={triggerMessage:parent.id,fn:'Reaction',delay:{released:true,targets:'now'},interpose:'guard',
+    eventTags:['defend','x:interpose','x:recipient only'],linkTargets:{a:'other'},effects:[{action:'degrees',tagName:'Defend'}]}
+  globalThis.game={messages:[{id:'child',visible:true,isContentVisible:true,flags:{mutts:{rollCard:roll,
+    history:{a:{key:'child_0',selectionIds:['a'],reactionValue:10,effectOutcome:'success'}},selectedRecipients:{a:true}}}}]}
+  const links=linkedRolls(parent)
+  assert.equal(reactionTotals(links,'guard').opposing,0)
+  assert.equal(45-reactionTotals(links,'other').opposing,35)
+})
+
+test('Edition 46 · intercepting a Reaction relinks the replacement to the original trigger only',async t=>{
+  const {interposeLinks}=await import('../src/reaction-events.js')
+  const previous=globalThis.game
+  t.after(()=>{globalThis.game=previous})
+  const attack={id:'attack',flags:{mutts:{rollCard:{roller:'mara',fn:'Action'}}}}
+  const scene=['mara','rowan','guard'].map(token=>({token,doc:{uuid:token}}))
+  const old=await selectionId(attack,'rowan'),to=await selectionId(attack,'guard')
+  const reaction={id:'reaction',visible:true,isContentVisible:true,flags:{mutts:{}}}
+  const removed=await selectionId(reaction,'rowan'),added=await selectionId(reaction,'guard')
+  const messages=[reaction]
+  messages.get=id=>id===attack.id?attack:undefined
+  globalThis.game={messages}
+  for(const [kind,total] of [['support','support'],['defend','opposing']]){
+    const roll={triggerMessage:attack.id,roller:'rowan',eventTags:[kind,'x:recipient only'],effects:[],linkTargets:{[removed]:old}}
+    reaction.flags.mutts={rollCard:roll}
+    const changes=await interposeLinks(reaction,[removed],'guard',scene)
+    assert.deepEqual(changes,{['flags.mutts.rollCard.linkTargets.-='+removed]:null,['flags.mutts.rollCard.linkTargets.'+added]:to})
+    roll.linkTargets={[added]:changes['flags.mutts.rollCard.linkTargets.'+added]}
+    reaction.flags.mutts.history={ok:{selectionIds:[added],effectOutcome:'success',reactionValue:20-5}}
+    const links=linkedRolls(attack)
+    assert.equal(reactionTotals(links,old)[total],0)
+    assert.equal(reactionTotals(links,to)[total],15)
   }
 })

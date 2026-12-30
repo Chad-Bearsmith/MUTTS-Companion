@@ -1554,3 +1554,60 @@ test('Edition 45 · an initiator interposing for one recipient never opposes a b
   assert.equal(reactionTotals(links,a.id).opposing,20)
   assert.equal(reactionTotals(links,c.id).opposing,0)
 })
+
+test('Edition 46 · Interpose applies the highest Opposition once in either recipient order',async()=>{
+  const {interposed}=await import('../src/shared/targets.ts')
+  for(const mode of ['automatic','n-targets','multitarget-n','explosive-n'])for(const reverse of [false,true]){
+    const automatic=mode==='automatic'
+    const {a,b,c,room,bite,pay}=reactionEncounter('trigger.on-attack','opposition.defend','unique.interpose','range.any')
+    a.sheet.skills[0].tags.push(tag('unique.n-targets',{N:'2'}))
+    const first=automatic?a:participant('Mara')
+    if(automatic)b.sheet.skills[0].tags.push(tag('restriction.automatic'),tag('restriction.recipient-only'))
+    else{
+      room.actors.push({...first,position:2,review:{children:{}}})
+      b.sheet.skills[0].tags.push(tag('unique.'+mode,{N:mode==='n-targets'?'2':'1'}))
+      if(mode==='explosive-n'){
+        room.actors[0].position=3
+        a.sheet.skills[0].tags[2]=tag('range.any')
+      }
+    }
+    first.play.root.effects.push({id:crypto.randomUUID(),name:'Hidden',kind:'Boon',active:true,source:'Cover',
+      static:false,current:5,baseline:null,catalog:{...conditionPin,definitionId:'condition.boon.hidden'}})
+    const targets=[first.id,c.id]
+    applyCommand(room,'gm',{...bite,targets})
+    const guard={...pay(b,70,c,bite.useId),interpose:!automatic,targets}
+    applyCommand(room,'player',guard)
+    for(const target of reverse?[...targets].reverse():targets)
+      applyCommand(room,'player',{type:'combat-resolve',id:b.id,skill:guard.skill,useId:guard.useId,
+        input:{target,mode:'apply',fdos:10,bindings:{}}})
+    const parent=a.play.root.skillUses![0]
+    const links=reactionLinks(room.actors,parent,a.id)
+    assert.deepEqual(links[0].results.map(r=>r.value),reverse?[10,5]:[5,10],mode)
+    assert.deepEqual(interposed(room.actors,parent,a.id).combat!.remaining,[b.id])
+    assert.equal(reactionTotals(links,b.id).opposing,10,mode)
+    assert.equal(reactionTotals(links,c.id).opposing,0,mode)
+  }
+})
+
+test('Edition 46 · delayed Interpose keeps Defend on the pending recipient if the guard already took the hit',()=>{
+  const {a,b,c,room,bite,pay}=reactionEncounter('trigger.on-attack','opposition.defend','unique.interpose',
+    'unique.delay','restriction.recipient-only','range.any')
+  a.sheet.skills[0].tags.push(tag('unique.n-targets',{N:'2'}))
+  applyCommand(room,'gm',{...bite,targets:[b.id,c.id]})
+  const guard={...pay(b,70,c,bite.useId),timing:{when:'Indefinitely',deferred:false},interpose:true}
+  applyCommand(room,'player',guard)
+  const resolve=(actor:typeof a,target:string,fdos:number)=>{
+    const use=actor.play.root.skillUses![0]
+    const linked=reactionTotals(reactionLinks(room.actors,use,actor.id),target)
+    applyCommand(room,'gm',{type:'combat-resolve',id:actor.id,skill:use.id,useId:use.useId,
+      input:{target,mode:'apply',fdos,bindings:{},linked,...linked}})
+  }
+  resolve(a,b.id,45)
+  applyCommand(room,'gm',{type:'release-delay',id:b.id,skill:guard.skill,useId:guard.useId,targets:[c.id]})
+  resolve(b,c.id,10)
+  const links=reactionLinks(room.actors,a.play.root.skillUses![0],a.id)
+  assert.equal(reactionTotals(links,b.id).opposing,0)
+  assert.equal(reactionTotals(links,c.id).opposing,10)
+  resolve(a,c.id,35)
+  assert.deepEqual([b.play.root.damage,c.play.root.damage],[45,35])
+})

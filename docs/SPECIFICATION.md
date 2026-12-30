@@ -389,3 +389,10 @@ Approved against SRD 44, Damage & Defeat, Independent Skills, Reaction Skills, S
 - For [Defend], [Oppose], [Support] and [Interpose], choose a role when both are legal and the scope differs. Initiator covers the pending recipients. Recipient covers only the selected recipient. With both [Initiator Only] and [Recipient Only], require both qualifications and allow either role. [Automatic] uses Initiator when both qualify and always declares a legal Interpose without prompting. Only successful Opposition redirects the affected targets. An initiator interposing for an individual recipient does not broaden that Opposition.
 - Keep the role with the declaration through nested Reactions, delayed releases, reloads and hosted play. GM corrections in Foundry rebuild the pending links. Successful Opposition is still required to redirect effects.
 - Keep the portable IDs of [Initiator Only] and [If Initiator X]. Refresh official links, restriction bindings and legacy text imports while preserving custom Tags, Skill names and variable values. For pending rolls, verify the linked Restriction on the declaring Skill or the stored roll card before translating an old name.
+
+### Edition 46 · Interpose and Reaction results
+
+- When one [Interpose] replaces multiple recipients, apply that Skill's Opposition once at its highest successful Final Degrees of Success among the merged recipients. Resolution order has no effect. Separate Skills contribute independently.
+- Keep each adjustment on its original target until a replacement succeeds. If a delayed guard has already received the effect, keep successful Opposition on the pending recipient and leave the guard's receipt intact.
+- When [Interpose] changes the target of another Reaction in Foundry, update that Reaction's links to the original trigger with the replacement. Preserve its role, selections and unaffected recipients.
+- Match [On X] and [When X] independently for custom Source and official Initiator Restrictions on the same Skill. Translate legacy names on roll cards only with the matching official Tag key from before Edition 45.

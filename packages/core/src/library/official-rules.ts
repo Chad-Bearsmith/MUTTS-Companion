@@ -39,7 +39,7 @@ export function refreshWhenNames(skills: readonly Skill[], flaws: readonly Flaw[
     if((!tag.whenTarget || tag.whenTarget.kind==='Restriction') && ref?.packId===corePin.packId &&
         ref.definitionId.startsWith('flaw.n-when-x')){
       const binding=tag.variables.find(v=>v.name==='X')
-      if(binding && confirmedRestriction(binding.value,skills,!!tag.whenTarget && beforeRename(ref),!tag.whenTarget)){
+      if(binding && confirmedRestriction(binding.value,skills,!!tag.whenTarget && beforeRename(ref.contentVersion),!tag.whenTarget)){
         binding.value=currentRestriction(binding.value)
         changed=true
       }
@@ -62,8 +62,8 @@ export function currentRestriction(name:string){
     .replace(/^(\[?)If Source (?=\S)/i,'$1If Initiator ')
 }
 
-function beforeRename(ref:PackLock){
-  return ref.contentVersion.localeCompare('1.1.45','en',{numeric:true}) < 0
+function beforeRename(version:string){
+  return version.localeCompare('1.1.45','en',{numeric:true}) < 0
 }
 
 // Pre-45 roll cards store a printed name and the exact portable Tag key.
@@ -74,7 +74,14 @@ export function receiptRestriction(name:string,ids?:readonly string[]){
   const x=name.replace(/^If Source /i,'').toLowerCase()
   const key=/^Source Only$/i.test(name)?'/restriction.source-only':
     '/restriction.if-source-x?'+encodeURIComponent(JSON.stringify([['X',x]]))
-  return ids.some(id=>id.startsWith('tag:'+corePin.packId+'@') && id.endsWith(key))?current:name
+  // The official ID survived the rename. On a newer card the old
+  // spelling belongs to a custom Tag, even when both are on that Skill.
+  const prefix='tag:'+corePin.packId+'@'
+  return ids.some(id=>{
+    if(!id.startsWith(prefix)||!id.endsWith(key))return false
+    const version=id.slice(prefix.length,id.indexOf('/',prefix.length))
+    return /^\d+\.\d+\.\d+$/.test(version) && beforeRename(version)
+  })?current:name
 }
 
 function confirmedRestriction(value:string,skills:readonly Skill[],legacy:boolean,untyped=false){
@@ -103,7 +110,7 @@ function refreshRestriction(item:ManualTag,skills:readonly Skill[]){
   if(binding && currentBinding(ref.definitionId,binding.value)!==binding.value &&
       (item.nestedTag ? item.nestedTag.reference?.packId===corePin.packId &&
         ['restriction.source-only','restriction.if-source-x'].includes(item.nestedTag.reference.definitionId) :
-        confirmedRestriction(binding.value,skills,beforeRename(ref)))){
+        confirmedRestriction(binding.value,skills,beforeRename(ref.contentVersion)))){
     binding.value=currentRestriction(binding.value)
     changed=true
   }

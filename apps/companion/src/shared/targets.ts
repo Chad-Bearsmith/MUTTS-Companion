@@ -177,19 +177,18 @@ function formerEvents(actor:Positioned) {
   return events
 }
 
-export function reactionLinks(actors: Positioned[], parent:Pick<PaidSkillUse,"useId">, source:string):(ReactionLink & {useId?:string})[] {
+export function reactionLinks(actors: Positioned[], parent:PaidSkillUse | Pick<PaidSkillUse,"useId">, source:string):(ReactionLink & {useId?:string})[] {
   if(!parent.useId)return []
-  return receipts(actors).filter(({use})=>use.triggerId===parent.useId&&!use.combat?.delay&&!use.removal?.delay)
-    .map(({use,label,source:responder})=>({
+  const all=receipts(actors)
+  const origin='id' in parent?parent:all.find(r=>r.use.useId===parent.useId)?.use
+  const redirects=origin && interposed(actors,origin,source,all).redirects
+  return all.filter(({use})=>use.triggerId===parent.useId&&!use.combat?.delay&&!use.removal?.delay)
+    .map(({use,label})=>({
+      redirect:redirects?.find(r=>r.reaction===use.useId),
       source,label,recipientOnly:use.reactionRole==='Recipient',useId:use.useId,keys:use.eventTags??[],pending:!use.result,
       results:(use.combat?.resolved??[]).filter(r=>r.mode==='apply' && (r.link??r.fdos)>=0 &&
         !r.effects?.some(e=>e.failed && e.keys.some(k=>k==='defend'||k==='oppose'||k==='support')))
-        .map(r=>{
-          // A guard can be the initiator of the original Skill. Redirecting
-          // a recipient to that guard does not broaden the Opposition.
-          const redirect=use.eventTags?.includes('interposing') && (r.id!==source || use.reactionRole==='Recipient')
-          return {...(redirect?{target:responder,original:r.id}:{target:r.id}),value:r.link??r.fdos}
-        }),
+        .map(r=>({target:r.id,value:r.link??r.fdos})),
     }))
 }
 
@@ -275,9 +274,9 @@ export function successfulOpposition(use:PaidSkillUse) {
   })
 }
 
-export function interposed(actors:Positioned[],parent:PaidSkillUse,source:string):PaidSkillUse {
+export function interposed(actors:Positioned[],parent:PaidSkillUse,source:string,all?:ReturnType<typeof receipts>):PaidSkillUse {
   if(!parent.useId||parent.result||(!parent.combat&&!parent.removal))return parent
-  for(const {use,source:guard,label} of receipts(actors)){
+  for(const {use,source:guard,label} of all??receipts(actors)){
     const reaction=use.useId
     if(!reaction||use.triggerId!==parent.useId||!use.eventTags?.includes('interposing')||
        use.combat?.delay||use.removal?.delay||parent.redirects?.some(r=>r.reaction===reaction))continue

@@ -5,7 +5,7 @@ import {interruptedZones,finishInterruptedZone} from './zone-recovery.js'
 import {waitingResponse,requireResponses} from './responses.js'
 import {roleControl} from './reaction-role.js'
 import {correctionLinks,linkedRolls,reactionEvent} from './reaction-events.js'
-import {reactionTotals} from '@mutts/core/library/reactions'
+import {reactionResult,reactionTotals} from '@mutts/core/library/reactions'
 import {confirmRemovals,groupKey,removalId,removalOptions,selectableGroups} from './removal.js'
 import {captureCardPosition} from './card-scroll.js'
 import {zoneOf,fixed} from './zone-position.js'
@@ -447,8 +447,11 @@ export function resolutionView(message,roll,scope,open){
       pending:groups.some(g=>(!r.environment || g.effect.action==='remove') && (!hasRecord(r,g) || !roll.removals && roll.multiremoval && g.effect.action==='remove' && !(r.doc.isOwner && appliedReceipt(r.doc,message.id+'_blocked'))))
     }))
     const links=linkedRolls(message)
-    linked.replaceChildren(...links.map(l=>el('div',l.pending?'Awaiting Reaction · '+l.label:
-      '✓ '+l.label+(l.results.length?' · '+l.results.map(r=>r.value+' FDoS').join(', '):''))))
+    linked.replaceChildren(...links.map(l=>{
+      if(l.pending)return el('div','Awaiting Reaction · '+l.label)
+      const results=l.redirect?[reactionResult(l,l.redirect.to)].filter(Boolean):l.results
+      return el('div','✓ '+l.label+(results.length?' · '+results.map(r=>r.value+' FDoS').join(', '):''))
+    }))
     const name=id=>recipients.find(r=>targetKey(r)===id ||
       (originallySelf&&id===roll.declaredTargets?.[0]&&r.doc.uuid===roll.roller))?.label??'Unavailable'
     for(const {from,to} of Object.values(message.getFlag('mutts','redirects')??{}))
