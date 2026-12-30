@@ -123,7 +123,7 @@ export function itemSummary(entry: BuildEntry) {
 
 export function itemWarnings(entry: BuildEntry, skills: Skill[], subordinate = false): string[] {
   const skill = isSkillEntry(entry)
-  const warnings = skill ? skillWarnings(coreReference, entry, subordinate) : flawWarnings(coreReference, entry)
+  const warnings = skill ? skillWarnings(coreReference, entry, subordinate) : flawWarnings(coreReference, entry, skills)
   const cost = skill ? skillCost(coreReference, entry) : flawCost(coreReference, entry)
   if (cost.approvalNeeded || cost.lines.some(line => line.needsCreditApproval)) warnings.unshift('Cost needs approval.')
   for (const tag of skill || !entry.bane ? entry.tags : [...entry.tags, entry.bane]) {
@@ -138,7 +138,7 @@ export function itemWarnings(entry: BuildEntry, skills: Skill[], subordinate = f
       const parents = skills.filter(s => s.tags.some(t => findLinkedTag(coreReference, t)?.id === 'reward-unique.transferable')
         && (s.id === x || s.name === x))
       if (parents.length !== 1) warnings.push('Review Attached To · ' + x + ' needs one matching Transferable Skill.')
-    } else if (['flaw.n-when-summon-x','flaw-bane.disable-x','flaw-bane.hinder-x','flaw-bane.misfortune-x'].includes(id)
+    } else if (['flaw-bane.disable-x','flaw-bane.hinder-x','flaw-bane.misfortune-x'].includes(id)
       && !['Health','Stamina'].includes(x) && !skills.some(s => s.name === x || s.id === x)) {
       warnings.push('Review the Skill binding for ' + x + '.')
     }

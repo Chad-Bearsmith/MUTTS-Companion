@@ -2,7 +2,7 @@ import {reactionResult} from '@mutts/core/library/reactions'
 import {skillRestriction, frozenBoon} from '@mutts/core/library/passive-conditions'
 import {defeatLimit} from '@mutts/core/library/official-play'
 import {needsCompulsion} from '@mutts/core/library/compulsion'
-import {incomingFlaws} from '../library/flaw-events'
+import {receiveCondition} from '../library/flaw-events'
 import {displayTags} from '@mutts/core/domain/tag-display'
 import {ActionButton} from './ActionButton'
 import {reactionMode,responsePreview} from '../shared/responses'
@@ -429,7 +429,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
           ...(needsVariable && { variable: binding.trim() }),
           ...(targetKind && selected && { target: selected.id, variable: selected.label }) }, entityPlay(targetPlay, target.owner?.id).effects)
         if(frozenBoon(effect,entityPlay(target.sheet.play!,target.owner?.id).effects))effect.current=0
-        apply = current => editEntity(current, target.owner?.id, s => ({ ...incomingFlaws(target.sheet.sheet!,s,target.owner?.id,effect), effects: effect.current ? [...s.effects, effect] : s.effects }))
+        apply = current => editEntity(current, target.owner?.id, s => receiveCondition(target.sheet.sheet!,s,target.owner?.id,effect))
         result = { title: effectDisplayName(effect) + (effect.current ? ' Applied' : ' Prevented'), recipient: target.name, magnitude: effect.current }
       }
       const external = apply && target && target.sheet.id !== character.id

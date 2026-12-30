@@ -5,7 +5,7 @@ import { permanentSources } from '@mutts/core/library/automatic-play'
 import { confirmCompel, priorityChoices, compelSources, resumeCompel } from '../library/priority.ts'
 import {declareCompulsion} from '@mutts/core/library/compulsion'
 import { compareSlots, formerDelays, handOffDelays, dueFormer } from './departed-delays.ts'
-import {decideFlaw,incomingFlaws,type FlawDecision} from '../library/flaw-events.ts'
+import {decideFlaw,receiveCondition,type FlawDecision} from '../library/flaw-events.ts'
 import { isReactionMode, type ReactionMode } from '@mutts/core/library/reaction-modes'
 import {skillCostPlan} from '@mutts/core/library/skill-payment'
 import {resetDeploymentAP} from '../deployment.ts'
@@ -705,7 +705,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
             ...(required && selected && {target: selected.id, variable: selected.label}), ...(variable && {variable: cmd.binding.trim()})},
             entityPlay(dest.play!, child).effects)
           if (frozenBoon(effect, entityPlay(dest.play!, child).effects)) effect.current=0
-          update(dest, p => editEntity(p, child, s => ({...incomingFlaws(dest.sheet!,s,child,effect), effects: effect.current ? [...s.effects, effect] : s.effects})))
+          update(dest, p => editEntity(p, child, s => receiveCondition(dest.sheet!,s,child,effect)))
           const name = targetDetails([dest]).find(t => t.key === cmd.target)!.name
           result = {title: effectDisplayName(effect) + (effect.current ? ' Applied' : ' Prevented'), recipient: name, magnitude: effect.current}
           actor.targets[key] = remaining.filter(t => t !== cmd.target)

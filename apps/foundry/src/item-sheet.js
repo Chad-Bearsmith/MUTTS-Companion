@@ -1,3 +1,4 @@
+import { refreshWhenNames } from '@mutts/core/library/official-rules'
 import {costDisplayOrder,displayTags} from '@mutts/core/domain/tag-display'
 import {bindSkills} from './skill-controls.js'
 import { bindActivation } from './activation.js'
@@ -411,7 +412,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       }
       if(message)breakdown.append(el('p',message))
       const review=find('[data-build-warnings]')
-      const warnings=entry.function?skillWarnings(reference,entry,child):flawWarnings(reference,entry)
+      const warnings=entry.function?skillWarnings(reference,entry,child):flawWarnings(reference,entry,available)
       review.hidden=!warnings.length
       review.replaceChildren(el('summary','Build Review · '+warnings.length),...warnings.map(note=>el('p',note)))
       find('[data-approval]').hidden=!approval && !entry.gmApprovedNegativeCost
@@ -560,7 +561,22 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       await this.close()
       return openIndependent ? item.sheet.openIndependentBuild() : item.sheet.openBuilder(this.childId)
     }
-    await this.document.update({name:source.name,'system.portable':JSON.stringify(current)})
+    const change={name:source.name,'system.portable':JSON.stringify(current)}
+    const actor=this.document.actor
+    if(actor && root.function==='Independent' && root.name!==currentEntry.name){
+      // Bind unique legacy names before renaming. Save the new printed X and its ID
+      // with the Skill, so exporting the Flaw alone retains the new name too.
+      const updates=[{_id:this.document.id,...change}]
+      for(const item of actor.items){
+        if(item.type!=='flaw' || !/flaw\.n-(when|while)-summon-x/.test(item.system.portable))continue
+        const flaw=readItem(item).entry
+        if(!flaw.tags.some(t=>t.whenTarget?.id===root.id))continue
+        refreshWhenNames([root],[flaw])
+        const saved=JSON.parse(item.system.portable)
+        updates.push({_id:item.id,'system.portable':JSON.stringify({...saved,entry:flaw})})
+      }
+      await actor.updateEmbeddedDocuments('Item',updates)
+    }else await this.document.update(change)
     this.dirty = false
     if(openIndependent)return this.openIndependentBuild()
     if(this.standaloneBuild)this.childId=null

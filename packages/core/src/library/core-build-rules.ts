@@ -1,3 +1,4 @@
+import { summonRules } from './summon-flaws.ts'
 // Repository-curated checks for MUTTS Core 1.0.0. IDs refer to bundled definitions.
 // Each group after its subject is a requirement with one or more acceptable Tags.
 export const requiredTags: readonly (readonly [string, ...string[][]])[] = [
@@ -38,6 +39,8 @@ export const incompatibleTags: readonly (readonly [string, ...string[]])[] = [
   // Skill Tags → Independent Tags.
   ['independent.anchored', 'independent.detached', 'independent.stationary'],
   // Flaw Tags → Flaw Tags and Bane Tags.
+  ['flaw.inherited', ...summonRules],
+  ['flaw.inherited-only', ...summonRules],
   ['flaw.permanent', 'flaw-bane.amplify-fatigue', 'flaw-bane.hinder-initiative'],
   // Wealth & Rewards → Unique Tags.
   ['reward-unique.attached-to-x', 'reward-unique.transferable'],

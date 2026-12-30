@@ -45,7 +45,7 @@ export function renderSummonPreview(container,item,scene){
   list.append(el('b',plan.restrictions.join(' · ')||'Free Action'))
   for(const line of plan.costs)list.append(el('span',line))
   if(revive)list.append(el('span','Revive · Damage '+damage+' → 0'))
-  for(const name of flaws)list.append(el('span','When Summon · '+name))
+  for(const name of flaws)list.append(el('span',name))
   container.append(list)
   return signature
 }

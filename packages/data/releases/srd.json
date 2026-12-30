@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 46,
-  "rulesRevision": "sha256:663cfec08ec922bb02eccdbe2095082e4bd6c9fe4a186c9c88a3e9924e1e48b9",
+  "edition": 47,
+  "rulesRevision": "sha256:a07983360a4b1fadea376b19a8a553ec558a85d9f5f8851f89d35afb6f117569",
   "chapters": [
     {
       "id": "introduction",
@@ -604,7 +604,7 @@
           "unit": "BP"
         },
         "parameters": [],
-        "ruleText": "A [Reaction] Skill with this Tag is used automatically as soon as one of its Trigger Tag conditions is met and it can be used, regardless of the consequences. It still costs Action Points to use as usual. If the Skill is [Innate], it will also be used even while you're Defeated. A Skill with this Tag automatically, and immediately, targets every eligible target within range. A Skill with this Tag automatically, and immediately, selects every eligible selection whenever the Skill allows a selection to be made. A Skill with this Tag can't be Skill Stunted. A Skill with this Tag can't have more than one Damage Tag. A Skill with this Tag resolves all of its effects to the fullest extent possible. If any decisions need to be made, they are made at the GM's discretion. Incompatible with [On All], [On Other], [N Targets], [Delay], [Dynamic], [Explosive N], [Ignore], [Multitarget N], [Multiremoval], and [Versatile].",
+        "ruleText": "A [Reaction] Skill with this Tag is used automatically as soon as one of its Trigger Tag conditions is met and it can be used, regardless of the consequences. It still costs Action Points to use as usual. If the Skill is [Innate], it will also be used even while you're Defeated. A Skill with this Tag automatically, and immediately, targets every eligible target within range. A Skill with this Tag automatically, and immediately, selects every eligible selection whenever the Skill allows a selection to be made. A Skill with this Tag can't be Skill Stunted. A Skill with this Tag can't have more than one Damage Tag. A Skill with this Tag resolves all of its effects to the fullest extent possible. If any decisions need to be made, they are made at the GM's discretion. Incompatible with [Delay], [Dynamic], [Explosive N], [Ignore], [Multiremoval], [Multitarget N], [N Targets], [On All], [On Other], and [Versatile].",
         "section": "Skill Tags → Restriction Tags"
       }
     },
@@ -1285,7 +1285,7 @@
             "description": "Value specified for this Tag"
           }
         ],
-        "ruleText": "A Skill with this Tag can only be used, or is only active, if your Damage Value is greater than or equal to (N×10)% of your Defeat Threshold. Incompatible with [If Wounded] and [If Not Wounded].",
+        "ruleText": "A Skill with this Tag can only be used, or is only active, if your Damage Value is greater than or equal to (N×10)% of your Defeat Threshold. Incompatible with [If Not Wounded] and [If Wounded].",
         "section": "Skill Tags → Restriction Tags"
       }
     },
@@ -1343,7 +1343,7 @@
             "description": "Value specified for this Tag"
           }
         ],
-        "ruleText": "A Flaw with this Tag is only active if your Damage Value is greater than or equal to (N×10)% of your Defeat Threshold. Incompatible with [If Wounded] and [If Not Wounded].",
+        "ruleText": "A Flaw with this Tag is only active if your Damage Value is greater than or equal to (N×10)% of your Defeat Threshold. Incompatible with [If Not Wounded] and [If Wounded].",
         "section": "Flaw Tags → Flaw Tags"
       }
     },
@@ -1868,7 +1868,7 @@
           "unit": "Flaw Points"
         },
         "parameters": [],
-        "ruleText": "A Flaw with this Tag is applied to all of your [Independent] Skills, treating it as a separate Flaw built for each individually. This Flaw isn't applied to you. This Flaw is only worth Flaw Points for you, regardless of how many [Independent] Skills you have. Only you gain extra Build Points from this Flaw. (Note: You need multiple [Independent] Skills for this Flaw Tag to be worth any Flaw Points.)",
+        "ruleText": "A Flaw with this Tag is applied to all of your [Independent] Skills, treating it as a separate Flaw built for each individually. This Flaw isn't applied to you. This Flaw is only worth Flaw Points for you, regardless of how many [Independent] Skills you have. Only you gain extra Build Points from this Flaw. (Note: You need multiple [Independent] Skills for this Flaw Tag to be worth any Flaw Points.) Incompatible with [N Per Summon], [N When Summon], [N When Summon X], and [N While Summon X].",
         "section": "Flaw Tags → Flaw Tags"
       }
     },
@@ -2141,6 +2141,290 @@
         "ruleText": "A [Reaction] Skill with this Tag can only be used if you initiated the trigger event. Incompatible with [Initiator Only] and [Reactive].",
         "section": "Skill Tags → Restriction Tags"
       }
+    },
+    "flaw.n-per-summon": {
+      "file": "tags/flaw.json",
+      "definition": {
+        "id": "flaw.n-per-summon",
+        "label": "N Per Summon",
+        "category": "Flaw",
+        "contexts": [
+          "Flaw"
+        ],
+        "functions": [
+          "Flaw"
+        ],
+        "cost": {
+          "kind": "formula",
+          "expression": "(N×10)",
+          "unit": "Flaw Points"
+        },
+        "parameters": [
+          {
+            "name": "N",
+            "kind": "integer",
+            "minimum": null,
+            "maximum": null,
+            "description": "Value specified for this Tag"
+          }
+        ],
+        "ruleText": "A Flaw with this Tag temporarily increases the Static Magnitude of its Bane by N per [Independent] [Summon] Skill you currently have deployed. The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.) (Note: You need multiple [Independent] [Summon] Skills for this Flaw Tag to be worth any Flaw Points.) Incompatible with [Inherited] and [Inherited Only].",
+        "section": "Flaw Tags → Flaw Tags"
+      }
+    },
+    "flaw.n-while-summon-x": {
+      "file": "tags/flaw.json",
+      "definition": {
+        "id": "flaw.n-while-summon-x",
+        "label": "N While Summon X",
+        "category": "Flaw",
+        "contexts": [
+          "Flaw"
+        ],
+        "functions": [
+          "Flaw"
+        ],
+        "cost": {
+          "kind": "formula",
+          "expression": "(N×5)",
+          "unit": "Flaw Points"
+        },
+        "parameters": [
+          {
+            "name": "N",
+            "kind": "integer",
+            "minimum": null,
+            "maximum": null,
+            "description": "Value specified for this Tag"
+          },
+          {
+            "name": "X",
+            "kind": "text",
+            "description": "Choose an [Independent] [Summon] Skill."
+          }
+        ],
+        "ruleText": "A Flaw with this Tag temporarily increases the Static Magnitude of its Bane by N while you have (X specified [Independent] [Summon] Skill) deployed. The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.) Incompatible with [Inherited] and [Inherited Only].",
+        "section": "Flaw Tags → Flaw Tags"
+      }
+    },
+    "unique.innate": {
+      "file": "tags/unique.json",
+      "definition": {
+        "id": "unique.innate",
+        "label": "Innate",
+        "category": "Unique",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": [
+          "Reaction"
+        ],
+        "cost": {
+          "kind": "fixed",
+          "amount": 50,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "A [Reaction] Skill with this Tag may be used any number of times per round without spending any Action Points. Incompatible with [Exhausting N], [On All], and [On Other].",
+        "section": "Unique Tags"
+      }
+    },
+    "restriction.exhausting-n": {
+      "file": "tags/restriction.json",
+      "definition": {
+        "id": "restriction.exhausting-n",
+        "label": "Exhausting N",
+        "category": "Restriction",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": null,
+        "cost": {
+          "kind": "formula",
+          "expression": "-((N-1)×25)",
+          "unit": "BP"
+        },
+        "parameters": [
+          {
+            "name": "N",
+            "kind": "integer",
+            "minimum": null,
+            "maximum": null,
+            "description": "Value specified for this Tag"
+          }
+        ],
+        "ruleText": "A Skill with this Tag costs N Action Point(s) to use. Incompatible with [Deployment], [Innate], and [N Free].",
+        "section": "Skill Tags → Restriction Tags"
+      }
+    },
+    "restriction.if-defeated": {
+      "file": "tags/restriction.json",
+      "definition": {
+        "id": "restriction.if-defeated",
+        "label": "If Defeated",
+        "category": "Restriction",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": null,
+        "cost": {
+          "kind": "fixed",
+          "amount": -10,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "A [Passive] or [Automatic] Skill with this Tag can only be used, or is only active, if you're Defeated. Incompatible with [If Not Defeated], [If Not Wounded], [If Wounded], and [Over 100% Wounded].",
+        "section": "Skill Tags → Restriction Tags"
+      }
+    },
+    "restriction.if-target-defeated": {
+      "file": "tags/restriction.json",
+      "definition": {
+        "id": "restriction.if-target-defeated",
+        "label": "If Target Defeated",
+        "category": "Restriction",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": null,
+        "cost": {
+          "kind": "fixed",
+          "amount": -10,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "A Skill with this Tag can only be used if your target is Defeated. A Skill with this Tag can only target yourself or an ally. Incompatible with [Explosive N], [If Target Not Defeated], [If Target Not Wounded], and [If Target Wounded].",
+        "section": "Skill Tags → Restriction Tags"
+      }
+    },
+    "restriction.if-target-not-wounded": {
+      "file": "tags/restriction.json",
+      "definition": {
+        "id": "restriction.if-target-not-wounded",
+        "label": "If Target Not Wounded",
+        "category": "Restriction",
+        "contexts": [
+          "Skill"
+        ],
+        "functions": null,
+        "cost": {
+          "kind": "fixed",
+          "amount": -50,
+          "unit": "BP"
+        },
+        "parameters": [],
+        "ruleText": "A Skill with this Tag can only be used if the Damage Value of your target is 0. Incompatible with [If Target Defeated], [If Target Not Defeated], and [If Target Wounded].",
+        "section": "Skill Tags → Restriction Tags"
+      }
+    },
+    "flaw.n-when-summon": {
+      "file": "tags/flaw.json",
+      "definition": {
+        "id": "flaw.n-when-summon",
+        "label": "N When Summon",
+        "category": "Flaw",
+        "contexts": [
+          "Flaw"
+        ],
+        "functions": [
+          "Flaw"
+        ],
+        "cost": {
+          "kind": "formula",
+          "expression": "(N×50)",
+          "unit": "Flaw Points"
+        },
+        "parameters": [
+          {
+            "name": "N",
+            "kind": "integer",
+            "minimum": null,
+            "maximum": null,
+            "description": "Value specified for this Tag"
+          }
+        ],
+        "ruleText": "A Flaw with this Tag increases the Static Magnitude of its Bane by N whenever you deploy an [Independent] [Summon] Skill. The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.) (Note: You need multiple [Independent] [Summon] Skills for this Flaw Tag to be worth any Flaw Points.) Incompatible with [Inherited] and [Inherited Only].",
+        "section": "Flaw Tags → Flaw Tags"
+      }
+    },
+    "flaw.n-when-summon-x": {
+      "file": "tags/flaw.json",
+      "definition": {
+        "id": "flaw.n-when-summon-x",
+        "label": "N When Summon X",
+        "category": "Flaw",
+        "contexts": [
+          "Flaw"
+        ],
+        "functions": [
+          "Flaw"
+        ],
+        "cost": {
+          "kind": "formula",
+          "expression": "(N×10)",
+          "unit": "Flaw Points"
+        },
+        "parameters": [
+          {
+            "name": "N",
+            "kind": "integer",
+            "minimum": null,
+            "maximum": null,
+            "description": "Value specified for this Tag"
+          },
+          {
+            "name": "X",
+            "kind": "text",
+            "description": "Specify the Skill described in the rule below."
+          }
+        ],
+        "ruleText": "A Flaw with this Tag increases the Static Magnitude of its Bane by N whenever you deploy (X specified [Independent] [Summon] Skill). The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.) Incompatible with [Inherited] and [Inherited Only].",
+        "section": "Flaw Tags → Flaw Tags"
+      }
+    },
+    "flaw.if-defeated": {
+      "file": "tags/flaw.json",
+      "definition": {
+        "id": "flaw.if-defeated",
+        "label": "If Defeated",
+        "category": "Flaw",
+        "contexts": [
+          "Flaw"
+        ],
+        "functions": [
+          "Flaw"
+        ],
+        "cost": {
+          "kind": "fixed",
+          "amount": -25,
+          "unit": "Flaw Points"
+        },
+        "parameters": [],
+        "ruleText": "A Flaw with this Tag is only active if you're Defeated. Incompatible with [If Not Defeated], [If Not Wounded], [If Wounded], and [Over 100% Wounded].",
+        "section": "Flaw Tags → Flaw Tags"
+      }
+    },
+    "flaw.inherited": {
+      "file": "tags/flaw.json",
+      "definition": {
+        "id": "flaw.inherited",
+        "label": "Inherited",
+        "category": "Flaw",
+        "contexts": [
+          "Flaw"
+        ],
+        "functions": [
+          "Flaw"
+        ],
+        "cost": {
+          "kind": "fixed",
+          "amount": 20,
+          "unit": "Flaw Points"
+        },
+        "parameters": [],
+        "ruleText": "A Flaw with this Tag is applied to you and all of your [Independent] Skills, treating it as a separate Flaw built for each individually. This Flaw is only worth Flaw Points for you, regardless of how many [Independent] Skills you have. Only you gain extra Build Points from this Flaw. (Note: You need multiple [Independent] Skills for this Flaw Tag to be worth any Flaw Points.) Incompatible with [N Per Summon], [N When Summon], [N When Summon X], and [N While Summon X].",
+        "section": "Flaw Tags → Flaw Tags"
+      }
     }
   },
   "conditions": {
@@ -2200,15 +2484,126 @@
     }
   },
   "changelog": {
-    "from": "sha256:f9720f67dd1b353e331d20f2504fbc515c5da5230b597606677154ab40a5efed",
-    "to": "sha256:663cfec08ec922bb02eccdbe2095082e4bd6c9fe4a186c9c88a3e9924e1e48b9",
+    "from": "sha256:663cfec08ec922bb02eccdbe2095082e4bd6c9fe4a186c9c88a3e9924e1e48b9",
+    "to": "sha256:a07983360a4b1fadea376b19a8a553ec558a85d9f5f8851f89d35afb6f117569",
     "changes": [
       {
         "kind": "tag",
-        "id": "unique.interpose",
-        "title": "[Interpose]",
-        "summary": "Added “If you replace multiple recipients, apply this Skill's Opposition only once (using the highest Final Degrees of Success you achieved with that Opposition).”",
-        "after": "If you replace multiple recipients, apply this Skill's Opposition only once (using the highest Final Degrees of Success you achieved with that Opposition)."
+        "id": "unique.innate",
+        "title": "[Innate]",
+        "summary": "Text edited.",
+        "before": "Incompatible with [On All], [On Other], and [Exhausting N].",
+        "after": "Incompatible with [Exhausting N], [On All], and [On Other]."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.exhausting-n",
+        "title": "[Exhausting N]",
+        "summary": "Text edited.",
+        "before": "Incompatible with [N Free], [Innate], and [Deployment].",
+        "after": "Incompatible with [Deployment], [Innate], and [N Free]."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.if-defeated",
+        "title": "[If Defeated]",
+        "summary": "Text edited.",
+        "before": "Incompatible with [If Not Defeated], [If Wounded], [If Not Wounded], and [Over 100% Wounded].",
+        "after": "Incompatible with [If Not Defeated], [If Not Wounded], [If Wounded], and [Over 100% Wounded]."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.over-n-10-wounded",
+        "title": "[Over (N×10)% Wounded]",
+        "summary": "Text edited.",
+        "before": "Incompatible with [If Wounded] and [If Not Wounded].",
+        "after": "Incompatible with [If Not Wounded] and [If Wounded]."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.if-target-defeated",
+        "title": "[If Target Defeated]",
+        "summary": "Text edited.",
+        "before": "Incompatible with [Explosive N], [If Target Not Defeated], [If Target Wounded], and [If Target Not Wounded].",
+        "after": "Incompatible with [Explosive N], [If Target Not Defeated], [If Target Not Wounded], and [If Target Wounded]."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.if-target-not-wounded",
+        "title": "[If Target Not Wounded]",
+        "summary": "Text edited.",
+        "before": "Incompatible with [If Target Not Defeated], [If Target Defeated], and [If Target Wounded].",
+        "after": "Incompatible with [If Target Defeated], [If Target Not Defeated], and [If Target Wounded]."
+      },
+      {
+        "kind": "tag",
+        "id": "restriction.automatic",
+        "title": "[Automatic]",
+        "summary": "Text edited.",
+        "before": "Incompatible with [On All], [On Other], [N Targets], [Delay], [Dynamic], [Explosive N], [Ignore], [Multitarget N], [Multiremoval], and [Versatile].",
+        "after": "Incompatible with [Delay], [Dynamic], [Explosive N], [Ignore], [Multiremoval], [Multitarget N], [N Targets], [On All], [On Other], and [Versatile]."
+      },
+      {
+        "kind": "tag",
+        "id": "flaw.n-when-summon",
+        "title": "[N When Summon]",
+        "summary": "Added “Incompatible with [Inherited] and [Inherited Only].” after “be worth any Flaw Points.)”",
+        "before": "The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.) (Note: You need multiple [Independent] [Summon] Skills for this Flaw Tag to be worth any Flaw Points.)",
+        "after": "The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.) (Note: You need multiple [Independent] [Summon] Skills for this Flaw Tag to be worth any Flaw Points.) Incompatible with [Inherited] and [Inherited Only]."
+      },
+      {
+        "kind": "tag",
+        "id": "flaw.n-when-summon-x",
+        "title": "[N When Summon X]",
+        "summary": "Added “Incompatible with [Inherited] and [Inherited Only].” after “be worth any Flaw Points.)”",
+        "before": "The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.)",
+        "after": "The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.) Incompatible with [Inherited] and [Inherited Only]."
+      },
+      {
+        "kind": "tag",
+        "id": "flaw.if-defeated",
+        "title": "[If Defeated]",
+        "summary": "Text edited.",
+        "before": "Incompatible with [If Not Defeated], [If Wounded], [If Not Wounded], and [Over 100% Wounded].",
+        "after": "Incompatible with [If Not Defeated], [If Not Wounded], [If Wounded], and [Over 100% Wounded]."
+      },
+      {
+        "kind": "tag",
+        "id": "flaw.over-n-10-wounded",
+        "title": "[Over (N×10)% Wounded]",
+        "summary": "Text edited.",
+        "before": "Incompatible with [If Wounded] and [If Not Wounded].",
+        "after": "Incompatible with [If Not Wounded] and [If Wounded]."
+      },
+      {
+        "kind": "tag",
+        "id": "flaw.inherited",
+        "title": "[Inherited]",
+        "summary": "Added “Incompatible with [N Per Summon], [N When Summon], [N When Summon X], and [N While Summon X].” after “be worth any Flaw Points.)”",
+        "before": "Only you gain extra Build Points from this Flaw. (Note: You need multiple [Independent] Skills for this Flaw Tag to be worth any Flaw Points.)",
+        "after": "Only you gain extra Build Points from this Flaw. (Note: You need multiple [Independent] Skills for this Flaw Tag to be worth any Flaw Points.) Incompatible with [N Per Summon], [N When Summon], [N When Summon X], and [N While Summon X]."
+      },
+      {
+        "kind": "tag",
+        "id": "flaw.inherited-only",
+        "title": "[Inherited Only]",
+        "summary": "Added “Incompatible with [N Per Summon], [N When Summon], [N When Summon X], and [N While Summon X].” after “be worth any Flaw Points.)”",
+        "before": "Only you gain extra Build Points from this Flaw. (Note: You need multiple [Independent] Skills for this Flaw Tag to be worth any Flaw Points.)",
+        "after": "Only you gain extra Build Points from this Flaw. (Note: You need multiple [Independent] Skills for this Flaw Tag to be worth any Flaw Points.) Incompatible with [N Per Summon], [N When Summon], [N When Summon X], and [N While Summon X]."
+      },
+      {
+        "kind": "tag",
+        "id": "flaw.n-per-summon",
+        "title": "[N Per Summon]",
+        "summary": "Added to the library.",
+        "after": "A Flaw with this Tag temporarily increases the Static Magnitude of its Bane by N per [Independent] [Summon] Skill you currently have deployed. The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.) (Note: You need multiple [Independent] [Summon] Skills for this Flaw Tag to be worth any Flaw Points.) Incompatible with [Inherited] and [Inherited Only]."
+      },
+      {
+        "kind": "tag",
+        "id": "flaw.n-while-summon-x",
+        "title": "[N While Summon X]",
+        "summary": "Added to the library.",
+        "after": "A Flaw with this Tag temporarily increases the Static Magnitude of its Bane by N while you have (X specified [Independent] [Summon] Skill) deployed. The Static Magnitude of this Flaw can be bought at 0, instead of 5. (The Static Magnitude or N must be at least 5 for this Flaw to be worth any Flaw Points.) Incompatible with [Inherited] and [Inherited Only]."
       }
     ]
   },
@@ -2257,7 +2652,8 @@
     "sha256:889ef4e9d939c6742d656d51d8e766b42693b7e935ba57832e54206ba35d09b8",
     "sha256:f8880b29d44fe9716986b54351d12c78b99d75647d9990d11d924e71dcd3a68c",
     "sha256:992298f5faaca13f14de913390e72725179bc5f01108413644f492b49ae7174d",
-    "sha256:f9720f67dd1b353e331d20f2504fbc515c5da5230b597606677154ab40a5efed"
+    "sha256:f9720f67dd1b353e331d20f2504fbc515c5da5230b597606677154ab40a5efed",
+    "sha256:663cfec08ec922bb02eccdbe2095082e4bd6c9fe4a186c9c88a3e9924e1e48b9"
   ],
-  "automationReviewed": "sha256:663cfec08ec922bb02eccdbe2095082e4bd6c9fe4a186c9c88a3e9924e1e48b9"
+  "automationReviewed": "sha256:a07983360a4b1fadea376b19a8a553ec558a85d9f5f8851f89d35afb6f117569"
 }

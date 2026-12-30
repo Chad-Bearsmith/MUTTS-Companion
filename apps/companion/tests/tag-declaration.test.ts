@@ -74,28 +74,28 @@ test('Flaw Tags · a declared Tag qualifies on final failure, once, through relo
   assert.equal(finish(0).root.flawEvents?.length,0)
   const saved=JSON.parse(JSON.stringify(finish(-1)))
   assert.ok(isPlayState(saved,sheet))
-  const decision={event:saved.root.flawEvents![0].id,apply:true}
-  saved.root=decideFlaw(sheet,saved.root,undefined,decision)
-  assert.throws(()=>decideFlaw(sheet,saved.root,undefined,decision))
   const synced=resolveCorePlay(saved,sheet)
+  assert.equal(synced.root.flawEvents?.[0].receipt?.after,10)
+  assert.deepEqual(resolveCorePlay(synced,sheet),synced)
   assert.ok(isPlayState(synced,sheet))
   assert.equal(synced.root.effects[0].baseline,10)
   assert.equal(resolveCorePlay({...synced,root:endScene(synced.root,false)},sheet).root.effects[0].baseline,5)
 })
 
-test('Flaw Tags · incoming and Summon events can be skipped or confirmed manually',()=>{
+test('Flaw Tags · incoming and Summon events apply immediately and manual declarations remain available',()=>{
   const sheet=emptySheet()
   sheet.flaws=[flaw('on-damage'),flaw('when-summon-x','Sprite')]
   const {root}=resolveCorePlay(emptyPlay(),sheet)
   const incoming=incomingFlaws(sheet,root,undefined,{kind:'Damage',name:'Fire'})
-  const skipped=decideFlaw(sheet,incoming,undefined,{event:incoming.flawEvents![0].id,apply:false})
-  assert.equal(skipped.trackers.length,0)
-  const summoned=useFlaws(sheet,skipped,undefined,{...skill,name:'Sprite'},'summon')
+  assert.equal(incoming.trackers[0].count,5)
+  const sprite:Skill={...skill,function:'Independent',name:'Sprite',tags:[tag('independent.summon')]}
+  sheet.skills=[sprite]
+  const summoned=useFlaws(sheet,root,undefined,sprite,'summon')
   assert.equal(summoned.flawEvents?.[0].tag,sheet.flaws[1].tags[0].id)
   assert.equal(decideFlaw(sheet,root,undefined,{manual:sheet.flaws[0].tags[0].id}).trackers[0].count,5)
 })
 
-test('hosted combat checks ownership and stale Flaw confirmations',async()=>{
+test('hosted combat checks ownership and stale manual Flaw declarations',async()=>{
   const {applyCommand}=await import('../src/shared/model.ts')
   const sheet=emptySheet()
   sheet.skills=[skill]
@@ -104,10 +104,10 @@ test('hosted combat checks ownership and stale Flaw confirmations',async()=>{
   play.root=useFlaws(sheet,play.root,undefined,skill,'success')
   const actor={id:id(),name:'Mara',createdAt:'',updatedAt:'',sheet,play,revision:1,initiative:0,tie:0,surprise:false,targets:{}}
   const room={actors:[actor],turn:null,round:2,owners:{[actor.id]:'player'},numbers:{},revision:1,gmKey:'gm'}
-  const command={type:'flaw-event' as const,id:actor.id,revision:1,decision:{event:play.root.flawEvents![0].id,apply:true}}
+  const command={type:'flaw-event' as const,id:actor.id,revision:1,decision:{manual:sheet.flaws[0].tags[0].id}}
   assert.throws(()=>applyCommand(room,'other',command))
   applyCommand(room,'player',command)
-  assert.equal(room.actors[0].play.root.effects[0].baseline,10)
+  assert.equal(room.actors[0].play.root.effects[0].baseline,15)
   assert.throws(()=>applyCommand(room,'gm',command))
 })
 
@@ -153,7 +153,7 @@ test('Variable N can be open while nested X is required and custom names survive
   }
 })
 
-test('Cumulative counts as its inner Tag and a replacement Bane rejects a pending event',()=>{
+test('Cumulative counts as its inner Tag and a replacement Bane cannot repeat the event',()=>{
   const f=flaw('when-x','Regenerate'),sheet=emptySheet()
   const cumulative={...tag('boon.cumulative-x',{X:'Regenerate'}),nestedTag:tag('boon.regenerate')}
   sheet.flaws=[f]
@@ -162,8 +162,8 @@ test('Cumulative counts as its inner Tag and a replacement Bane rejects a pendin
   const event=play.root.flawEvents![0].id
   sheet.flaws=[{...f,bane:tag('flaw-bane.hinder-x',{X:'Initiative'})}]
   const changed=resolveCorePlay(play,sheet).root
-  assert.throws(()=>decideFlaw(sheet,changed,undefined,{event,apply:true}))
-  assert.equal(decideFlaw(sheet,changed,undefined,{event,apply:false}).flawEvents?.length,0)
+  assert.equal(changed.flawEvents?.[0].id,event)
+  assert.equal(changed.trackers[0].count,5)
 })
 
 test('Table resolution waits for the ruling, persists offline and spends once',()=>{

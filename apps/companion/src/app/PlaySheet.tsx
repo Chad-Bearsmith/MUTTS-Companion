@@ -388,7 +388,8 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
           const condition = conditionSummaries.get(flaw.id)
           const baseMagnitude = sheetFlawMagnitude(flaw, cost, sheet, 'display')
           const growth = state.trackers.find(t=>t.id===flaw.id && t.skillId===flaw.id)?.count??0
-          const magnitude = baseMagnitude===null?null:baseMagnitude+growth
+          const source = state.effects.find(e=>e.automatic && e.id==='auto:'+flaw.id+'/'+flaw.bane?.id)
+          const magnitude = baseMagnitude===null?null:baseMagnitude+growth+(source?.summonBonus??0)
           const allTags = flaw.bane ? [...tags, flaw.bane] : tags
           return (
             <PlayEntryCard key={flaw.id} entry={flaw} tags={allTags} condition={condition} stat={magnitude} statLabel="Static Mag."
@@ -397,6 +398,12 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
                 <a className="secondary-button skill-edit icon-action" aria-label={'Edit Flaw · ' + flaw.name} title={'Edit Flaw · ' + flaw.name} href={path + '/build/' + flaw.id}><SheetIcon name="Build" /></a>
               </div>}
               <div className="skill-facts">
+                {source && tags.some(t=>t.reference?.definitionId.startsWith('flaw.n-')) && <>
+                  <p>Purchased Static Magnitude <strong>{baseMagnitude ?? '—'}</strong></p>
+                  <p>Accumulated <strong>+{growth}</strong></p>
+                  <p>Deployed Summons <strong>+{source.summonBonus??0}</strong></p>
+                  <p>Current Magnitude <strong>{source.current}</strong></p>
+                </>}
                 <NativeFields section="flaws" entryId={flaw.id} mode="play" settings={nativeFields} views={{
                   points: (label) => <p>{label ?? 'Flaw Points'} <strong>{flaw.flawPoints ?? '—'}</strong></p>,
                   magnitude: (label) => <p>{label ?? 'Static Magnitude'} <strong>{magnitude ?? '—'}</strong></p>,

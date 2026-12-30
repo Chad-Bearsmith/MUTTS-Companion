@@ -1,3 +1,4 @@
+import { summonConflict } from '@mutts/core/library/summon-flaws'
 import { SheetIcon } from './SheetIcon'
 import { TagLibrariesContext } from './TagLibraries'
 import { useContext, useEffect, useId, useRef, useState } from 'react'
@@ -54,7 +55,7 @@ export function CatalogTagPicker({
     candidates.sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category))
   }
   function add(selected: typeof coreTags[number]) {
-    if (alreadyAddedTag(selected, existingTags) || selected.category === 'Function') return
+    if (summonConflict(selected.id, existingTags) || alreadyAddedTag(selected, existingTags) || selected.category === 'Function') return
     const id = crypto.randomUUID()
     focusNewTag?.(id)
     onCopy({
@@ -115,13 +116,14 @@ export function CatalogTagPicker({
       }}>{flaw && activeCategory==='Bane'?(existingTags.some(t=>t.category==='Bane')?'Replace with Custom Bane':'Add Custom Bane Tag'):customButtonLabel}</button>
       {!candidates.length && <p>No matching Tags</p>}
       {candidates.map(tag => {
-        const taken = alreadyAddedTag(tag, existingTags)
+        const conflict = summonConflict(tag.id, existingTags)
+        const taken = conflict || alreadyAddedTag(tag, existingTags)
         const repeat = existingTags.some(t => t.reference?.definitionId === tag.id)
         return <div className="tag-option" data-value={tag.id} key={tag.id}>
           <details><summary><strong>{tag.label}</strong><small>{tag.category}</small><small>{referenceCost(tag)}</small></summary>
             <p>{tag.ruleText ?? tag.summary}</p></details>
-          <button type="button" className="secondary-button" disabled={!!taken} aria-description={taken?'Already Added':undefined}
-            onClick={() => add(tag)}>{taken ? 'Added' : flaw && tag.category==='Bane' && existingTags.some(t=>t.category==='Bane')?'Replace Bane':repeat ? 'Add Another' : 'Add'}</button>
+          <button type="button" className="secondary-button" disabled={!!taken} aria-description={conflict?'Incompatible':taken?'Already Added':undefined}
+            onClick={() => add(tag)}>{conflict ? 'Incompatible' : taken ? 'Added' : flaw && tag.category==='Bane' && existingTags.some(t=>t.category==='Bane')?'Replace Bane':repeat ? 'Add Another' : 'Add'}</button>
         </div>
       })}
     </section>}

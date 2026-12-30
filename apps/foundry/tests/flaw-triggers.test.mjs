@@ -51,3 +51,15 @@ test('Selections · per-condition receipts belong only to the declared Remove ef
   assert.equal(effectIndex('card','card_0_0123456789abcdef',roll),undefined)
   assert.equal(effectIndex('card','card_1_0123456789abcdef_event',roll),undefined)
 })
+
+test('Edition 47 · one named Summon follows the chosen Skill across duplicate names and renames',()=>{
+  const bound={kind:'Skill',id:'chosen'}
+  const other={summoned:true,skillName:'Prism',skillId:'other'}
+  const selected={summoned:true,skillName:'Glass',skillId:'chosen'}
+  assert.equal(matchesUse('flaw.n-when-summon-x','Prism',other,undefined,bound),false)
+  assert.equal(matchesUse('flaw.n-when-summon-x','Prism',selected,undefined,bound),true)
+  for(const rule of ['flaw.n-per-summon','flaw.n-while-summon-x']){
+    assert.equal(matchesUse(rule,'Prism',selected,undefined,bound),false)
+    assert.equal(matchesUse(rule,'Prism',other),false)
+  }
+})

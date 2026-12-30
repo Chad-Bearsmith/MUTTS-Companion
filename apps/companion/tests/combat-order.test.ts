@@ -1748,3 +1748,39 @@ test('Detached Summon · atomically redeploy, pay the owner and preserve the tur
   tags.splice(1,1)
   assert.throws(()=>use('redeploy',2),/Detached/)
 })
+
+// Edition 47 · Summon Flaws. The same commands are used by local and hosted encounters.
+test('Prismlings · temporary contributions follow deployment, growth follows each paid use',()=>{
+  const a=participant('Mara'),room=encounter(a)
+  const [one,two]=[crypto.randomUUID(),crypto.randomUUID()]
+  a.sheet.skills=[one,two].map((id,index)=>({id,name:'Prismling '+(index+1),description:'',function:'Independent',
+    total:20,buildPoints:null,entity:emptyIndependentBuild(),tags:[tag('independent.summon'),tag('independent.detached')]}))
+  const rules=['when-summon','when-summon-x','per-summon','while-summon-x']
+  const growth=(rule:string)=>tag('flaw.n-'+rule,{N:'5',...(rule.endsWith('-x') && {X:'Prismling 1'})})
+  a.sheet.flaws=[...rules,'combined'].map(name=>({id:crypto.randomUUID(),name,description:'',flawPoints:null,magnitude:0,
+    tags:name==='combined'?[...rules.map(growth),tag('flaw.permanent')]:[growth(name)],bane:tag('flaw-bane.hinder-x',{X:'Stamina'})}))
+  a.play=resolveCorePlay(a.play,a.sheet)
+  room.round=3
+  Object.assign(a,{position:2,review:{children:{[one]:null,[two]:null}}})
+  applyCommand(room,'gm',order(room,'start'))
+  room.actors[0].review!.done=[JSON.stringify([undefined,'Stamina'])]
+  function use(owner:string,to:number|null,expected:number[],redeploy=false){
+    applyCommand(room,'gm',{type:'turn-task',id:a.id,revision:a.revision,round:room.round,
+      owner,...(redeploy && to!==null ? {action:'redeploy',to} : {action:'summon',to})})
+    a.play=resolveCorePlay(JSON.parse(JSON.stringify(a.play)),a.sheet)
+    const magnitudes=a.sheet.flaws.map(f=>a.play.root.effects.find(e=>e.id==='auto:'+f.id+'/'+f.bane!.id)!)
+    assert.deepEqual(magnitudes.slice(0,4).map(e=>e.current),expected)
+    const sum=expected.reduce((x,y)=>x+y)
+    assert.equal(magnitudes[4].baseline,sum)
+    assert.equal(magnitudes[4].current,sum)
+    assert.ok(a.play.root.flawEvents?.every(e=>e.receipt && e.trigger.includes('When Summon')))
+  }
+  use(one,1,[5,5,5,5])
+  use(two,4,[10,5,10,5])
+  use(one,null,[10,5,5,0])
+  use(one,1,[15,10,10,5])
+  use(one,5,[20,15,10,5],true)
+  use(one,null,[20,15,5,0])
+  use(two,null,[20,15,0,0])
+  assert.equal(a.play.root.flawEvents?.length,14)
+})

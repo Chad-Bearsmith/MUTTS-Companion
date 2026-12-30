@@ -173,7 +173,7 @@ function MovePrompt({
     problem = (e as Error).message
   }
   const flaws = payment && independent ? flawOptions(actor.sheet!,actor.play!.root)
-    .filter(row => matchesUse(row.rule,row.x,{summoned:true,skillName:independent.name})) : []
+    .filter(row => matchesUse(row.rule,row.x,{summoned:true,skillName:independent.name,skillId:independent.id},undefined,row.tag.whenTarget)) : []
   async function commit(remove = false) {
     if (!send || !ready) return
     try {
@@ -213,7 +213,7 @@ function MovePrompt({
             <b>{payment.restrictions.join(' · ') || 'Free Action'}</b>
             {payment.costs.map((text,i) => <span key={i}>{text}</span>)}
             {rules.revive && <span>Revive · Damage {entityPlay(actor.play!, owner).damage} → 0</span>}
-            {flaws.map(row => <span key={row.tag.id}>When Summon · {row.flaw.name}</span>)}
+            {flaws.map(row => <span key={row.tag.id}>{row.flaw.name} · {row.trigger} (+{row.n})</span>)}
           </div>
         )}
         {plan && (

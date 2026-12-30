@@ -12,6 +12,9 @@ export interface Effect {
   source: string
   static: boolean
   baseline: number | null
+  // Retain reductions that would otherwise disappear when a Summon leaves play.
+  summonBonus?: number
+  summonDebt?: number
   current: number
   active: boolean
   catalog?: PackLock & { definitionId: string }
@@ -131,6 +134,7 @@ export interface PaidSkillUse {
 }
 
 export interface FlawEvent {
+  receipt?: {name:string; before:number; after:number}
   signature?: string
   id: string
   tag: string
@@ -146,6 +150,7 @@ export interface EntityPlay {
   compelTurn?: import('../library/compel-turn.ts').CompelTurn
   applications?: ApplicationEvent[]
   flawEvents?: FlawEvent[]
+  summons?: string[]
   nextMode?: 'Advantage' | 'Disadvantage'
   recoveryLocked?: true
   stuntedFreeUses?: {skill:string; spent:number}[]
@@ -229,6 +234,7 @@ export function endScene(state: EntityPlay, hasReset: boolean, session = false, 
   delete cleaned.applications
   delete cleaned.skillUses
   delete cleaned.flawEvents
+  delete cleaned.summons
   delete cleaned.recoveryLocked
   delete cleaned.nextMode
   return {
@@ -238,7 +244,9 @@ export function endScene(state: EntityPlay, hasReset: boolean, session = false, 
     effects: state.effects.flatMap((effect) => {
       if (frozen?.has(effect.id) || !conditionResets(effect, session)) return [effect]
       if (!effect.static) return []
-      return [{ ...effect, current: effect.baseline ?? effect.current }]
+      const reset = { ...effect, current: effect.baseline ?? effect.current }
+      delete reset.summonDebt
+      return [reset]
     }),
     trackers: state.trackers.map((tracker) => ['Turn', 'Round', 'Combat or scene'].includes(tracker.scope)
       ? { ...tracker, count: tracker.resetTo ?? 0 } : tracker),

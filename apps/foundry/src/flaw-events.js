@@ -1,10 +1,9 @@
-// Flaw Tags → N On / N When. The table declares the triggering event.
+// Flaw Tags → N On / N When. Capture eligibility before changes to resources or effects.
 import {canMatchWhen} from '@mutts/core/library/flaw-events'
 import {tagVariableValue} from '@mutts/core/library/reference'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import {matchesIncoming,matchesUse,effectIndex,skillOutcome} from './flaw-triggers.js'
-import {addResolutionButton} from './card-prompt.js'
-import {receiptLine} from './card-row.js'
+import {receiptInfo} from './card-row.js'
 import {button,choose,el} from './controls.js'
 import {tagId} from './declarations.js'
 import {currentScope,storedState} from './play.js'
@@ -21,6 +20,7 @@ function options(doc,activeOnly=true){
     const source=state.effects.find(e=>e.id==='auto:'+flaw.id+'/'+flaw.bane?.id)
     if(!source || (activeOnly && (!source.active || source.eligibility==='inactive' || source.eligibility==='table' && !source.conditionConfirmed)))return []
     return flaw.tags.filter(t=>/^flaw\.n-(on|when)-/.test(tagId(t))).flatMap(tag=>{
+      if(doc.documentName==='Item' && tagId(tag).startsWith('flaw.n-when-summon'))return []
       if(activeOnly && !canMatchWhen(tag,record.sheet.skills))return []
       const n=Number(tagVariableValue(tag,'N'))
       return Number.isSafeInteger(n)&&n>0?[{flaw,tag,n,source}]:[]
@@ -36,7 +36,7 @@ function signature({flaw,tag,n}){
 
 export function summonFlaws(doc,entry){
   return options(doc).filter(({tag})=>matchesUse(tagId(tag),tagVariableValue(tag,'X'),
-    {summoned:true,skillName:entry.name})).map(({flaw,n})=>flaw.name+' (+'+n+')')
+    {summoned:true,skillName:entry.name,skillId:entry.id},undefined,tag.whenTarget)).map(({flaw,tag,n})=>flaw.name+' · '+tagDisplayName(tag)+' (+'+n+')')
 }
 
 export async function snapshotUses(doc,roll){
@@ -50,16 +50,17 @@ export async function snapshotUses(doc,roll){
 
 // SRD · When Summon. Record a Flaw occurrence independently of Reaction events.
 export async function recordSummon(operations,owner,entry,declaration){
-  const summon={roller:owner.uuid,skillName:entry.name,name:entry.name,summoned:true,effects:[]}
+  const summon={roller:owner.uuid,skillId:entry.id,sceneRevision:owner.getFlag('mutts','cleanupRevision')??'initial',skillName:entry.name,name:entry.name,summoned:true,effects:[]}
   summon.flawUses=await snapshotUses(owner,summon)
   if(!summon.flawUses.length)return
   if(declaration){
+    declaration.data[0].flags.mutts.groupFlaws=true
     declaration.data[0].flags.mutts.summon=summon
     return
   }
   const data=globalThis.ChatMessage.applyMode({
     speaker:globalThis.ChatMessage.getSpeaker({actor:owner}),
-    content:el('p','Summon · '+entry.name).outerHTML,flags:{mutts:{summon}},
+    content:el('p','Summon · '+entry.name).outerHTML,flags:{mutts:{summon,groupFlaws:true}},
   },owner.token?.hidden?'gm':undefined)
   operations.push({action:'create',documentName:'ChatMessage',data:[data]})
 }
@@ -106,7 +107,8 @@ export function flawEvents(doc){
 export async function matchingFlawEvents(message,roll,history,complete){
   const rows=[]
   const results=history.filter(r=>effectIndex(message.id,r.key,roll)!==undefined)
-  const outcome=skillOutcome(roll,results,complete)
+  const waiting=roll.criticalChoiceRequired && !roll.criticalChoice || roll.delay && !roll.delay.released
+  const outcome=waiting ? undefined : skillOutcome(roll,results,complete)
   const roller=globalThis.fromUuidSync(roll.roller)
   if(roller?.isOwner && roll.flawUses?.length){
     for(const option of options(roller,false)){
@@ -140,82 +142,13 @@ export function describeFlawEvent(row){
   return {key:row.key,signature:signature(row.option),name:row.option.flaw.name,trigger:tagDisplayName(row.option.tag),label:row.label}
 }
 
-export function liveFlaw(doc,entry){
-  return options(doc,false).find(option=>signature(option)===entry.signature)
-}
-
-export function confirmFlaw(doc,option,entry,validate){
-  return record(doc,option,entry.key,entry.label,validate,false)
-}
-
-const confirming=new Set()
-
-export function cardFlawEvents(message,roll,getHistory,complete){
-  const host=el('div')
-  host.hidden=true
-  if(!roll.effects?.length && !roll.flawUses?.length && !Object.values(message.getFlag('mutts','history')??{}).some(r=>r.key.includes('_flaw_')))return host
-  host.dataset.flawEvents=''
-  host.dataset.sceneRecipients=''
-  let revision=0,displayed
-  async function candidates(){
-    const history=getHistory()
-    const rows=await matchingFlawEvents(message,roll,history,complete())
-    return {rows:rows.filter(r=>!r.doc.getFlag('mutts','appliedCards')?.[r.key]),history}
+// Receipt keys identify the occurrence and the individual Tag. Recheck the
+// snapshot inside the guarded write, including after another Tag has applied.
+export async function applyFlawEntries(doc,entries,validate){
+  for(const entry of entries){
+    if(!doc.isOwner || receiptInfo(doc,entry.key))continue
+    const option=options(doc,false).find(row=>signature(row)===entry.signature)
+    if(option && validate())await record(doc,option,entry.key,entry.label,validate,false)
   }
-  async function render(){
-    const current=++revision
-    const {rows,history}=await candidates()
-    if(current!==revision)return
-    const saved=history.filter(r=>r.info?.flawEvent || /_flaw_[a-f0-9]{16}$/.test(r.key))
-    const view=JSON.stringify([rows.map(r=>[r.doc.uuid,r.key,r.doc.name,r.option.flaw.name,signature(r.option),r.label]),
-      saved.map(r=>[r.key,r.uuid,r.name,r.info?.transaction,r.info?.details])])
-    if(view===displayed)return
-    displayed=view
-    const previous=host.firstElementChild,selection=host.querySelector('select')?.value
-    const expanded=previous?.open && (rows.length || !host.querySelector('select'))
-    host.replaceChildren();host.hidden=!rows.length && !saved.length
-    if(host.hidden)return
-    const section=el('details');section.className='mc-action'
-    section.open=Boolean(expanded)
-    section.classList.toggle('mc-applied',!rows.length && saved.length>0)
-    const heading=el('summary');heading.append(el('strong',rows.length?'Record Flaw Event':'Flaw Events'))
-    if(saved.length)heading.append(el('small','✓ Applied · '+saved.length))
-    section.append(heading)
-    const body=el('div');body.className='mc-action-body';section.append(body)
-    for(const receipt of saved){
-      if(receipt.doc)body.append(receiptLine(receipt.doc,receipt.key))
-      else body.append(el('small',receipt.info?.details??'Flaw Event Applied'))
-    }
-    if(rows.length){
-      const choices=rows.map(r=>[r.doc.uuid+'/'+r.key,r.doc.name+' · '+r.option.flaw.name+' · '+tagDisplayName(r.option.tag)+' · '+r.label])
-      const select=choose(body,'Qualifying Event',choices)
-      if(choices.some(([id])=>id===selection))select.value=selection
-      body.append(button('Confirm Event',async()=>{
-        const chosen=rows[select.selectedIndex]
-        const identity=chosen.doc.uuid+'/'+chosen.key
-        if(confirming.has(identity))return
-        confirming.add(identity)
-        try{
-          const live=await candidates()
-          if(!live.rows.some(r=>r.doc.uuid===chosen.doc.uuid && r.key===chosen.key && signature(r.option)===signature(chosen.option)))throw new Error('This Flaw event is no longer available.')
-          await record(chosen.doc,chosen.option,chosen.key,chosen.label,()=>completeFor(chosen),false)
-        }finally{
-          confirming.delete(identity)
-          await render()
-        }
-      }))
-    }
-    host.append(section)
-    const card=host.closest('.message-content .mutts-chat')
-    if(rows.length && card)addResolutionButton(message,card)
-  }
-  function completeFor(row){
-    if(!host.isConnected || !message.isContentVisible || !row.doc.isOwner)return false
-    if(row.event!==message.id)return Boolean(row.doc.getFlag('mutts','cardReceipts')?.[row.event]?.incomingFlaws?.includes(signature(row.option)))
-    const results=getHistory().filter(r=>effectIndex(message.id,r.key,roll)!==undefined)
-    return matchesUse(tagId(row.option.tag),tagVariableValue(row.option.tag,'X'),roll,skillOutcome(roll,results,complete()))
-  }
-  host.addEventListener('mutts-recipients-changed',render)
-  void render()
-  return host
+  return entries.filter(entry=>receiptInfo(doc,entry.key))
 }

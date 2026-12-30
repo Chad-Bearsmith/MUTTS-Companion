@@ -1,3 +1,5 @@
+import { summonRules } from '@mutts/core/library/summon-flaws'
+import { flawWarnings } from '@mutts/core/library/build-warnings'
 import { readSheetBackup } from '@mutts/core/library/environment-exchange'
 import type { Character } from '@mutts/core/domain/character'
 import type { BackupEntry, BackupZone, CharacterBackup } from '@mutts/core/domain/backup'
@@ -103,7 +105,7 @@ function storedItem(item: ItemSource, refresh: boolean) {
     // Single embedded Item reads need the same custom binding context as
     // the Actor. Avoid inspecting siblings for ordinary, current entries.
     const siblings: Skill[] = []
-    if (item.actor?.items && /Source Only|If Source /i.test(item.system.portable)) {
+    if (item.actor?.items && /Source Only|If Source |flaw\.n-(when|while)-summon-x/i.test(item.system.portable)) {
       for (const sibling of item.actor.items) {
         if (sibling === item || sibling.type !== 'skill' || !sibling.system.portable) continue
         try {
@@ -287,6 +289,11 @@ function previewRecord(record: BackupCharacter) {
   prepareSheetImport(record)
   const official = new Set(bundled.availablePacks.map(packLockKey))
   const warnings: string[] = []
+  for (const flaw of record.sheet.flaws) {
+    if (flaw.tags.some(t=>summonRules.includes(t.reference?.definitionId??''))) {
+      for (const warning of flawWarnings(reference,flaw,record.sheet.skills)) warnings.push(flaw.name+' · '+warning)
+    }
+  }
   for (const { tag, owner } of sheetTagUses(record.sheet)) {
     const referenced = referencesChild(findLinkedTag(reference,tag)?.id)
     for (let entry: typeof tag | undefined = tag; entry; entry = entry.nestedTag) {

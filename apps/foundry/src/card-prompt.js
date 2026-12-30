@@ -5,7 +5,7 @@ import {icon} from './icons.js'
 import {captureCardPosition,preserveMessageReplacement,trackCardAction} from './card-scroll.js'
 const panels=new Map()
 
-// A completed row can still contain Add, receipt disclosure, or optional Flaw controls.
+// A completed row can still contain Add, receipt disclosure or other optional controls.
 function hasPending(content){
   if(content.querySelector('[data-turn-review]'))return !!content.querySelector('[data-turn-pending]')
   return !!content.querySelector('[data-turn-pending],[data-resolution-pending]:not([data-effect-review])')
@@ -40,7 +40,7 @@ export async function openCardPrompt(message,automatic=false,back,existing){
   const previous=panels.get(message.id)
   if(previous?.dialog.open){addPendingLink(previous.dialog,back);document.body.append(previous.dialog);previous.dialog.focus({preventScroll:true});return populate(message,previous)}
   const roll=message.getFlag('mutts','rollCard')
-  const title=message.getFlag('mutts','groupRoll')?(message.getFlag('mutts','groupRoll').initiator?'Assisting Skill Roll':'Group Skill Roll'):message.getFlag('mutts','promptSource')?.kind==='flawEvents'?'Flaw Events':roll?.name??message.getFlag('mutts','restrictionAction')?.title??'Resolve Card'
+  const title=message.getFlag('mutts','groupRoll')?(message.getFlag('mutts','groupRoll').initiator?'Assisting Skill Roll':'Group Skill Roll'):roll?.name??message.getFlag('mutts','restrictionAction')?.title??'Resolve Card'
   const step=message.getFlag('mutts','movement')
   const dialog=existing??sheetDialog(step&&!step.effect?'Move':title),body=el('div')
   const panel={dialog,body,revision:0}
@@ -109,7 +109,7 @@ export function registerCardPrompts(){
     if(!message.visible || !message.isContentVisible || !message.flags.mutts)return
     if(message.getFlag('mutts','groupRoll') || message.getFlag('mutts','movement'))return
     const source=message.getFlag('mutts','promptSource')
-    if(source?.kind==='turnPrompt' || message.getFlag('mutts','turnPrompt'))return
+    if(source?.kind==='flawEvents' || source?.kind==='turnPrompt' || message.getFlag('mutts','turnPrompt'))return
     const roll=message.getFlag('mutts','rollCard')
     const gmChoice=roll?.criticalChoiceRequired && (gmChoosesCritical(roll) || message.blind) && game.user.isActiveGM
     if(!gmChoice && !(source?source.assignee===game.user.id:message.isAuthor))return

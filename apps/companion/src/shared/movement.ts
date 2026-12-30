@@ -1,3 +1,4 @@
+import { withSummons } from '@mutts/core/library/summon-flaws'
 import {useFlaws} from '../library/flaw-events.ts'
 import { combatZones, independentRules, movementPlan, paySummon } from '@mutts/core/library/combat-zones'
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
@@ -100,5 +101,5 @@ export function summon(a: Positioned, id: string, to: number | null, redeploy = 
     if (independentRules(owner).revive) play = editEntity(play, id, (s) => ({ ...s, damage: 0, defeated: false }))
   }
   place(a, id, to)
-  return play
+  return withSummons(play,a.sheet!,a.review?.children)
 }

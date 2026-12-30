@@ -15,3 +15,5 @@ Install the workspace dependencies with `npm ci` at the repository root. From th
 Before publishing, confirm that changes to programmed behavior (such as turn timing or roll resolution) have matching gameplay code. Supported catalog edits use the shared data directly. The published revision records this review against the exact draft digest. Foundry tests and publishes the corresponding system update from main.
 
 Chapter Preview builds the Companion reader and its styles from this checkout. Its private frame receives the current draft in memory. Contents, Search Rules, and reference links all use the draft chapters and catalog overrides.
+
+Edition 47 was published alongside the Summon mechanics. The editor recognizes the exact reviewed transition from Edition 46 by both rules digests. On opening an Edition 46 draft it copies only unchanged Tag definitions and preserves any conflicting private edits, additions and deletions for review. Other rule changes still use the existing conflict check.

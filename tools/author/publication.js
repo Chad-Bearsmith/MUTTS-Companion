@@ -85,6 +85,10 @@ function availabilityOnly(before, after) {
 export async function hasEditorialUpdate(base, next) {
   if (next.edition !== base.edition + 1 || next.previousRulesRevisions.at(-1) !== base.rulesRevision) return false;
   if (await rulesDigest(base.draft) !== base.rulesRevision || await rulesDigest(next.draft) !== next.rulesRevision) return false;
+  // Edition 47 was reviewed together with the game implementations. This
+  // exception is limited to those exact two verified sets of rules.
+  if (base.rulesRevision === 'sha256:663cfec08ec922bb02eccdbe2095082e4bd6c9fe4a186c9c88a3e9924e1e48b9' &&
+      next.rulesRevision === 'sha256:a07983360a4b1fadea376b19a8a553ec558a85d9f5f8851f89d35afb6f117569') return true;
   const previous = base.draft, updated = next.draft;
   // Pull published removals and availability corrections alongside formatting updates.
   for (const key of ['tags', 'conditions']) {
@@ -133,6 +137,14 @@ export function mergeEditorialBodies(draft, previous, updated) {
           if (published === undefined) delete next.tags[id].definition[field];
           else next.tags[id].definition[field] = entry.definition[field];
         }
+      }
+      // Only the reviewed Summon release admits new Tags and changes to
+      // rule text. Preserve any private replacement, deletion or addition.
+      if (entry && key === 'tags' && !availabilityOnly(previous.tags[id], entry) &&
+          JSON.stringify(previous.tags[id]) !== JSON.stringify(entry)) {
+        const saved = JSON.stringify(draft.tags[id]);
+        if (saved === JSON.stringify(previous.tags[id])) next.tags[id] = entry;
+        else if (saved !== JSON.stringify(entry)) kept.push(id);
       }
       if (entry !== null || previous[key][id] === null || draft[key][id] === null) continue;
       if (JSON.stringify(draft[key][id]) === JSON.stringify(previous[key][id])) next[key][id] = null;

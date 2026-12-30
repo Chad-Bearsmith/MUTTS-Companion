@@ -11,7 +11,7 @@ function isPlayEntryId(id: unknown, automatic: unknown) {
 }
 
 export function isEffect(value: unknown): value is Effect {
-  if (!isObject(value) || !containsOnly(value, ['id', 'name', 'kind', 'source', 'static', 'baseline', 'current', 'active',
+  if (!isObject(value) || !containsOnly(value, ['id', 'name', 'kind', 'source', 'static', 'baseline', 'summonBonus', 'summonDebt', 'current', 'active',
     'catalog', 'target', 'needsTarget', 'variable', 'manualModifier', 'inactivated', 'keepAfterScene', 'automatic', 'eligibility', 'conditionConfirmed', 'noReset', 'stackable', 'layoutList', 'automation', 'startingMagnitude', 'ruleText'])) return false
   if (value.catalog !== undefined) {
     const { catalog } = value
@@ -22,6 +22,8 @@ export function isEffect(value: unknown): value is Effect {
   return (value.layoutList === undefined || (value.automatic !== true && isListPlacement(value.layoutList))) &&
     isPlayEntryId(value.id, value.automatic) && isNamed(value.name) && (value.kind === 'Bane' || value.kind === 'Boon') &&
     typeof value.source === 'string' && typeof value.static === 'boolean' &&
+    [value.summonBonus,value.summonDebt].every(v => v === undefined || (value.automatic === true &&
+      value.kind === 'Bane' && typeof v === 'number' && v >= 0 && Number.isSafeInteger(v))) &&
     isNumberEntry(value.baseline) && (value.static || value.baseline === null) &&
     isNumberEntry(value.current) && value.current !== null && typeof value.active === 'boolean' &&
     (value.automation === undefined || (value.catalog !== undefined && isConditionAutomation(value.automation))) &&
@@ -189,9 +191,15 @@ function isEntityPlay(value: unknown): value is EntityPlay {
       new Set(value.applications.map(e=>e.id)).size!==value.applications.length)return false
     fields.push('applications')
   }
+  if (isObject(value) && value.summons !== undefined) {
+    if (!Array.isArray(value.summons) || !value.summons.every(isId) || new Set(value.summons).size !== value.summons.length) return false
+    fields.push('summons')
+  }
   if (isObject(value) && value.flawEvents !== undefined) {
     if (!Array.isArray(value.flawEvents) || !value.flawEvents.every(e => isObject(e) &&
-      containsOnly(e,['id','tag','trigger','source','waitFor','outcome','signature']) && (e.signature===undefined||isNamed(e.signature)) && isId(e.id) && isId(e.tag) &&
+      (e.receipt===undefined || (e.waitFor===undefined && hasShape(e.receipt,['name','before','after']) &&
+        isNamed(e.receipt.name) && Number.isSafeInteger(e.receipt.before) && Number.isSafeInteger(e.receipt.after))) &&
+      containsOnly(e,['id','tag','receipt','trigger','source','waitFor','outcome','signature']) && (e.signature===undefined||isNamed(e.signature)) && isId(e.id) && isId(e.tag) &&
       isNamed(e.trigger) && isNamed(e.source) && (e.waitFor === undefined ? e.outcome === undefined :
         isId(e.waitFor) && (e.outcome==='success' || e.outcome==='failure'))) ||
       new Set(value.flawEvents.map(e=>e.id)).size !== value.flawEvents.length) return false

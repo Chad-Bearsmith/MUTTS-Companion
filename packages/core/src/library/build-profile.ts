@@ -1,9 +1,20 @@
+import { flawCost, flawStaticMagnitude } from './build-cost.ts'
+import { coreReference } from './official-rules.ts'
+import { summonConflict, summonWarnings } from './summon-flaws.ts'
 import { universalTotal } from './skill-totals.ts'
 import type { CharacterSheet, IndependentBuild, Skill } from '../domain/sheet.ts'
 
 // Character Creation Packages, Basic Enemy Build Points, and Flaw Points.
-export function earnedFlawBP(flaws: CharacterSheet['flaws'], cap: number) {
-  return Math.min(cap, flaws.reduce((sum, flaw) => sum + (flaw.flawPoints ?? 0), 0))
+export function earnedFlawBP(flaws: CharacterSheet['flaws'], cap: number, skills: readonly Skill[] = []) {
+  return Math.min(cap, flaws.reduce((sum, flaw) => {
+    const growth = flaw.tags.filter(t => t.reference?.packId === 'mutts.core' && t.reference.definitionId.startsWith('flaw.n-'))
+    if (growth.length) {
+      if (summonWarnings(flaw,skills).length || growth.some(t => summonConflict(t.reference!.definitionId,flaw.tags))) return sum
+      const base = flawStaticMagnitude(flaw,flawCost(coreReference,flaw))
+      if ((base ?? 0) < 5 && !growth.some(t => Number(t.variables.find(v => v.name === 'N')?.value) >= 5)) return sum
+    }
+    return sum + (flaw.flawPoints ?? 0)
+  }, 0))
 }
 
 export function spentSkillBP(skills: readonly Skill[]) {
@@ -31,7 +42,7 @@ export function allocateBuildBP(sheet: CharacterSheet, caps: { expertise?: numbe
   const expertise = Math.min(caps.expertise ?? 0, spentSkillBP(sheet.skills.filter((skill) => skill.function === 'Expertise')))
   const defend = Math.min(caps.defend ?? 0, spentSkillBP(sheet.skills.filter((skill) => skill.function !== 'Expertise' && isDefendSkill(skill))))
   const general = Math.min(caps.general, invested - expertise - defend)
-  const earned = earnedFlawBP(sheet.flaws, caps.flaws)
+  const earned = earnedFlawBP(sheet.flaws, caps.flaws, sheet.skills)
   const flaws = Math.min(earned, invested - expertise - defend - general)
   return {
     spent: { expertise, defend, general, flaws },

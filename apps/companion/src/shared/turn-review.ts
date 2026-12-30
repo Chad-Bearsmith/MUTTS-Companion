@@ -1,3 +1,4 @@
+import { withSummons } from '@mutts/core/library/summon-flaws'
 import { startCompel, recordedCounts } from '@mutts/core/library/compel-turn'
 import { compelHistory, compelSources, reduceCompel } from '../library/priority.ts'
 import type { Character } from '@mutts/core/domain/character'
@@ -528,6 +529,7 @@ export function complete(room: Order, cmd: TaskCommand) {
             next=editEntity(next,undefined,s=>useFlaws(a.sheet!,s,undefined,skill,'summon'))
           if (c.revive && children[c.id]) next = editEntity(next, c.id, (s) => ({ ...s, damage: 0, defeated: false }))
         }
+        next=withSummons(next,a.sheet!,children)
         return room.round === 1 ? resetDeploymentAP(next) : next
       },
       { ...a.review,arriving:undefined,children },

@@ -1,3 +1,4 @@
+import { coreReference } from '@mutts/core/library/official-rules'
 import { manifest, tagFiles as files } from '@mutts/data'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -87,7 +88,7 @@ test('explicit Tag conflicts, prerequisites, and Reward approval use the exact b
   for (const [subject, ...alternatives] of requiredTags) {
     assert.ok([subject, ...alternatives.flat()].every((id) => tags.some((tag) => tag.id === id)))
   }
-  for (const ids of incompatibleTags) assert.ok(ids.every((id) => tags.some((tag) => tag.id === id)))
+  for (const ids of incompatibleTags) assert.ok(ids.every((id) => coreReference.tags.some((tag) => tag.id === id)))
 })
 
 test('Build checks top-level bindings and leaves manual Tags and unavailable pins for table review', () => {

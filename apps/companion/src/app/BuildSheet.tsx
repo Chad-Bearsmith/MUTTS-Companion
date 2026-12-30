@@ -1,3 +1,4 @@
+import { summonBinding } from '@mutts/core/library/summon-flaws'
 import { refreshWhenNames } from '@mutts/core/library/official-rules'
 import { whenBinding, whenChoices, whenHelp, whenIssue, whenValue, selectWhen } from '@mutts/core/library/flaw-events'
 import { SheetDialog } from './SheetDialog'
@@ -173,14 +174,15 @@ function TagFields({ categoryLabel, tag, categories, onChange, onRemove, draftEv
                 suggestions={buildBindingNames(parameter, definition, bindings)}
                 onChange={(value, nestedTag) => onChange(withNestedBinding(tag, value, nestedTag))} />
             }
-            if (parameter.name==='X' && whenBinding(definition.id)) {
-              const choices=whenChoices(bindings.skills,bindings.hasStamina)
+            if (parameter.name==='X' && (whenBinding(definition.id) || summonBinding(definition.id))) {
+              const summon=summonBinding(definition.id)
+              const choices=whenChoices(bindings.skills,bindings.hasStamina,summon)
               const issue=whenIssue(variable.value,choices,tag.whenTarget)
               return <div className="tag-parameter-field" key="X">
-                <SuggestInput label="Skill or Tag (X)" placeholder="Search Skills or Tags…" grouped
+                <SuggestInput label={summon?"Summon Skill (X)":"Skill or Tag (X)"} placeholder={summon?"Search Summon Skills…":"Search Skills or Tags…"} grouped
                   choices={choices} value={whenValue(tag,variable.value,choices)} invalid={!!issue}
                   onChange={value=>onChange(selectWhen(tag,value,choices))} />
-                <p className="sheet-note">{issue||whenHelp}</p>
+                <p className="sheet-note">{issue||(summon?"Choose an [Independent] [Summon] Skill.":whenHelp)}</p>
               </div>
             }
             return <TagParameterInput key={parameter.name} parameter={parameter} value={variable.value}
@@ -423,7 +425,7 @@ function FlawFields({ editRow, standalone, flaw, sheet, focused, onChange, onRem
   views['tags-divider'] = views['review-divider'] = views['remove-divider'] = () => <hr className="sheet-divider" />
   views.review = () => <>
     <BuildCostPreview open={showCost} cost={cost} tags={flaw.bane ? [...tags, flaw.bane] : tags} />
-    <BuildWarnings warnings={flawWarnings(coreReference, flaw)} />
+    <BuildWarnings warnings={flawWarnings(coreReference, flaw, sheet.skills)} />
   </>
   return (
     <div className="build-entry"><Container id={"build-flaw-" + flaw.id} className="sheet-item ledger-entry flaw-editor" {...draftEvents}>

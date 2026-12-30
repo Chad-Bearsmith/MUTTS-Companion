@@ -1,3 +1,4 @@
+import { withSummons } from '@mutts/core/library/summon-flaws'
 import { application as compelApplication, fulfillmentControl } from './compel.js'
 import {deploying} from './combat-phases.js'
 import {reactionTotals} from '@mutts/core/library/reactions'
@@ -33,7 +34,7 @@ import { displayEffectGroups, effectsPage, groupsOf } from './effect-panel.js'
 import { effectOperations, documentUpdate } from './cleanup.js'
 import {relocate} from './zone-position.js'
 import { sceneRecipients, watchSceneRecipients } from './scene-recipients.js'
-import { resolutionView,rollFlawEvents } from './resolution.js'
+import { resolutionView } from './resolution.js'
 import { resourceView, rollView } from './chat-card.js'
 import { applyDefeatThreshold, emptyEntityPlay, recoveryBlock } from '@mutts/core/domain/play'
 import { packLockKey } from '@mutts/core/domain/sheet'
@@ -66,6 +67,10 @@ export function gameplayBackup(actor, amend) {
   const backup=actorBackup(actor)
   const record=backup.characters[0]
   amend?.(record)
+  const combat=globalThis.game?.combat
+  const placement=combat?.started && actor.getFlag?.('mutts','placements')?.[combat.id]
+  const participating=placement && Array.from(combat.combatants?.values()??[]).some(c=>c.actor?.uuid===actor.uuid)
+  record.play=withSummons(record.play,record.sheet,participating ? placement.children : undefined)
   const zones=Array.from(globalThis.game?.actors??[]).filter(isZone)
   let itemIds
   function environmentalSources(independent){
@@ -583,8 +588,6 @@ export function registerCards() {
     if(restriction){
       const card=el('article');card.className='mutts-chat'
       card.append(el('strong',restriction.name),el('h3',restriction.title),el('p',restriction.printed.join(' · ')),costSection(message,restriction))
-      const summon=message.getFlag('mutts','summon')
-      if(summon && !message.getFlag('mutts','groupFlaws'))card.append(rollFlawEvents(message,summon,card))
       content.replaceChildren(card)
     }
     const task=promptData(message,'effectTask')
@@ -704,7 +707,6 @@ export function registerCards() {
         })
         card.append(pane)
       }
-      if(!message.getFlag('mutts','groupFlaws'))card.append(rollFlawEvents(message,r,card))
       normalizeNumbers(card)
       content.replaceChildren(card)
     } else if (typeof rolled === 'string') content.append(button('Resolve an Effect',() => resolveFromRoll(rolled)))

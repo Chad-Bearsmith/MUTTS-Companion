@@ -1,3 +1,4 @@
+import { summonBinding } from '@mutts/core/library/summon-flaws'
 import {bareName,tagDisplayName} from '@mutts/core/domain/bound-name'
 import {findLinkedTag,hasTagBinding} from '@mutts/core/library/reference'
 
@@ -60,7 +61,7 @@ function validateTagCopies(pack,entry,original){
       const parameter=repeatBinding(def)
       const value=parameter==='X' && tag.nestedTag ? tagDisplayName(tag.nestedTag) :
         tag.variables.find(v=>v.name===parameter)?.value ?? ''
-      const binding=bareName(value).toLowerCase()
+      const binding=summonBinding(def.id) && tag.whenTarget?.id || bareName(value).toLowerCase()
       const copies=byDefinition.get(def.id)??new Map()
       copies.set(tag.id,binding)
       byDefinition.set(def.id,copies)

@@ -2,14 +2,13 @@
 import {outstanding,rollExpired} from './roll-status.js'
 import {assignee} from './turns.js'
 import {postPrompt,promptData} from './prompt-message.js'
-import {addResolutionButton,openCardPrompt} from './card-prompt.js'
-import {recurringFlaws,matchingFlawEvents,describeFlawEvent,liveFlaw,confirmFlaw} from './flaw-events.js'
+import {matchingFlawEvents,describeFlawEvent,applyFlawEntries} from './flaw-events.js'
 import {effectIndex,flawCardEntries} from './flaw-triggers.js'
 import {applicationHistory} from './resolution.js'
 import {resolutionRecipients} from './recipient-request.js'
 import {stableId} from './card-history.js'
 import {receiptInfo,cardRow,receiptLine} from './card-row.js'
-import {button,el} from './controls.js'
+import {el} from './controls.js'
 import {documentUpdate} from './cleanup.js'
 
 const kind='flawEvents'
@@ -56,9 +55,9 @@ async function occurrences(message,roll,affected){
 async function sync(message,affected){
   const {game}=globalThis
   const gm=reviewingGM(message)
-  if(!message.isContentVisible || (gm && gm.id!==game.user.id))return
+  if(!game.messages.has(message.id) || !message.isContentVisible || (gm && gm.id!==game.user.id))return
   const roll=message.getFlag('mutts','rollCard')??message.getFlag('mutts','summon')
-  if(!roll || rollExpired(roll) || outstanding(message,roll) || roll.criticalChoiceRequired && !roll.criticalChoice || roll.delay && !roll.delay.released)return
+  if(!roll || rollExpired(roll) || outstanding(message,roll))return
   const {history,rows}=await occurrences(message,roll,affected)
   const docs=new Set(rows.map(row=>row.doc))
   const roller=globalThis.fromUuidSync(roll.roller)
@@ -70,7 +69,8 @@ async function sync(message,affected){
     const id=await stableId(message.id+'/flaw-events/'+doc.uuid)
     const previous=doc.getFlag('mutts','cardPrompts')?.[id]
     const matching=rows.filter(row=>row.doc.uuid===doc.uuid).map(describeFlawEvent)
-    const entries=flawCardEntries(previous?.entries,matching,key=>receiptInfo(doc,key))
+    const applied=await applyFlawEntries(doc,matching,()=>game.messages.has(message.id) && !rollExpired(roll) && !outstanding(message,roll))
+    const entries=flawCardEntries(previous?.entries,applied,key=>receiptInfo(doc,key))
     if(!previous && !entries.length)continue
     const payload={origin:message.id,entries}
     const card=game.messages.get(id)
@@ -85,87 +85,37 @@ async function sync(message,affected){
     if(source?.kind!==kind || source.uuid!==doc.uuid)continue
     const changed=JSON.stringify(previous)!==JSON.stringify(payload)
     if(!changed && source.assignee===user.id)continue
-    const additions=entries.some(e=>!previous?.entries.some(old=>old.key===e.key) && !receiptInfo(doc,e.key))
     const updates=[documentUpdate(doc,{['flags.mutts.cardPrompts.'+id]:payload})]
     if(card.canUserModify(game.user,'update')){
       updates.push(documentUpdate(card,{'flags.mutts.promptSource.assignee':user.id,
-        ...((additions || source.assignee!==user.id) && {'flags.mutts.flawRevision':globalThis.foundry.utils.randomID()})}))
+        'flags.mutts.flawRevision':globalThis.foundry.utils.randomID()}))
     }
     await globalThis.foundry.documents.modifyBatch(updates)
-    if(updates.length===1 && additions && user.id===game.user.id)await openCardPrompt(card,true)
   }
 }
 
-const queued=new Map()
+// Several chat messages can affect the same Actor in one deployment batch.
+// Serialize writes and let the originating batch finish before reading its costs.
+let pending=Promise.resolve()
 function schedule(message,affected){
   if(!message?.getFlag('mutts','groupFlaws'))return
-  const previous=queued.get(message)??Promise.resolve()
-  const next=previous.then(()=>sync(message,affected)).catch(error=>globalThis.console.error('MUTTS | Flaw Events',error))
-  queued.set(message,next)
-  void next.then(()=>{if(queued.get(message)===next)queued.delete(message)})
+  pending=pending.then(()=>new Promise(resolve=>globalThis.setTimeout(resolve,0)))
+    .then(()=>sync(message,affected)).catch(error=>globalThis.console.error('MUTTS | Flaw Events',error))
 }
 
-const confirming=new Set()
 function renderCard(message,element){
   const data=promptData(message,kind)
   if(!data || !message.isContentVisible)return
-  const source=message.getFlag('mutts','promptSource'),doc=globalThis.fromUuidSync(source.uuid)
+  const source=message.getFlag('mutts','promptSource'),doc=globalThis.fromUuidSync(source?.uuid)
+  if(!doc?.isOwner)return
   const card=el('article');card.className='mutts-chat mc-flaws'
   card.append(el('strong',doc.name),el('h3','Flaw Events'))
-  const list=el('div')
-  list.dataset.sceneRecipients=''
-  let displayed
-  function refresh(){
-    const payload=promptData(message,kind)
-    const state=payload?.entries.map(entry=>[entry,receiptInfo(doc,entry.key)?.transaction,receiptInfo(doc,entry.key)?null:liveFlaw(doc,entry)?.source.baseline])
-    const next=JSON.stringify(state)
-    if(next===displayed)return
-    displayed=next
-    list.replaceChildren()
-    if(!payload)return
-    for(const entry of payload.entries){
-      const receipt=receiptInfo(doc,entry.key)
-      const option=receipt?null:liveFlaw(doc,entry)
-      if(!receipt && !option){
-        list.append(el('small',entry.name+' · This Flaw event is no longer available.'))
-        continue
-      }
-      const row=cardRow(message.id+'/'+entry.key,entry.name,Boolean(receipt),receipt?'Applied':'')
-      row.body.append(el('small',entry.trigger+' · '+entry.label))
-      if(receipt)row.body.append(receiptLine(doc,entry.key))
-      else{
-        const before=option.source.baseline
-        const preview=el('div');preview.className='mc-line'
-        preview.append(el('span','Static Magnitude'),el('b',before+' → '+(before+option.n)))
-        row.body.append(preview,button('Confirm Event',async()=>{
-          const identity=doc.uuid+'/'+entry.key
-          if(confirming.has(identity))return
-          confirming.add(identity)
-          try{
-            if(payload.recurring){
-              const receipt=receiptInfo(doc,payload.recurring)
-              const entries=await recurringFlaws(doc,payload.recurring,receipt)
-              if(receipt?.transaction!==payload.transaction||!entries.some(e=>e.key===entry.key&&e.signature===entry.signature))
-                throw new Error('The Damage receipt changed. Review this event.')
-            }else{
-              const origin=globalThis.game.messages.get(payload.origin)
-              const roll=origin?.getFlag('mutts','rollCard')??origin?.getFlag('mutts','summon')
-              if(!origin?.isContentVisible || !roll)throw new Error('The originating roll is unavailable.')
-              const {rows}=await occurrences(origin,roll,doc)
-              if(!rows.some(r=>r.doc.uuid===doc.uuid && r.key===entry.key && describeFlawEvent(r).signature===entry.signature))
-                throw new Error('This Flaw event is no longer available.')
-            }
-            await confirmFlaw(doc,option,entry,()=>doc.isOwner && promptData(message,kind)?.entries.some(r=>r.key===entry.key && r.signature===entry.signature) && liveFlaw(doc,entry)?.source.baseline===before)
-          }finally{confirming.delete(identity);refresh()}
-        }))
-      }
-      list.append(row.node)
-    }
+  for(const entry of data.entries){
+    if(!receiptInfo(doc,entry.key))continue
+    const row=cardRow(message.id+'/'+entry.key,entry.name,true,'Applied')
+    row.body.append(receiptLine(doc,entry.key))
+    card.append(row.node)
   }
-  refresh()
-  list.addEventListener('mutts-recipients-changed',refresh)
-  card.append(list)
-  addResolutionButton(message,card)
   element.querySelector('.message-content')?.replaceChildren(card)
 }
 
@@ -175,14 +125,9 @@ export function registerFlawCards(){
     if(message.getFlag('mutts','rollCard') || message.getFlag('mutts','summon'))message.updateSource({'flags.mutts.groupFlaws':true})
   })
   Hooks.on('createChatMessage',message=>schedule(message))
-  Hooks.on('updateChatMessage',(message,changes)=>{
-    schedule(message)
-    const source=message.getFlag('mutts','promptSource')
-    if(changes.flags?.mutts?.flawRevision && source?.kind===kind && source.assignee===game.user.id)
-      void openCardPrompt(message,true)
-  })
+  Hooks.on('updateChatMessage',message=>schedule(message))
   function actorReceipts(doc,change){
-    const keys=Object.keys(change.flags?.mutts?.cardReceipts??{})
+    const keys=Object.keys(change.flags?.mutts?.cardReceipts??{}).filter(key=>!key.includes('_flaw_'))
     for(const id of new Set(keys.map(key=>key.split('_')[0])))schedule(game.messages.get(id),doc)
   }
   Hooks.on('updateActor',actorReceipts)

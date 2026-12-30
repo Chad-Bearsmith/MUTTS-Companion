@@ -13,7 +13,6 @@ import {zones,zone,moveTo} from './movement.js'
 import {recipientReview} from './recipient-review.js'
 import {recipientValues} from './recipient-values.js'
 import {selectionId} from './card-history.js'
-import {cardFlawEvents} from './flaw-events.js'
 import {effectIndex} from './flaw-triggers.js'
 import {requestResolution,resolutionRecipients,resolutionRecipient,declarationLocked} from './recipient-request.js'
 import {appliedReceipt,commitReceipt} from './card-receipt.js'
@@ -288,15 +287,6 @@ function showReceipt(record,body,follow){
   body.append(line)
   if(doc && info?.task)follow.append(taskControl(info.task,key+'_event'))
   return line
-}
-
-export function rollFlawEvents(message,roll,card){
-  const history=()=>applicationHistory(message,resolutionRecipients(roll,message))
-  const complete=()=>{
-    const groups=card.querySelectorAll('[data-roll-effect]')
-    return groups.length===roll.effects?.length && [...groups].every(node=>node.classList.contains('mc-applied'))
-  }
-  return cardFlawEvents(message,roll,history,complete)
 }
 
 const recording=new Set()
@@ -625,7 +615,6 @@ export function resolutionView(message,roll,scope,open){
     displayDisclosure()
     const card=pane.closest('.mutts-chat')
     if(card)restore?.(card)
-    pane.closest('.mutts-chat')?.querySelector('[data-flaw-events]')?.dispatchEvent(new globalThis.Event('mutts-recipients-changed'))
   }
   async function pickRecipients(){
     const parent=roll.triggerMessage && globalThis.game.messages.get(roll.triggerMessage)

@@ -1,3 +1,4 @@
+import { temporarySummon } from './summon-flaws.ts'
 import {incompleteBinding} from './when-variables.ts'
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
 import { categoryOrder, packLockKey } from '../domain/sheet.ts'
@@ -322,7 +323,7 @@ export function flawCost(pack: ReferencePack, flaw: Flaw, installed: readonly Co
   const remaining = flaw.flawPoints - cost.total
   if (!Number.isSafeInteger(remaining)) return cost
   const definitions = flaw.tags.map((tag) => findLinkedTag(pack, tag)?.id)
-  const growing = flaw.tags.filter((_, index) => /^flaw\.n-(on|when)-/.test(definitions[index] ?? ''))
+  const growing = flaw.tags.filter((_, index) => temporarySummon(definitions[index]) || /^flaw\.n-(on|when)-/.test(definitions[index] ?? ''))
   const minimum = growing.length ? 0 : 5
   if (remaining < minimum * 5) return { ...cost, message: `At least ${minimum * 5} Flaw Points must remain to buy Static Magnitude ${minimum}.` }
   if (remaining % 5 !== 0) return { ...cost, message: 'Allocate the remaining Flaw Points in groups of 5 to buy Static Magnitude.' }

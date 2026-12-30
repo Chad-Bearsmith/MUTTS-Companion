@@ -1,3 +1,4 @@
+import { summonBinding } from '@mutts/core/library/summon-flaws'
 import { bareName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import type { Flaw, ManualTag, Skill } from '@mutts/core/domain/sheet'
 import { hasTagBinding, tagVariableValue } from '@mutts/core/library/reference'
@@ -17,7 +18,7 @@ function namedChoice(definition: ReferenceTag, tag: ManualTag) {
   for (const parameter of choiceParameters(definition)) {
     const value = tagVariableValue(tag, parameter.name)
     if (!hasTagBinding(value, parameter)) return undefined
-    values.push(bareName(value).toLowerCase())
+    values.push(summonBinding(definition.id) && tag.whenTarget?.id || bareName(value).toLowerCase())
   }
   return JSON.stringify([definition.id, ...values])
 }

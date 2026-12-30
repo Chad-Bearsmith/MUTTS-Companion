@@ -1,3 +1,4 @@
+import { boundSummon, summonBinding } from './summon-flaws.ts'
 import { manifest as originalManifest, officialCharges, publishedConditions, publishedCore } from '@mutts/data'
 import { previousRulesRevisions } from '@mutts/data/rulebook'
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
@@ -41,6 +42,13 @@ export function refreshWhenNames(skills: readonly Skill[], flaws: readonly Flaw[
       const binding=tag.variables.find(v=>v.name==='X')
       if(binding && confirmedRestriction(binding.value,skills,!!tag.whenTarget && beforeRename(ref.contentVersion),!tag.whenTarget)){
         binding.value=currentRestriction(binding.value)
+        changed=true
+      }
+    }
+    if(ref?.packId===corePin.packId && summonBinding(ref.definitionId) && !tag.whenTarget?.id){
+      const skill=boundSummon(tag,skills)
+      if(skill){
+        tag.whenTarget={kind:'Skill',id:skill.id}
         changed=true
       }
     }

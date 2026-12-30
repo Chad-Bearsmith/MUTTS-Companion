@@ -1,3 +1,4 @@
+import { summonBinding, summonConflict } from '@mutts/core/library/summon-flaws'
 import {whenBinding,whenChoices,whenHelp,whenIssue,whenValue,selectWhen} from '@mutts/core/library/flaw-events'
 import { canApproveTagCost, editableTagCost, tagNeedsValue, referencesChild } from '@mutts/core/library/build-cost'
 import {buildTagChoice} from '@mutts/core/library/build-tag-choices'
@@ -137,8 +138,9 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
       const param=definition?.parameters.find(p=>p.name===variable.name)
       const numeric=param?.kind==='integer'
       const nested=param?.kind==='tag' && depth<8 && !whenBinding(definition?.id)
-      const when=variable.name==='X' && whenBinding(definition?.id)
-      const label=when?'Skill or Tag (X)':numeric ? variable.name+' · Whole Number' : nested ? param.categories.join(' / ')+' Tag' : variable.name==='X'?'Binding (X)':variable.name
+      const summon=summonBinding(definition?.id)
+      const when=variable.name==='X' && (summon || whenBinding(definition?.id))
+      const label=when && summon?'Summon Skill (X)':when?'Skill or Tag (X)':numeric ? variable.name+' · Whole Number' : nested ? param.categories.join(' / ')+' Tag' : variable.name==='X'?'Binding (X)':variable.name
       const row=tag.reference?article:el('div')
       if(!tag.reference){
         row.className='builder-variable'
@@ -166,7 +168,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
         }
       }
       const suggestions=definition?.id.endsWith('-x-function') && variable.name==='X'?modifierFunctions:bindings
-      const optionsForX=when?whenChoices(skills,stamina):[]
+      const optionsForX=when?whenChoices(skills,stamina,summon):[]
       const guidance=el('small')
       if(!numeric && (when || choices.size || suggestions.length)){
         const list=el('datalist')
@@ -174,11 +176,11 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
         if(when){
           for(const {value,detail} of optionsForX)list.append(new Option(detail,value))
           input.value=whenValue(tag,variable.value,optionsForX)
-          guidance.textContent=whenIssue(variable.value,optionsForX,tag.whenTarget)||whenHelp
+          guidance.textContent=whenIssue(variable.value,optionsForX,tag.whenTarget)||(summon?'Choose an [Independent] [Summon] Skill.':whenHelp)
           article.append(guidance)
         }else for(const text of nested?choices.keys():new Set(suggestions))list.append(new Option(text))
         input.setAttribute('list',list.id)
-        input.placeholder=when?'Search Skills or Tags…':nested?'Search Tags or Enter a Binding':'Search or Enter a Binding'
+        input.placeholder=summon?'Search Summon Skills…':when?'Search Skills or Tags…':nested?'Search Tags or Enter a Binding':'Search or Enter a Binding'
         article.append(list)
       }
       input.oninput=()=>{
@@ -188,7 +190,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
           variable.value=next.variables.find(v=>v.name==='X').value
           if(next.whenTarget)tag.whenTarget=next.whenTarget
           else delete tag.whenTarget
-          guidance.textContent=whenIssue(variable.value,optionsForX,tag.whenTarget)||whenHelp
+          guidance.textContent=whenIssue(variable.value,optionsForX,tag.whenTarget)||(summon?'Choose an [Independent] [Summon] Skill.':whenHelp)
           refresh()
           return
         }
@@ -316,13 +318,14 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
         const alreadySelected=selectedIds.has(def.id)
         const replace=!entry.function && def.category==='Bane' && entry.bane
         const expertiseTaken=def.category==='Expertise' && selectedTags.some(tag=>tag.category==='Expertise')
-        const unavailable=expertiseTaken || (alreadySelected && (replace || !repeatBinding(def)))
-        const action=button(unavailable?(alreadySelected?'Added':'Add'):replace?'Replace Bane':alreadySelected?'Add Another':'Add',()=>{
+        const conflict=summonConflict(def.id,selectedTags)
+        const unavailable=conflict || expertiseTaken || (alreadySelected && (replace || !repeatBinding(def)))
+        const action=button(conflict?'Incompatible':unavailable?(alreadySelected?'Added':'Add'):replace?'Replace Bane':alreadySelected?'Add Another':'Add',()=>{
           add(tagInstance(option))
         })
         if(unavailable){
           action.disabled=true
-          if(!alreadySelected)text.append(el('small','One Expertise Tag per Skill'))
+          if(expertiseTaken && !alreadySelected)text.append(el('small','One Expertise Tag per Skill'))
         }
         row.append(text,action);results.append(row)
       }

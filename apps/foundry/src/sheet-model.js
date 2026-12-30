@@ -71,7 +71,9 @@ export function entryCard(entry, id, { sheet, state, editable, lost }, independe
   const flaw = fn === 'Flaw', independent = fn === 'Independent'
   const cost = flaw ? flawCost(reference,entry) : skillCost(reference,entry)
   const fixed = flaw || fn === 'Passive'
-  const base = flaw ? sheetFlawMagnitude(entry,cost,sheet) : skillBase(entry,cost,sheet)[fixed ? 'magnitude' : 'total']
+  const purchased = flaw ? sheetFlawMagnitude(entry,cost,sheet) : skillBase(entry,cost,sheet)[fixed ? 'magnitude' : 'total']
+  const source=flaw && state.effects.find(e=>e.automatic && e.id==='auto:'+entry.id+'/'+entry.bane?.id)
+  const base=source ? source.baseline : purchased
   const inspect = (context,extra,damageId,omitted,ignored) => {
     const declared=activeEntry(entry,omitted,extra)
     const effective=skillInspection(declared,extra,damageId)
@@ -81,6 +83,11 @@ export function entryCard(entry, id, { sheet, state, editable, lost }, independe
   const result = fixed ? null : inspect()
   const spent=spentSkill(entry,state) || lost?.has(entry.id)
   const facts=flaw?[]:skillFacts(entry,result?.profile??rollProfile(entry,state,sheet.sheetType),state)
+  if(source && entry.tags.some(t=>t.reference?.definitionId.startsWith('flaw.n-'))){
+    const growth=state.trackers.find(t=>t.id===entry.id && t.skillId===entry.id)?.count??0
+    facts.push({label:'Purchased Static Magnitude',value:purchased??'—'},{label:'Accumulated',value:'+'+growth},
+      {label:'Deployed Summons',value:'+'+(source.summonBonus??0)},{label:'Current Magnitude',value:source.current})
+  }
   if(spent)facts.unshift({label:'Status',value:'Expended'})
   if(fn==='Passive' && cost.remainder)facts.push({label:'Remainder',value:cost.remainder+' BP'})
   const modifiers=result?.modifiers.map(m=>({label:m.name,value:(m.amount>0?'+':'')+m.amount,source:m.sources.join(', ')}))??[]

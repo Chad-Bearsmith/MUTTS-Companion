@@ -1,3 +1,4 @@
+import { temporaryMagnitude } from './summon-flaws.ts'
 import { printedTag } from './text-tags.ts'
 import { lostRewards } from './rewards.ts'
 import { availableSkills } from './shared-skills.ts'
@@ -169,6 +170,7 @@ function staticEligibility(state: EntityPlay, ids: Set<string>): Effect['eligibi
 }
 
 interface StaticSource {
+  bonus?: number
   owner: Skill | Flaw
   tag: ManualTag
   kind: Effect['kind']
@@ -216,7 +218,8 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
       if (!flaw.bane) continue
       const baseline = sheetFlawMagnitude(flaw, flawCost(pack, flaw, installed), sheet)
       const growth = state.trackers.find(t => t.id === flaw.id && t.skillId === flaw.id)?.count ?? 0
-      if (baseline !== null) sources.push({ owner: flaw, tag: flaw.bane, kind: 'Bane', baseline: baseline + growth })
+      const bonus = owner ? 0 : temporaryMagnitude(flaw, sheet.skills, state.summons)
+      if (baseline !== null) sources.push({ owner: flaw, tag: flaw.bane, kind: 'Bane', baseline: baseline + growth + bonus, bonus })
     }
 
     const targets = skillTargets(skills, owner)
@@ -227,7 +230,7 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
       const label = targets.find(({ id }) => id === effect.target)?.label
       return label ? { ...effect, variable: label } : effect
     })
-    for (const { owner, tag, kind, baseline } of sources) {
+    for (const { owner, tag, kind, baseline, bonus = 0 } of sources) {
       const id = sourceId(owner, tag)
       const old = previous.get(id)
       const { name, definition, variable } = sourceCondition(tag, kind, pack, catalog)
@@ -240,9 +243,15 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
         ? bindingDefinition && specifiesTarget(bindingDefinition) ? specifiedTarget(pack,boundTag,bindingDefinition,variable)
           : resolveSkillTarget(variable, targets, bindingDefinition) : undefined
       const noReset = ids.has('reward-restriction.no-reset') && old?.noReset
+      // Apply only the deployment delta, even for Permanent Banes. Restoring
+      // a previously reduced bonus must not restore the amount spent.
+      const adjusted = old && (old.current !== old.baseline || old.summonDebt)
+        ? old.current + bonus - (old.summonBonus ?? 0) - (old.summonDebt ?? 0) : baseline
       effects.push({
+        ...(bonus && { summonBonus: bonus }),
+        ...(adjusted < 0 && (old?.summonBonus || old?.summonDebt) && { summonDebt: -adjusted }),
         id, automatic: true, name, source: owner.name, kind, baseline: noReset ? Math.min(baseline, old.baseline ?? baseline, old.current) : baseline, static: true,
-        current: noReset || old?.inactivated || (old && !old.active && ids.has('unique.activated')) ? old.current : !old || old.current === old.baseline ? baseline : old.current,
+        current: noReset || old?.inactivated || (old && !old.active && ids.has('unique.activated')) ? old.current : bonus || old?.summonBonus || old?.summonDebt ? Math.max(0, adjusted) : adjusted,
         active: old?.active ?? !(ids.has('unique.activated') || ids.has('restriction.x-activation')),
         ...(definition && { catalog: { ...pin, definitionId: definition.id } }),
         ...(variable && { variable }), ...(target && { target }), ...(eligibility && { eligibility }),

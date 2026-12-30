@@ -1,6 +1,6 @@
 import { disablePools } from '@mutts/core/library/skill-payment'
 import { fulfillment, reductions } from './compel.js'
-import {effectReview,recurringFlaws} from './flaw-events.js'
+import {effectReview,recurringFlaws,applyFlawEntries} from './flaw-events.js'
 import {postPrompt} from './prompt-message.js'
 import {inEncounter} from './combat-recipients.js'
 import {reactionTotals} from '@mutts/core/library/reactions'
@@ -360,7 +360,8 @@ export function taskControl(task,key,validate=()=>{},after=()=>{},expired=false)
     },doc.uuid,true)
     if(task.kind==='recurring-x'){
       const receipt=receiptInfo(doc,key)
-      const entries=await recurringFlaws(doc,key,receipt)
+      const entries=await applyFlawEntries(doc,await recurringFlaws(doc,key,receipt),
+        ()=>receiptInfo(doc,key)?.transaction===receipt.transaction)
       if(entries.length){
         const id=await stableId(doc.uuid+'/recurring-flaws/'+key)
         await postPrompt(doc,id,'flawEvents',{recurring:key,transaction:receipt.transaction,entries},assignee(doc.actor??doc)?.id??globalThis.game.user.id)

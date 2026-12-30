@@ -1,3 +1,4 @@
+import { boundSummon, isSummonSkill, summonBinding } from './summon-flaws.ts'
 // SRD · Flaw Tags, N When X / Success / Failure. X may also name a custom Tag.
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
 import type { ManualTag, Skill } from '../domain/sheet.ts'
@@ -9,7 +10,7 @@ import { referencedTags } from './skill-totals.ts'
 export const whenHelp = 'Choose a Skill or a Damage, Bane, Boon, Unique or Restriction Tag.'
 
 type Binding = NonNullable<ManualTag['whenTarget']>
-export function whenChoices(skills: readonly Skill[], stamina: boolean) {
+export function whenChoices(skills: readonly Skill[], stamina: boolean, summonsOnly=false) {
   const tags = skills.flatMap(s => referencedTags(s.tags))
   const choices: {value:string; label:string; detail:string; target:Binding}[]=[]
   const seen=new Set<string>()
@@ -19,10 +20,10 @@ export function whenChoices(skills: readonly Skill[], stamina: boolean) {
     seen.add(key)
     choices.push({label,value:label,detail:kind,target:{kind,...(id && {id})}})
   }
-  add('Health','Skill')
-  if(stamina)add('Stamina','Skill')
-  for(const skill of skills)add(skill.name,'Skill',skill.id)
-  for(const category of whenCategories){
+  if(!summonsOnly)add('Health','Skill')
+  if(!summonsOnly && stamina)add('Stamina','Skill')
+  for(const skill of skills)if(!summonsOnly || isSummonSkill(skill))add(skill.name,'Skill',skill.id)
+  if(!summonsOnly)for(const category of whenCategories){
     for(const t of tags)if(t.category===category)add(tagDisplayName(t),category)
     for(const t of definitions)if(t.category===category)add(t.label,category)
   }
@@ -62,6 +63,7 @@ export function whenIssue(value:string,choices:WhenChoice[],target?:Binding) {
 }
 
 export function canMatchWhen(tag:ManualTag,skills:readonly Skill[]) {
+  if(summonBinding(tag.reference?.definitionId))return !!boundSummon(tag,skills)
   if(!whenBinding(tag.reference?.definitionId))return true
   const value=tag.variables.find(v=>v.name==='X')?.value??''
   if(!value.trim())return false
@@ -89,7 +91,8 @@ export function matchesIncoming(rule:string,binding:string,effect:Incoming,succe
 }
 
 export function matchesUse(rule:string,binding:string,roll:FlawRoll,outcome?:string,target?:Binding){
-  if(roll.summoned)return rule==='flaw.n-when-summon' || rule==='flaw.n-when-summon-x' && same(binding,roll.skillName)
+  if(roll.summoned)return rule==='flaw.n-when-summon' || rule==='flaw.n-when-summon-x' &&
+    (target?.id && roll.skillId ? target.id===roll.skillId : same(binding,roll.skillName))
   const skill=roll.skillName??(['health','stamina'].includes(roll.skillId??'')?roll.skillId:roll.name)
   const bound=target?.kind==='Skill' ? (target.id ? target.id===roll.skillId : same(binding,skill)) :
     (!target && same(binding,skill)) || (!incompleteWhen(binding) && (roll.flawTags
