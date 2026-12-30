@@ -41,15 +41,43 @@ export function flawOptions(sheet:CharacterSheet, state:EntityPlay, owner?:strin
 }
 
 type Option = ReturnType<typeof flawOptions>[number]
-function signature({flaw,tag,trigger}:Option,legacy=false) {
-  const bane=flaw.bane
-  return JSON.stringify([flaw.id,tag.id,!legacy && tag.whenTarget?.id?[tag.reference?.definitionId,tagVariableValue(tag,'N')]:trigger,tag.whenTarget?.kind,tag.whenTarget?.id,
-    bane?.id,bane?.reference?.definitionId,bane && tagDisplayName(bane)])
+// Keep pending signatures compatible with outstanding rolls. Committed events
+// also retain the rule for unbound Tags, using the existing backup format.
+function signature({flaw,tag,trigger,rule}: Option, mode: 'pending' | 'legacy' | 'receipt' = 'pending') {
+  const bane = flaw.bane
+  const binding = mode !== 'legacy' && tag.whenTarget?.id ? [rule, tagVariableValue(tag, 'N')]
+    : mode === 'receipt' ? [rule, trigger] : trigger
+  return JSON.stringify([flaw.id, tag.id, binding, tag.whenTarget?.kind, tag.whenTarget?.id,
+    bane?.id, bane?.reference?.definitionId, bane && tagDisplayName(bane)])
 }
+
+export function summonIncrease(event: FlawEvent, sheet?: CharacterSheet) {
+  if (!event.receipt) return
+  const amount = event.receipt.after - event.receipt.before
+  if (event.signature) {
+    try {
+      const snapshot: unknown = JSON.parse(event.signature)
+      if (Array.isArray(snapshot) && snapshot[1] === event.tag && Array.isArray(snapshot[2]))
+        return summonReceipt(snapshot[2][0], amount)
+    } catch { /* Older imports may only carry a readable trigger. */ }
+  }
+  for (const flaw of sheet?.flaws ?? []) {
+    const tag = flaw.tags.find(t => t.id === event.tag)
+    if (tag) return summonReceipt(tag.reference?.definitionId, amount)
+  }
+  // A legacy receipt can outlive its Tag. Avoid confusing an ordinary
+  // [N When X] for a Skill named "Summon ..." with a Summon event.
+  const trigger = event.trigger.trim()
+  if (trigger === amount + ' When Summon' && event.source !== 'Summon')
+    return summonReceipt('flaw.n-when-summon', amount)
+  if (trigger === amount + ' When Summon ' + event.source)
+    return summonReceipt('flaw.n-when-summon-x', amount)
+}
+
 function currentEvent(row:Option,event:FlawEvent) {
   return event.tag===row.tag.id && (event.signature===signature(row) ||
     // Older events include the printed trigger even when the Skill ID is known.
-    (event.trigger===row.trigger && event.signature===signature(row,true)))
+    (event.trigger===row.trigger && event.signature===signature(row,'legacy')))
 }
 export function queue(state:EntityPlay, row:Option, source:string, id:string, waitFor?:string):EntityPlay {
   const event:FlawEvent={id,tag:row.tag.id,signature:signature(row),trigger:row.trigger,source,...(waitFor && {waitFor,outcome:row.rule.endsWith('-failure')?'failure' as const:'success' as const})}
@@ -65,7 +93,7 @@ function applyGrowth(state: EntityPlay, row: Option, event: FlawEvent): EntityPl
   const before=bane.baseline??0
   const count=(prior?.count??0)+n, baseline=before+n, current=bane.current+n
   if(![count,baseline,current].every(Number.isSafeInteger))throw new Error('Magnitude out of range.')
-  const recorded={...event,receipt:{name:flaw.name,before,after:baseline}}
+  const recorded={...event,signature:signature(row,'receipt'),receipt:{name:flaw.name,before,after:baseline}}
   return {...state,effects:state.effects.map(e=>e===bane?{...e,current,baseline}:e),
     flawEvents:[...state.flawEvents??[],recorded],
     trackers:[...state.trackers.filter(t=>t!==prior),{id:flaw.id,skillId:flaw.id,skillName:flaw.name,

@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {emptySheet, emptyIndependentBuild, type Flaw, type IndependentSkill} from '@mutts/core/domain/sheet'
-import {emptyPlay} from '@mutts/core/domain/play'
+import {emptyPlay, type EntityPlay} from '@mutts/core/domain/play'
 import {coreReference} from '@mutts/core/library/official-rules'
 import {resolveCorePlay} from '@mutts/core/library/official-play'
 import {earnedFlawBP} from '@mutts/core/library/build-profile'
 import {flawWarnings} from '@mutts/core/library/build-warnings'
 import {flawCost} from '@mutts/core/library/build-cost'
-import {itemWarnings} from '@mutts/core/library/item-exchange'
-import {summonFlawChanges} from '@mutts/core/library/play-flaws'
+import {createBackup,parseBackup} from '@mutts/core/domain/backup'
+import {copyEntries,itemWarnings} from '@mutts/core/library/item-exchange'
+import {summonFlawChanges,summonIncrease} from '@mutts/core/library/play-flaws'
 import {withSummons} from '@mutts/core/library/summon-flaws'
 import {newDuplicateTag} from '../src/app/build-tag-duplicates.ts'
 import {freshFlawNotices,settleRollFlaws,useFlaws} from '../src/library/flaw-events.ts'
@@ -127,5 +128,56 @@ test('Flaw notices follow committed receipts per recipient without replay on joi
     delete pending.play.root.flawEvents![0].receipt
     assert.deepEqual(freshFlawNotices([pending],[after],false),['Debt · Accumulated +7'])
     assert.deepEqual(freshFlawNotices([actor],[pending],false),['Prism 2 · Echo · 0 → 5'])
+  }
+})
+
+// Independent Skills and Flaw Tags · When X follows its selected Skill through an import.
+test('Copying an Independent preserves local and shared When X bindings across scopes',()=>{
+  for(const rule of ['unique.shared','unique.shared-only']){
+    const [glass]=prisms()
+    const action=(name:string)=>({name,id:id(),function:'Action' as const,total:55,description:'',buildPoints:null,tags:[tag('effect.attack')]})
+    const shared={...action('Light'),tags:[tag(rule)]},local=action('Pulse')
+    const when=(skill:typeof local)=>debt({...tag('flaw.n-when-x',{N:'6',X:skill.name}),whenTarget:{kind:'Skill',id:skill.id}})
+    glass.entity!.skills=[local]
+    glass.entity!.flaws=[when(shared),when(local)]
+    assert.ok(itemWarnings(glass,[glass]).some(w=>w.includes('missing Skill')))
+    assert.ok(itemWarnings(glass,[glass,{...shared,tags:[]}]).some(w=>w.includes('missing Skill')))
+    assert.deepEqual(itemWarnings(glass,[glass,shared]).filter(w=>w.includes('missing Skill')),[])
+    const [alone]=copyEntries([glass],id).skills
+    assert.ok(alone.function==='Independent')
+    assert.equal(alone.entity?.flaws[0].tags[0].whenTarget?.id,shared.id)
+    const [copy,light]=copyEntries([glass,shared],id).skills
+    assert.ok(copy.function==='Independent' && copy.entity)
+    const child=copy.entity
+    assert.notEqual(light.id,shared.id)
+    assert.notEqual(child.skills[0].id,local.id)
+    assert.deepEqual(child.flaws.map(f=>f.tags[0].whenTarget?.id),[light.id,child.skills[0].id])
+    assert.equal(glass.entity!.flaws[0].tags[0].whenTarget?.id,shared.id)
+    for(const originals of [[],[glass,shared]]){
+      const sheet=emptySheet()
+      sheet.skills=[...originals,copy,light]
+      const state:EntityPlay=resolveCorePlay(emptyPlay(),sheet).independent.find(s=>s.id===copy.id)!.state
+      const events:EntityPlay['flawEvents']=useFlaws(sheet,state,copy.id,light,'success').flawEvents
+      assert.deepEqual(events?.map(e=>e.tag),[child.flaws[0].tags[0].id])
+    }
+  }
+})
+
+test('Summon receipts retain their rule after Tag edits, deletion and a backup round trip',()=>{
+  for(const rule of ['flaw.n-when-summon','flaw.n-when-summon-x']){
+    const actor=example(),sheet=actor.sheet,skills=sheet.skills=prisms()
+    const trigger=tag(rule,{N:'7',...(rule.endsWith('-x')&&{X:skills[0].name})})
+    sheet.flaws=[debt(trigger)]
+    actor.play=resolveCorePlay(emptyPlay(),sheet)
+    actor.play.root=useFlaws(sheet,actor.play.root,undefined,skills[0],'summon')
+    const event=actor.play.root.flawEvents![0]
+    sheet.flaws[0].tags=[{...tag('flaw.n-when-x',{N:'7',X:'Health'}),id:trigger.id}]
+    assert.equal(summonIncrease(event,sheet),'Accumulated +7')
+    sheet.flaws[0].tags=[]
+    const [saved]=parseBackup(JSON.stringify(createBackup([actor]))).characters
+    assert.equal(summonIncrease(saved.play.root.flawEvents![0],saved.sheet),'Accumulated +7')
+    const legacy={...event,signature:undefined}
+    assert.equal(summonIncrease(legacy,sheet),'Accumulated +7')
+    assert.equal(summonIncrease({...legacy,source:'Summon Prism 1',trigger:'7 When Summon Prism 1'},sheet),undefined)
   }
 })

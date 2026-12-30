@@ -3,7 +3,8 @@ import {setImprovement} from '../src/play.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {tagSnapshot} from '@mutts/core/library/reference'
-import {newActor,itemSource,reference} from '../src/exchange.ts'
+import {createBackup} from '@mutts/core/domain/backup'
+import {newActor,itemSource,reference,readItem,previewLibrary,duplicateLibraryRecords} from '../src/exchange.ts'
 import {actorView} from '../src/sheet-model.js'
 import {validateBuildTags} from '../src/build-review.js'
 import {flawResolutionComplete} from '../src/flaw-cards.js'
@@ -173,8 +174,9 @@ test('Owner updates refresh Independent play sheets without touching drafts, oth
       parentSignature:JSON.stringify([[],[]]),render:()=>updates.push(name),...options})
     instances.set(name,app)
   }
-  open('Glass')
-  open('Wisp')
+  const child = add('Glass',[],true)
+  open('Glass',{parentSkillId:child.id})
+  open('Wisp',{parentSkillId:globalThis.crypto.randomUUID()})
   open('Draft',{dirty:true})
   open('Editing',{editRoot:true})
   open('Closed',{rendered:false})
@@ -182,6 +184,17 @@ test('Owner updates refresh Independent play sheets without touching drafts, oth
   add('Private',[],true)
   MuttsItemSheet.refreshParent(actor)
   assert.deepEqual(updates,[])
+  const saved=JSON.parse(actor.system.portable)
+  const glass=instances.get('Glass')
+  for (const status of ['pending','resolved',undefined]){
+    saved.play.root.improvement=status?[{skillId:child.id,name:child.name,status}]:[]
+    actor.system.portable=JSON.stringify(saved)
+    MuttsItemSheet.refreshParent(actor)
+    assert.deepEqual(updates.splice(0),['Glass'])
+    glass.parentMark=status
+    MuttsItemSheet.refreshParent(actor)
+    assert.deepEqual(updates,[])
+  }
   add('Only Light',[tag('unique.shared-only')],true)
   MuttsItemSheet.refreshParent(actor)
   assert.deepEqual(updates.splice(0),['Glass','Wisp'])
@@ -189,4 +202,36 @@ test('Owner updates refresh Independent play sheets without touching drafts, oth
   add('Glare',[tag('flaw.inherited')])
   MuttsItemSheet.refreshParent(actor)
   assert.deepEqual(updates,['Glass','Wisp'])
+})
+
+test('Library copies follow copied Summons and retain external bindings when only the Flaw is copied',t=>{
+  const {add}=keeper(t)
+  const prism={...add('Prism',[tag('independent.summon')],true),function:'Independent'}
+  const debt=add('Debt',['when','while'].map(key=>({...tag('flaw.n-'+key+'-summon-x',{N:5,X:prism.name}),
+    whenTarget:{kind:'Skill',id:prism.id}})))
+  const library=previewLibrary(JSON.stringify(createBackup([],undefined,[],[],[{entry:prism},{entry:debt}])))
+  for(const both of [true,false]){
+    const names=new Map([[debt.id,'Debt Copy']])
+    if(both)names.set(prism.id,'New Prism')
+    const [skill,flaw]=duplicateLibraryRecords(library,names).map(r=>readItem(r.item).entry)
+    assert.equal(skill.id!==prism.id,both)
+    for(const binding of flaw.tags){
+      assert.equal(binding.whenTarget.id,skill.id)
+      assert.equal(binding.variables.find(v=>v.name==='X').value,both?'New Prism':'Prism')
+    }
+    assert.equal(readItem(library.items[1].item).entry.tags[0].whenTarget.id,prism.id)
+  }
+})
+
+test('Actor and single Item views follow shared Skill renames by ID for each When X variant',t=>{
+  const {actor,add}=keeper(t)
+  const light=add('Light',[tag('unique.shared-only')],true)
+  const glare=add('Glare',['','-success','-failure'].map(suffix=>({
+    ...tag('flaw.n-when-x'+suffix,{N:6,X:'Light'}),whenTarget:{kind:'Skill',id:light.id}})))
+  actor.items[0].name='Radiance'
+  const row=actorView(actor,true).cards.find(c=>c.entry.id===glare.id)
+  for(const entry of [row.entry,readItem(actor.items[1]).entry])for(const binding of entry.tags){
+    assert.equal(binding.whenTarget.id,light.id)
+    assert.equal(binding.variables.find(v=>v.name==='X').value,'Radiance')
+  }
 })

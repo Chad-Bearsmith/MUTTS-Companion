@@ -1,3 +1,4 @@
+import type { Flaw } from '../domain/sheet.ts'
 import { allowedInZone } from '../domain/environment.ts'
 import { BackupError, createBackup, parseBackupData } from '../domain/backup.ts'
 import type { BackupZone } from '../domain/backup.ts'
@@ -5,7 +6,7 @@ import { isEffect } from '../domain/play-validation.ts'
 import { isCharacterArt, isId, isObject } from '../domain/sheet-validation.ts'
 import type { Effect } from '../domain/play.ts'
 import { effectDisplayName } from '../domain/bound-name.ts'
-import { conditionPin, coreConditions } from './official-rules.ts'
+import { conditionPin, coreConditions, refreshWhenNames } from './official-rules.ts'
 
 export function createEnvironmentalEffect(
   id: string,
@@ -62,5 +63,10 @@ export function readSheetBackup(text: string, newId: () => string) {
     try { return parseBackupData(createBackup([], undefined, undefined, [nativeZoneRecord(raw,newId(),newId)])) }
     catch (error) { throw new BackupError(error instanceof Error ? error.message : 'Invalid Environmental Zone Actor.') }
   }
-  return parseBackupData(raw)
+  const backup = parseBackupData(raw)
+  // Bind uniquely identifiable legacy Summons before a library copy assigns
+  // fresh IDs and names. Ambiguous and missing Skills still need review.
+  const entries = backup.savedEntries?.map(row => row.entry) ?? []
+  refreshWhenNames(entries.filter(e => 'function' in e), entries.filter((e): e is Flaw => !('function' in e)))
+  return backup
 }

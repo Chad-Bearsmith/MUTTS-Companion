@@ -42,6 +42,10 @@ function statistics(entry,backup) {
     value: !entry.function ? sheetFlawMagnitude(entry,cost,sheet) : fixed ? base.magnitude : base.total, fixed }
 }
 
+function ownerMark(record, id) {
+  return record.play.root.improvement.find(m => m.skillId === id)?.status
+}
+
 function parentEntries(record) {
   const shared = [...record.sheet.skills.filter(s => isSharedSkill(s)), ...record.sheet.flaws.filter(inheritedFlaw)]
   const marked = record.play.root.improvement.filter(m => shared.some(s => s.id === m.skillId))
@@ -63,7 +67,8 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       if (card) meter ??= parentAPMeter(actor, record)
       if (app.parentSignature != null) entries ??= parentEntries(record)
       if ((card && card.dataset.parentApMeter !== meter.signature) ||
-          (app.parentSignature != null && app.parentSignature !== entries.signature)) void app.render()
+          (app.parentSignature != null && (app.parentSignature !== entries.signature ||
+            app.parentMark !== ownerMark(record, app.parentSkillId)))) void app.render()
     }
   }
 
@@ -217,6 +222,8 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     // Parent entries use the Independent's play state but open the original editor.
     const {shared, signature} = parentEntries(record)
     this.parentSignature = signature
+    this.parentSkillId = entry.id
+    this.parentMark = ownerMark(record, entry.id)
     const children = alphabetical([...(entry.entity?.skills ?? []),...(entry.entity?.flaws ?? []),...shared])
     const lost=playable && lostRewards(reference,children.filter(child=>child.function),state)
     const cards = playable ? children.map(child => entryCard(child,child.id,{sheet:record.sheet,lost,state:shared.some(s=>s.id===child.id)?{...state,improvement:record.play.root.improvement}:state,editable:this.isEditable})) : []
@@ -581,17 +588,21 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     }
     const change={name:source.name,'system.portable':JSON.stringify(current)}
     const actor=this.document.actor
-    if(actor && root.function==='Independent' && root.name!==currentEntry.name){
+    if(actor && root.function && root.name!==currentEntry.name){
       // Bind unique legacy names before renaming. Save the new printed X and its ID
       // with the Skill, so exporting the Flaw alone retains the new name too.
       const updates=[{_id:this.document.id,...change}]
       for(const item of actor.items){
-        if(item.type!=='flaw' || !/flaw\.n-(when|while)-summon-x/.test(item.system.portable))continue
-        const flaw=readItem(item).entry
-        if(!flaw.tags.some(t=>t.whenTarget?.id===root.id))continue
-        refreshWhenNames([root],[flaw])
-        const saved=JSON.parse(item.system.portable)
-        updates.push({_id:item.id,'system.portable':JSON.stringify({...saved,entry:flaw})})
+        if (item.id === this.document.id || !/flaw\.n-(?:when-x|(?:when|while)-summon-x)/.test(item.system.portable)) continue
+        const sibling = readItem(item).entry
+        const flaws = sibling.function ? sibling.entity?.flaws : [sibling]
+        if (!flaws?.some(f => f.tags.some(t => t.whenTarget?.id === root.id))) continue
+        refreshWhenNames([root], flaws)
+        const saved = JSON.parse(item.system.portable)
+        // Persist only the changed bindings, leaving session data and native Item names alone.
+        if (sibling.function) saved.entry.entity.flaws = flaws
+        else saved.entry.tags = sibling.tags
+        updates.push({_id:item.id, 'system.portable':JSON.stringify(saved)})
       }
       await actor.updateEmbeddedDocuments('Item',updates)
     }else await this.document.update(change)

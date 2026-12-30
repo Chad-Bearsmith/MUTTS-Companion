@@ -1,3 +1,4 @@
+import { remapLibraryBindings } from '@mutts/core/library/item-exchange'
 import { sheetFlawWarnings } from '@mutts/core/library/build-warnings'
 import { readSheetBackup } from '@mutts/core/library/environment-exchange'
 import type { Character } from '@mutts/core/domain/character'
@@ -104,7 +105,7 @@ function storedItem(item: ItemSource, refresh: boolean) {
     // Single embedded Item reads need the same custom binding context as
     // the Actor. Avoid inspecting siblings for ordinary, current entries.
     const siblings: Skill[] = []
-    if (item.actor?.items && /Source Only|If Source |flaw\.n-(when|while)-summon-x/i.test(item.system.portable)) {
+    if (item.actor?.items && /Source Only|If Source |flaw\.n-(?:when-x|(?:when|while)-summon-x)/i.test(item.system.portable)) {
       for (const sibling of item.actor.items) {
         if (sibling === item || sibling.type !== 'skill' || !sibling.system.portable) continue
         try {
@@ -238,15 +239,15 @@ export function duplicateLibraryRecords(library:ReturnType<typeof previewLibrary
     return record===row.record ? row : {...row,record,actor:actorSource(record)}
   })
   const zones = library.zones.map(row=>previewZone(rename(row.record)))
+  const copies = new Map<string,{id:string; name:string}>()
+  for (const {record,item} of library.items) {
+    if (item.type === 'skill' && ids.has(record.id)) copies.set(record.id, rename(record))
+  }
   const items = library.items.map(row=>{
     const record = rename(row.record)
     const stored: StoredItem = JSON.parse(row.item.system.portable)
     stored.entry.id = record.id
-    for (const tag of stored.entry.tags) {
-      if (tag.reference?.definitionId!=='reward-unique.attached-to-x') continue
-      const binding = tag.variables.find(v=>v.name==='X')
-      if (binding) binding.value = ids.get(binding.value) ?? binding.value
-    }
+    remapLibraryBindings(stored.entry, copies)
     return {record,item:{...row.item,name:record.name,system:{portable:JSON.stringify(stored)}}}
   })
   return [...sheets,...zones,...items]

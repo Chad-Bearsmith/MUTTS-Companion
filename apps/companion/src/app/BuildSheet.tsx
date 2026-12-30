@@ -1,3 +1,4 @@
+import { availableSkills } from '@mutts/core/library/shared-skills'
 import { summonBinding } from '@mutts/core/library/summon-flaws'
 import { refreshWhenNames } from '@mutts/core/library/official-rules'
 import { whenBinding, whenChoices, whenHelp, whenIssue, whenValue, selectWhen } from '@mutts/core/library/flaw-events'
@@ -569,8 +570,9 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
 
   const token = foundryTokenSettings(sheet)
   const state = entityPlay(draftPlay ?? emptyPlay(), independent?.id)
+  const bindingSkills = independent ? availableSkills(sheet.skills, independent) : skills
   const bindings = {
-    skills, tags: [...skills.flatMap((skill) => skill.tags), ...flaws.flatMap(({ tags, bane }) => bane ? [...tags, bane] : tags)],
+    skills: bindingSkills, tags: [...bindingSkills.flatMap((skill) => skill.tags), ...flaws.flatMap(({ tags, bane }) => bane ? [...tags, bane] : tags)],
     effects: state.effects, hasStamina: !independent,
   }
   function updateSettings(state: EntityPlay) {
@@ -860,7 +862,7 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
     if (focusedKind) return <h3 id={headingId} className="visually-hidden">{title}</h3>
     return <><header className="ledger-head"><h2 className="visually-hidden" id={headingId}>{title}</h2>{ledgerSwitch}
       <div className="exchange-tools">
-        <ImportEntries key={kind} existing={[...skills,...flaws]}
+        <ImportEntries key={kind} existing={[...bindingSkills,...flaws]}
           owner={independent?.name ?? base.name} subordinate={!!entity} onImport={copy => {
             if (conflict || saving) throw new Error('Finish saving this sheet before importing.')
             const entries = [...copy.skills,...copy.flaws]

@@ -1,3 +1,4 @@
+import { remapLibraryBindings } from '@mutts/core/library/item-exchange'
 import { prepareSheetImport, refreshOfficialRules } from '@mutts/core/library/official-play'
 import { sheetTypeKey } from '@mutts/core/domain/sheet-type'
 import type { LibraryFolder } from '../domain/library-folders'
@@ -77,9 +78,14 @@ export function restoreBackup(entries: readonly RestoreEntry[], folders: readonl
         for (const folder of [...savedFolders, ...additions]) reserved.add(folder.id)
         const restoredEntries: SavedEntry[] = []
         const ids = new Map<string,string>()
-        for (const {character, existing, replace} of entries) {
-          if ('entry' in character && ((existing && !replace) || savedFolders.some(f => f.id === character.id)))
-            ids.set(character.id, crypto.randomUUID())
+        const copies = new Map<string,{id:string; name:string}>()
+        for (const {character, existing, replace, copyName} of entries) {
+          if ('entry' in character && ((existing && !replace) || savedFolders.some(f => f.id === character.id))) {
+            const id = crypto.randomUUID()
+            ids.set(character.id, id)
+            if ('function' in character.entry)
+              copies.set(character.id, {id, name:copyName?.trim() || character.entry.name})
+          }
         }
         const restored: Character[] = []
         const restoredZones: EnvironmentalZone[] = []
@@ -92,11 +98,7 @@ export function restoreBackup(entries: readonly RestoreEntry[], folders: readonl
             const {entry,placement} = structuredClone(character)
             entry.id = ids.get(entry.id) ?? entry.id
             if (existing && !replace) entry.name = copyName?.trim() || entry.name
-            for (const tag of entry.tags) {
-              if (tag.reference?.definitionId !== 'reward-unique.attached-to-x') continue
-              const binding = tag.variables.find(v => v.name === 'X')
-              if (binding) binding.value = ids.get(binding.value) ?? binding.value
-            }
+            remapLibraryBindings(entry, copies)
             if (placement?.folderId) placement.folderId = remap.get(placement.folderId) ?? placement.folderId
             const row = refreshEntry(entryRecord({entry,placement}, existing && replace ? existing.revision+1 : 1))
             transaction.objectStore(entryStore).put(row)

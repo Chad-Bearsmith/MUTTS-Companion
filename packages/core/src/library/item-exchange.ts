@@ -1,3 +1,4 @@
+import { availableSkills } from './shared-skills.ts'
 import {incompleteBinding} from './when-variables.ts'
 import {whenBinding,whenChoices,whenIssue} from './flaw-events.ts'
 import { displayTags } from '../domain/tag-display.ts'
@@ -5,7 +6,7 @@ import { displayTags } from '../domain/tag-display.ts'
 import { bareName, tagDisplayName } from '../domain/bound-name.ts'
 import { parseBackupData } from '../domain/backup.ts'
 import { emptySheet } from '../domain/sheet.ts'
-import type { Skill, Flaw, ManualTag } from '../domain/sheet.ts'
+import type { Skill, Flaw, IndependentBuild, ManualTag } from '../domain/sheet.ts'
 import { hasShape, isCharacterSheet } from '../domain/sheet-validation.ts'
 import { coreReference, refreshSheetRules } from './official-rules.ts'
 import { attachments } from './rewards.ts'
@@ -26,33 +27,64 @@ export function attachedEntries(entry: BuildEntry, siblings: readonly Skill[]) {
   return isSkillEntry(entry) ? attachments(coreReference, siblings, entry) : []
 }
 
-function portable(entries: BuildEntry[], nextId?: () => string) {
+type SkillCopies = ReadonlyMap<string, Pick<Skill, 'id' | 'name'>>
+
+// Item imports and whole-library copies have different identity rules. In either
+// case only redirect references to Skills included in this copy.
+function remapTag(tag: ManualTag, copies: SkillCopies) {
+  const x = tag.variables.find(v => v.name === 'X')
+  const target = tag.whenTarget
+  const copy = target?.kind === 'Skill' && target.id && copies.get(target.id)
+  if (copy) {
+    target.id = copy.id
+    if (x) x.value = copy.name
+  }
+  if (x && findLinkedTag(coreReference, tag)?.id === 'reward-unique.attached-to-x')
+    x.value = copies.get(bareName(x.value))?.id ?? x.value
+  if (tag.nestedTag) remapTag(tag.nestedTag, copies)
+}
+
+// A library copy changes standalone IDs only. Keep local child references intact.
+export function remapLibraryBindings(entry: Pick<BuildEntry, 'tags'> & {entity?: IndependentBuild; bane?: ManualTag | null}, copies: SkillCopies) {
+  for (const tag of entry.tags) remapTag(tag, copies)
+  if (entry.bane) remapTag(entry.bane, copies)
+  if (entry.entity) {
+    const inherited = new Map(copies)
+    for (const child of entry.entity.skills) inherited.delete(child.id)
+    for (const child of [...entry.entity.skills, ...entry.entity.flaws])
+      remapLibraryBindings(child, inherited)
+  }
+}
+
+function portable(entries: BuildEntry[], nextId?: () => string, parent?: SkillCopies) {
   const ids = new Map(entries.map(entry => [entry.id, nextId?.() ?? entry.id]))
   if (ids.size !== entries.length) throw new Error('The file contains duplicate entry IDs.')
+  const copies = new Map(parent)
+  for (const entry of entries) {
+    if (isSkillEntry(entry)) copies.set(entry.id, {id: ids.get(entry.id)!, name: entry.name})
+  }
   function cleanTag(tag: ManualTag) {
     if (nextId) tag.id = nextId()
     delete tag.creditConfirmed
-    if (tag.whenTarget?.id && ids.has(tag.whenTarget.id)) tag.whenTarget.id=ids.get(tag.whenTarget.id)
     if (tag.nestedTag) cleanTag(tag.nestedTag)
-    const id = findLinkedTag(coreReference, tag)?.id
-    if (id === 'reward-unique.attached-to-x') {
-      const x = tag.variables.find(v => v.name === 'X')
-      if (x) x.value = ids.get(bareName(x.value)) ?? x.value
-    }
+  }
+  function prepare(tag: ManualTag) {
+    cleanTag(tag)
+    remapTag(tag, copies)
   }
   for (const entry of entries) {
     entry.id = ids.get(entry.id)!
     delete entry.layoutList
-    entry.tags.forEach(cleanTag)
+    entry.tags.forEach(prepare)
     if (!isSkillEntry(entry)) {
-      if (entry.bane) cleanTag(entry.bane)
+      if (entry.bane) prepare(entry.bane)
       continue
     }
     delete entry.gmApprovedNegativeCost
     if (entry.function !== 'Passive' && entry.buildPoints !== null) entry.total = null
     if (entry.function === 'Independent' && entry.entity) {
       delete entry.entity.showStaticAddButtons
-      portable([...entry.entity.skills, ...entry.entity.flaws], nextId)
+      portable([...entry.entity.skills, ...entry.entity.flaws], nextId, copies)
     }
   }
   return entries
@@ -131,7 +163,7 @@ export function itemWarnings(entry: BuildEntry, skills: Skill[], subordinate = f
     const x = bareName(tagVariableValue(tag, 'X'))
     if (!x || !id) continue
     if (whenBinding(id) && !incompleteBinding(tag)) {
-      const issue=whenIssue(x,whenChoices(skills,true),tag.whenTarget)
+      const issue=whenIssue(x,whenChoices(skills,!subordinate),tag.whenTarget)
       if(issue)warnings.push(x+' · '+issue)
     }
     if (id === 'reward-unique.attached-to-x') {
@@ -145,8 +177,9 @@ export function itemWarnings(entry: BuildEntry, skills: Skill[], subordinate = f
   }
   if (skill && entry.function === 'Independent' && entry.entity) {
     const { skills: children, flaws } = entry.entity
+    const available = availableSkills(skills, entry)
     for (const child of [...children, ...flaws])
-      for (const message of itemWarnings(child, children, true)) warnings.push(child.name + ' · ' + message)
+      for (const message of itemWarnings(child, available, true)) warnings.push(child.name + ' · ' + message)
   }
   return [...new Set(warnings)]
 }

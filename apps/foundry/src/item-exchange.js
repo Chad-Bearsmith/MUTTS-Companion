@@ -93,8 +93,9 @@ export function worldEntries() {
 function destination(app) {
   if (!app) return worldEntries()
   if (app.document.items) return entriesOf(app.document.items)
-  const { entity } = readItem(app.document).entry
-  return entity ? [...entity.skills, ...entity.flaws] : []
+  const independent = readItem(app.document).entry
+  const parent = skillsOf(entriesOf(app.document.actor?.items ?? []))
+  return [...availableSkills(parent, independent), ...(independent.entity?.flaws ?? [])]
 }
 
 async function accept(app, selected) {

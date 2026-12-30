@@ -1,9 +1,10 @@
+import { summonIncrease } from '@mutts/core/library/play-flaws'
 import type { Character } from '@mutts/core/domain/character'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { playNotice } from './PlayNotice'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
 import { editEntity, type EntityPlay } from '@mutts/core/domain/play'
-import { decideFlaw, flawOptions, freshFlawNotices, summonIncrease, type FlawDecision } from '../library/flaw-events'
+import { decideFlaw, flawOptions, freshFlawNotices, type FlawDecision } from '../library/flaw-events'
 import { SharedCombat } from '../shared/context'
 import type { ChangePlay } from '../storage/characters'
 
@@ -45,10 +46,11 @@ export function FlawEvents({sheet,state,id,owner,revision,onChange,manual}:{
   if(!manual || (!receipts.length && !selected && !message))return null
   return <section className="sheet-fields flaw-events" aria-label="Flaw Events">
     {!!receipts.length && <details key="history"><summary>Flaw Events</summary>
-      {receipts.map(({id,tag,source,trigger,receipt})=>{
+      {receipts.map(event=>{
+        const {id,source,trigger,receipt} = event
         if (!receipt) return null
         const amount = receipt.after - receipt.before
-        const increase = summonIncrease(sheet, tag, amount)
+        const increase = summonIncrease(event, sheet)
         return <details key={id}>
           <summary>{receipt.name} · {source} · {increase ?? '+'+amount}</summary>
           <small>{trigger}{!increase && <> · Static Magnitude {receipt.before} → {receipt.after}</>}</small>

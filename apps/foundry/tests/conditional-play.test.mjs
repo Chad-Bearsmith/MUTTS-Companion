@@ -424,3 +424,48 @@ test('Independent Disable reductions select a legal pool again at commit',async 
   assert.equal(spend('parent'),null)
   assert.ok(spend())
 })
+
+// SRD · Independent Skills and Improvement. An Independent spends its own
+// resources while the owner tracks the investment in a shared Reaction.
+test('Prompted shared Reactions inspect current owner marks, including resolved Criticals',async t=>{
+  const {emptyIndependentBuild}=await import('@mutts/core/domain/sheet')
+  const {emptyEntityPlay}=await import('@mutts/core/domain/play')
+  const {resolveCorePlay}=await import('@mutts/core/library/official-play')
+  const {reactionOptions}=await import('../src/responses.js')
+  const {markCritical}=await import('../src/roll.js')
+  const previous=globalThis.fromUuidSync
+  t.after(()=>{globalThis.fromUuidSync=previous})
+  for(const rule of ['unique.shared','unique.shared-only']){
+    const record=exportActor(newActor('character','Scout')).characters[0]
+    const child={...readItem(newItem('skill','Familiar','Independent')).entry,total:60,entity:emptyIndependentBuild()}
+    const skill={...readItem(newItem('skill','Step','Reaction')).entry,total:65,
+      tags:[tag('trigger.on-move'),tag('effect.move'),tag('range.self-only'),tag('unique.innate'),tag(rule)]}
+    record.sheet.skills=[child,skill]
+    record.play.independent=[{id:child.id,state:emptyEntityPlay(null)}]
+    const mark={skillId:skill.id,name:skill.name,status:'pending'}
+    record.play.root.improvement=[mark]
+    record.play=resolveCorePlay(record.play,record.sheet)
+    const {actor}=combatDoc(t,record)
+    const doc=actor.items[0]
+    Object.assign(globalThis.game,{settings:{get:()=> 'Guided'},combat:{id:'c',started:true,round:2,combatants:[]}})
+    globalThis.fromUuidSync=()=>null
+    const message={id:'m',flags:{mutts:{movement:{eventScope:'c/2'}}}}
+    const event={source:doc.uuid,recipients:[doc.uuid]}
+    const [offer]=reactionOptions(message,event,[{doc,token:doc.uuid,label:'Familiar'}])
+    assert.equal(offer.markOwner,actor)
+    assert.equal(offer.card.inspect('ordinary').profile.improvement,'Marked')
+    let writes=0
+    actor.update=async change=>{writes++;actor.system.portable=change['system.portable']}
+    for(const [status,expected] of [['pending','Marked'],['resolved','Resolved'],[null,'Unmarked']]){
+      const data=JSON.parse(actor.system.portable)
+      data.play.root.improvement=status?[{...mark,status}]:[]
+      actor.system.portable=JSON.stringify(data)
+      const result={...offer.inspect('ordinary').profile,critical:true}
+      assert.equal(result.improvement,expected)
+      await markCritical(offer.markOwner,result)
+      assert.equal(result.improvement,status?expected:'Marked')
+      assert.equal(writes,status?0:1)
+      assert.deepEqual(JSON.parse(actor.system.portable).play.root.improvement.map(m=>m.status),[status??'pending'])
+    }
+  }
+})

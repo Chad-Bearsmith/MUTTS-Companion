@@ -1,4 +1,4 @@
-import { activeFlaw, flawOptions, outcomeTrigger, queue, summonReceipt } from '@mutts/core/library/play-flaws'
+import { activeFlaw, flawOptions, outcomeTrigger, queue, summonIncrease } from '@mutts/core/library/play-flaws'
 export { flawOptions } from '@mutts/core/library/play-flaws'
 import { effectDisplayName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import type { CharacterSheet, Skill } from '@mutts/core/domain/sheet'
@@ -73,13 +73,6 @@ export function receiveCondition(sheet:CharacterSheet,state:EntityPlay,owner:str
   return effect.current ? {...next,effects:[...next.effects,effect]} : next
 }
 
-export function summonIncrease(sheet: CharacterSheet | undefined, tagId: string, amount: number) {
-  for (const flaw of sheet?.flaws ?? []) {
-    const tag = flaw.tags.find(t => t.id === tagId)
-    if (tag) return summonReceipt(tag.reference?.definitionId, amount)
-  }
-}
-
 // Compare committed receipts per combatant. Joining, reloading and opening a
 // different sheet must not replay history. Pending events have no receipt yet.
 export function freshFlawNotices(previous: readonly Character[], actors: readonly Character[], showOwner = true) {
@@ -91,9 +84,10 @@ export function freshFlawNotices(previous: readonly Character[], actors: readonl
     function collect(state: EntityPlay, before?: EntityPlay, owner?: string) {
       if (!state.flawEvents?.length || state.flawEvents === before?.flawEvents) return
       const seen = new Set(before?.flawEvents?.filter(e => e.receipt).map(e => e.id))
-      for (const {id, tag, receipt} of state.flawEvents) {
+      for (const event of state.flawEvents) {
+        const {id, receipt} = event
         if (!receipt || seen.has(id)) continue
-        const increase = summonIncrease(actor.sheet, tag, receipt.after - receipt.before)
+        const increase = summonIncrease(event, actor.sheet)
         lines.push([showOwner && actor.name, owner, receipt.name, increase ?? receipt.before+' → '+receipt.after].filter(Boolean).join(' · '))
       }
     }

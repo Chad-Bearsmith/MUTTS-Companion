@@ -28,7 +28,7 @@ const waiting = new WeakMap()
 export const waitingResponse = (message) => Boolean(waiting.get(message))
 const mode = () => globalThis.game.settings.get('mutts', 'reactionMode')
 
-function options(message, event, scene) {
+export function reactionOptions(message, event, scene) {
   // Table rolls have no tracker to collect a Pass. Never gate them on an
   // unattended response, or reopen a prior encounter's decisions.
   const flags=message.flags?.mutts
@@ -40,7 +40,7 @@ function options(message, event, scene) {
     if (environment || !doc.isOwner) continue
     const actor = doc.actor ?? doc
     const scope = currentScope(doc)
-    const { record, state } = scope
+    const { state } = scope
     if (state.recoveryLocked) continue
     const items = Array.from(actor.items ?? []).filter((i) => i.type === 'skill' && i.system.portable)
     const entries = items.map((i) => readItem(i).entry)
@@ -62,23 +62,28 @@ function options(message, event, scene) {
       const targeted = targetOffer(offer, facts.find(r => r.key === token), facts, event, tokens)
       if (!targeted) continue
       const targets = scene.filter(r => targeted.value.includes(r.token))
-      const card = entryCard(entry, entry.id, { sheet: record.sheet, state, editable: true })
+      const markOwner = children.includes(entry) ? doc : actor
+      // Only Improvement belongs to the owner of a shared Skill. All other
+      // play state, including effects and costs, belongs to the responder.
+      function reactionCard(skill, { record, state }) {
+        const play = markOwner === doc ? state : { ...state, improvement: record.play.root.improvement }
+        return entryCard(skill, skill.id, { sheet: record.sheet, state: play, editable: true })
+      }
+      const card = reactionCard(entry, scope)
       const funding = reactionFunding(doc, targeted.skill, scope)
       const unavailable = card.spent || status.expended || !funding
       const cost = funding?.value ?? 'Cost unavailable'
       const inspect = (...args) => {
         const latest =
-          doc.actor && children.includes(entry)
+          doc.actor && markOwner === doc
             ? readItem(doc).entry.entity?.skills
             : Array.from(actor.items)
                 .filter((i) => i.type === 'skill' && i.system.portable)
                 .map((i) => readItem(i).entry)
         const skill = latest.find((s) => s.id === entry.id)
-        if (!skill || !doc.isOwner) throw new Error('Reaction unavailable.')
-        const live = currentScope(doc)
-        return entryCard(skill, entry.id, { sheet: live.record.sheet, state: live.state, editable: true }).inspect(
-          ...args,
-        )
+        if (!skill || !doc.isOwner || (markOwner !== doc && !isSharedSkill(skill)))
+          throw new Error('Reaction unavailable.')
+        return reactionCard(skill, currentScope(doc)).inspect(...args)
       }
       result.push({
         actor,
@@ -95,7 +100,7 @@ function options(message, event, scene) {
         card,
         targets,
         inspect,
-        markOwner: children.includes(entry) ? doc : actor,
+        markOwner,
       })
     }
   }
@@ -156,7 +161,7 @@ async function localHold(message,seen=new Set()) {
   if (linkedRolls(message).some((l) => l.pending)) return true
   const scene = reactionScene()
   const event = await reactionEvent(message, scene)
-  if(event && required(options(message,event,scene)))return true
+  if(event && required(reactionOptions(message,event,scene)))return true
   for(const child of childRolls(message)){
     if(await localHold(child,seen))return true
   }
@@ -220,7 +225,7 @@ async function passFor(actors, message, key) {
     event = await reactionEvent(message, scene)
   if (!event || key !== message.id + '/' + (event.outcomes ? 'After Resolution' : 'Before Resolution'))
     throw new Error('Review the trigger again.')
-  const live = options(message, event, scene)
+  const live = reactionOptions(message, event, scene)
   for (const actor of actors) {
     const rows = live.filter((r) => r.actor === actor)
     if (!rows.length || rows.some((r) => r.automatic && !r.unavailable))
@@ -258,7 +263,7 @@ export function reactionControls(message) {
     const scene = reactionScene()
     const event = await reactionEvent(message, scene)
     if (current !== revision) return
-    const rows = event ? options(message, event, scene) : []
+    const rows = event ? reactionOptions(message, event, scene) : []
     const children=pendingChildren(message)
     let hold = required(rows) || !!children.length
     if(!hold && childRolls(message).length)hold=await localHold(message)
@@ -321,7 +326,7 @@ async function visibleOffers({id},{user}){
   const scene=reactionScene()
   const event=await reactionEvent(m,scene)
   if(!event)return []
-  const available=options(m,event,scene).filter(r=>!r.unavailable&&!r.automatic&&control(r))
+  const available=reactionOptions(m,event,scene).filter(r=>!r.unavailable&&!r.automatic&&control(r))
   return Promise.all(available.map(r=>offerId(m,r)))
 }
 export async function controlledResponses(message,rows){
@@ -356,7 +361,7 @@ async function sync(version){
   for(const [id,event] of events){
     const message=game.messages.get(id)
     if(!message)continue
-    const all=options(message,event,scene).filter(r=>!r.unavailable)
+    const all=reactionOptions(message,event,scene).filter(r=>!r.unavailable)
     const mandatory=all.some(r=>r.automatic)
     const rows=await controlledResponses(message,all.filter(r=>r.automatic===mandatory))
     if(version!==generation)return
@@ -528,11 +533,11 @@ export async function offerOccurrence(token, details, label, publish) {
   const event = await reactionEvent(probe, scene)
   // A player cannot inspect an enemy sheet. Publish the pending occurrence
   // for the GM even when this client has no eligible owned Skills.
-  if (globalThis.game.user.isGM && event && !options(probe, event, scene).length) {
+  if (globalThis.game.user.isGM && event && !reactionOptions(probe, event, scene).length) {
     if (!movement.effect) return
     const after = [true, false].some((success) => {
       const r = event.recipients
-      return options(probe, { ...event, outcomes: { success: success ? r : [], failure: success ? [] : r } }, scene)
+      return reactionOptions(probe, { ...event, outcomes: { success: success ? r : [], failure: success ? [] : r } }, scene)
         .length
     })
     if (!after) return
