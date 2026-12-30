@@ -123,7 +123,7 @@ export function itemSummary(entry: BuildEntry) {
 
 export function itemWarnings(entry: BuildEntry, skills: Skill[], subordinate = false): string[] {
   const skill = isSkillEntry(entry)
-  const warnings = skill ? skillWarnings(coreReference, entry, subordinate) : flawWarnings(coreReference, entry, skills)
+  const warnings = skill ? skillWarnings(coreReference, entry, subordinate) : flawWarnings(coreReference, entry, skills, subordinate)
   const cost = skill ? skillCost(coreReference, entry) : flawCost(coreReference, entry)
   if (cost.approvalNeeded || cost.lines.some(line => line.needsCreditApproval)) warnings.unshift('Cost needs approval.')
   for (const tag of skill || !entry.bane ? entry.tags : [...entry.tags, entry.bane]) {

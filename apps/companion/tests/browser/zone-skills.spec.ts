@@ -234,6 +234,8 @@ test('Detached Summons · choose Move or Redeploy on a phone and preview paid St
   const record=example()
   record.sheet.stamina.total=50
   record.sheet.health.total=50
+  record.sheet.flaws=[{id:crypto.randomUUID(),name:'Prism Debt',description:'Light scatters.',flawPoints:null,magnitude:0,
+    bane:tag('flaw-bane.hinder-initiative'),tags:[tag('flaw.n-when-summon-x',{X:'Prism',N:'7'}),tag('flaw.n-while-summon-x',{X:'Prism',N:'5'})]}]
   record.sheet.skills=['Prism','Wisp'].map((name,i)=>({id:crypto.randomUUID(),name,description:'',function:'Independent',total:20,buildPoints:null,
     tags:[tag('independent.summon'),tag('independent.detached'),...(i?[]:[tag('independent.stationary'),tag('independent.x-summon',{X:'Draining 5'})])],entity:emptyIndependentBuild()}))
   const button=(name:string)=>page.getByRole('button',{name,exact:true})
@@ -254,11 +256,13 @@ test('Detached Summons · choose Move or Redeploy on a phone and preview paid St
   await button('Add Action Points').click()
   await button('Summon Prism').click()
   await button('Destination 1').click()
+  await expect(page.getByRole('dialog').getByText(/^Prism Debt/)).toHaveText(['Prism Debt · 0 → 12'])
   await button('Summon').click()
   await button('Prism, ally, Zone 1').click()
   await button('Destination 5').click()
   await expect(button('Move')).toHaveCount(0)
   await expect(page.getByRole('dialog')).toContainText('Damage Value 5 → 10')
+  await expect(page.getByRole('dialog').getByText(/^Prism Debt/)).toHaveText(['Prism Debt · 12 → 19'])
   await page.getByRole('dialog').getByText('Cancel',{exact:true}).click()
   await button('Prism, ally, Zone 1').click()
   await button('Destination 5').click()
@@ -270,4 +274,11 @@ test('Detached Summons · choose Move or Redeploy on a phone and preview paid St
   await button('Redeploy Summon').click()
   await button('Redeploy').click()
   await expect(button('Wisp, ally, Zone 3')).toBeVisible()
+  await page.getByRole('article',{name:'Mara',exact:true}).getByRole('link').click()
+  await page.getByRole('link',{name:'Flaws',exact:true}).click()
+  await page.locator('.entry-title').filter({hasText:'Prism Debt'}).click()
+  const modifiers=page.locator('.skill-modifiers:visible')
+  await expect(modifiers.locator('p')).toHaveText(['Base 0','Accumulated +14','Deployed Summons +5','Adjusted 19'])
+  expect(await modifiers.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true)
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 })

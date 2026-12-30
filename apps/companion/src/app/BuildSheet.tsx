@@ -396,8 +396,8 @@ function SkillFields({ editRow, standalone, skill, sheet, focused, functions, su
   )
 }
 
-function FlawFields({ editRow, standalone, flaw, sheet, focused, onChange, onRemove, draftEvents, entryFields, nativeFields, summary }: {
-  editRow:(id:string)=>void; standalone?: boolean; focused: boolean; flaw: Flaw; sheet: CharacterSheet; onChange: Change<Flaw>; onRemove: () => void; draftEvents: DraftEvents; entryFields?: ReactNode; nativeFields?: NativeFieldSetting[]; summary?: SummaryFields
+function FlawFields({ editRow, subordinate, standalone, flaw, sheet, focused, onChange, onRemove, draftEvents, entryFields, nativeFields, summary }: {
+  editRow:(id:string)=>void; standalone?: boolean; subordinate: boolean; focused: boolean; flaw: Flaw; sheet: CharacterSheet; onChange: Change<Flaw>; onRemove: () => void; draftEvents: DraftEvents; entryFields?: ReactNode; nativeFields?: NativeFieldSetting[]; summary?: SummaryFields
 }) {
   const [showCost,setShowCost]=useState(false)
   const Container = focused ? 'section' : 'details'
@@ -416,7 +416,7 @@ function FlawFields({ editRow, standalone, flaw, sheet, focused, onChange, onRem
     </label>,
     tags: (label) => <>
       {label && <h3>{label}</h3>}
-      <TagList tags={flaw.bane?[...flaw.tags,flaw.bane]:flaw.tags} categories={['Flaw','Bane']} flaw onChange={entries=>{
+      <TagList tags={flaw.bane?[...flaw.tags,flaw.bane]:flaw.tags} categories={['Flaw','Bane']} flaw subordinate={subordinate} onChange={entries=>{
         const bane=entries.filter(tag=>tag.category==='Bane').at(-1)??null
         onChange({...flaw,bane,tags:entries.filter(tag=>tag.category!=='Bane')})
       }}/>
@@ -425,7 +425,7 @@ function FlawFields({ editRow, standalone, flaw, sheet, focused, onChange, onRem
   views['tags-divider'] = views['review-divider'] = views['remove-divider'] = () => <hr className="sheet-divider" />
   views.review = () => <>
     <BuildCostPreview open={showCost} cost={cost} tags={flaw.bane ? [...tags, flaw.bane] : tags} />
-    <BuildWarnings warnings={flawWarnings(coreReference, flaw, sheet.skills)} />
+    <BuildWarnings warnings={flawWarnings(coreReference, flaw, sheet.skills, subordinate)} />
   </>
   return (
     <div className="build-entry"><Container id={"build-flaw-" + flaw.id} className="sheet-item ledger-entry flaw-editor" {...draftEvents}>
@@ -686,7 +686,7 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
 
     const originalIndependent = original.skills.find(skill => skill.id === independentId && skill.function === 'Independent')
     const previousBuild = originalIndependent?.function === 'Independent' ? originalIndependent.entity : original
-    const duplicate = newDuplicateTag(skills, previousBuild?.skills ?? []) ?? newDuplicateTag(flaws, previousBuild?.flaws ?? [])
+    const duplicate = newDuplicateTag(skills, previousBuild?.skills ?? []) ?? newDuplicateTag(flaws, previousBuild?.flaws ?? [], skills)
     if (duplicate) {
       setError(duplicate)
       return false
@@ -866,7 +866,7 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
             const entries = [...copy.skills,...copy.flaws]
             for (const entry of entries) {
               const entity = 'function' in entry && entry.function === 'Independent' ? entry.entity : undefined
-              const duplicate = newDuplicateTag([entry, ...entity?.skills ?? [], ...entity?.flaws ?? []], [])
+              const duplicate = newDuplicateTag([entry, ...entity?.skills ?? [], ...entity?.flaws ?? []], [], [...skills, ...copy.skills])
               if (duplicate) throw new Error(duplicate)
             }
             for (const entry of copy[kind]) if (listKey) entry.layoutList = listKey
@@ -913,7 +913,7 @@ export function BuildSheet({ independentEditor, entryActions, libraryEntry, char
       {ledgerHead(title, headingId, 'flaws', listKey)}
       {fields}
       {names.sort((focusedKind ? flaws.filter(entry => entry.id === entryId) : visibleFlaws).filter(contains)).map((flaw) => (
-        <FlawFields standalone={libraryEntry && !entity} key={flaw.id} flaw={flaw} sheet={sheet} focused={Boolean(focusedKind)} editRow={editRow} draftEvents={names.events(flaw)}
+        <FlawFields subordinate={!!entity} standalone={libraryEntry && !entity} key={flaw.id} flaw={flaw} sheet={sheet} focused={Boolean(focusedKind)} editRow={editRow} draftEvents={names.events(flaw)}
           onChange={(value) => updateFlaws(updateEntry(flaws, value))}
           onRemove={() => {
             focusAfterRemoval(names.sort(visibleFlaws.filter(contains)), flaw.id, 'flaw', headingId)

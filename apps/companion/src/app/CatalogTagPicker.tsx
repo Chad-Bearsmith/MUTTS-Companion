@@ -1,4 +1,4 @@
-import { summonConflict } from '@mutts/core/library/summon-flaws'
+import { inheritanceTag, summonConflict } from '@mutts/core/library/summon-flaws'
 import { SheetIcon } from './SheetIcon'
 import { TagLibrariesContext } from './TagLibraries'
 import { useContext, useEffect, useId, useRef, useState } from 'react'
@@ -45,7 +45,7 @@ export function CatalogTagPicker({
     }
   }, [open])
 
-  const eligible = coreTags.filter((tag) => canUseTagDefinition(tag, categories, functionTag) &&
+  const eligible = coreTags.filter((tag) => !(subordinate && inheritanceTag(tag.id)) && canUseTagDefinition(tag, categories, functionTag) &&
     (!functionTag || buildTagChoice(tag, functionTag, existingTags, subordinate)))
   const availableCategories = categories.filter((item) => eligible.some((tag) => tag.category === item))
   const activeCategory = availableCategories.find((item) => item === category) ?? ''

@@ -1,9 +1,9 @@
-import { flawOptions, queue } from '@mutts/core/library/play-flaws'
+import { activeFlaw, flawOptions, outcomeTrigger, queue } from '@mutts/core/library/play-flaws'
 export { flawOptions } from '@mutts/core/library/play-flaws'
 import { effectDisplayName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import type { CharacterSheet, Skill } from '@mutts/core/domain/sheet'
 import type { Effect, EntityPlay, PaidSkillUse } from '@mutts/core/domain/play'
-import { matchesIncoming, matchesUse, whenCategories } from '@mutts/core/library/flaw-events'
+import { canMatchWhen, matchesIncoming, matchesUse, whenCategories } from '@mutts/core/library/flaw-events'
 import { referencedTags } from '@mutts/core/library/skill-totals'
 
 export function useFlaws(sheet:CharacterSheet, state:EntityPlay, owner:string|undefined,
@@ -12,7 +12,8 @@ export function useFlaws(sheet:CharacterSheet, state:EntityPlay, owner:string|un
   const flawTags=typeof skill==='string'?[]:referencedTags(skill.tags)
     .filter(t=>whenCategories.includes(t.category??'')).map(t=>({kind:t.category!,name:tagDisplayName(t)}))
   const roll={skillName,skillId:typeof skill==='string'?skill.toLowerCase():skill.id,flawTags,summoned:outcome==='summon'}
-  for(const row of flawOptions(sheet,state,owner)){
+  for(const row of flawOptions(sheet,state,owner,!waitFor)){
+    if(waitFor && (!canMatchWhen(row.tag,sheet.skills) || (!outcomeTrigger(row.rule) && !activeFlaw(row.bane))))continue
     const matches=(result?:string)=>matchesUse(row.rule,row.x,roll,result,row.tag.whenTarget)
     if(matches())state=queue(state,row,skillName,crypto.randomUUID())
     else if(waitFor ? matches('success') || matches('failure')

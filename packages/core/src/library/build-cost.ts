@@ -25,6 +25,7 @@ export interface CostBreakdown {
   skillTotal?: number
   staticMagnitude?: number
   remainder?: number
+  invalidAllocation?: boolean
   approvalNeeded?: boolean
 }
 
@@ -325,8 +326,8 @@ export function flawCost(pack: ReferencePack, flaw: Flaw, installed: readonly Co
   const definitions = flaw.tags.map((tag) => findLinkedTag(pack, tag)?.id)
   const growing = flaw.tags.filter((_, index) => temporarySummon(definitions[index]) || /^flaw\.n-(on|when)-/.test(definitions[index] ?? ''))
   const minimum = growing.length ? 0 : 5
-  if (remaining < minimum * 5) return { ...cost, message: `At least ${minimum * 5} Flaw Points must remain to buy Static Magnitude ${minimum}.` }
-  if (remaining % 5 !== 0) return { ...cost, message: 'Allocate the remaining Flaw Points in groups of 5 to buy Static Magnitude.' }
+  if (remaining < minimum * 5) return { ...cost, invalidAllocation: true, message: remaining < 0 ? `Allocate ${-remaining} more Flaw Points to cover the Tags.` : `At least ${minimum * 5} Flaw Points must remain to buy Static Magnitude ${minimum}.` }
+  if (remaining % 5 !== 0) return { ...cost, invalidAllocation: true, message: 'Allocate the remaining Flaw Points in groups of 5 to buy Static Magnitude.' }
   const staticMagnitude = remaining / 5
 
   // Flaw Tags → Permanent and designer decision R22. Unclear Bane cases remain flagged under R26.
@@ -337,15 +338,14 @@ export function flawCost(pack: ReferencePack, flaw: Flaw, installed: readonly Co
     }
     const usesBaneCost = id === 'bane.compel-x' || id.startsWith('bane.misfortune') || id === 'flaw-bane.misfortune-x'
     if (usesBaneCost && staticMagnitude !== bane.amount) {
-      return { ...cost, message: `This Permanent Bane requires Static Magnitude ${bane.amount}.` }
+      return { ...cost, invalidAllocation: true, message: `This Permanent Bane requires Static Magnitude ${bane.amount}.` }
     }
   }
 
   const message = growing.length && staticMagnitude < 5 && !growing.some((tag) => Number(tagVariableValue(tag, 'N')) >= 5)
     ? 'Either Static Magnitude or a growth Tag’s N must reach 5 to earn Flaw Points.'
-    : definitions.some((id) => id === 'flaw.inherited' || id === 'flaw.inherited-only')
-      ? 'Review the Independent Skills requirement.' : undefined
-  return { ...cost, staticMagnitude, result: `Calculated Static Magnitude ${staticMagnitude}`, message }
+    : undefined
+  return { ...cost, ...(message && { invalidAllocation: true }), staticMagnitude, result: `Calculated Static Magnitude ${staticMagnitude}`, message }
 }
 
 export function flawStaticMagnitude(flaw: Flaw, cost: CostBreakdown) {

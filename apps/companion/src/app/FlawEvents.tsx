@@ -1,4 +1,5 @@
-import { useContext, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { playNotice } from './PlayNotice'
 import type { CharacterSheet } from '@mutts/core/domain/sheet'
 import { editEntity, type EntityPlay } from '@mutts/core/domain/play'
 import { decideFlaw, flawOptions, type FlawDecision } from '../library/flaw-events'
@@ -13,8 +14,16 @@ export function FlawEvents({sheet,state,id,owner,revision,onChange,manual}:{
   const [choice,select]=useState('')
   const [busy,setBusy]=useState(false)
   const [message,notify]=useState('')
-  const options=flawOptions(sheet,state,owner)
+  const options=manual ? flawOptions(sheet,state,owner) : []
   const receipts=state.flawEvents?.filter(e=>e.receipt)??[]
+  const previous=useRef(state.flawEvents)
+  useEffect(()=>{
+    const seen=new Set(previous.current?.filter(e=>e.receipt).map(e=>e.id))
+    previous.current=state.flawEvents
+    const fresh=state.flawEvents?.flatMap(({id,receipt})=>receipt && !seen.has(id)
+      ? [receipt.name+' · '+receipt.before+' → '+receipt.after] : []) ?? []
+    if(fresh.length)playNotice(...fresh)
+  },[state.flawEvents])
   const selected=options.find(r=>r.tag.id===choice)??options[0]
 
   async function decide(decision:FlawDecision) {
@@ -28,14 +37,15 @@ export function FlawEvents({sheet,state,id,owner,revision,onChange,manual}:{
     } catch(e){notify(e instanceof Error?e.message:'Review the current Flaw.')}
     finally{setBusy(false)}
   }
-  if(!receipts.length && !(manual && selected) && !message)return null
+  if(!manual || (!receipts.length && !selected && !message))return null
   return <section className="sheet-fields flaw-events" aria-label="Flaw Events">
-    {!!receipts.length && <strong>Flaw Events</strong>}
+    {!!receipts.length && <details key="history"><summary>Flaw Events</summary>
     {receipts.map(({id,source,trigger,receipt})=>receipt && <details key={id}>
       <summary>{receipt.name} · {source} · +{receipt.after-receipt.before}</summary>
       <small>{trigger} · Static Magnitude {receipt.before} → {receipt.after}</small>
     </details>)}
-    {manual && selected && <details>
+    </details>}
+    {selected && <details key="declare">
       <summary>Declare a Flaw Event</summary>
       <label>Qualifying Event<select value={selected.tag.id} onChange={e=>select(e.target.value)}>
         {options.map(row=><option key={row.tag.id} value={row.tag.id}>{row.flaw.name} · {row.trigger} (+{row.n})</option>)}

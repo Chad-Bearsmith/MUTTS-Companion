@@ -1,4 +1,4 @@
-import { summonBinding, summonConflict } from '@mutts/core/library/summon-flaws'
+import { inheritanceTag, summonBinding, summonConflict } from '@mutts/core/library/summon-flaws'
 import {whenBinding,whenChoices,whenHelp,whenIssue,whenValue,selectWhen} from '@mutts/core/library/flaw-events'
 import { canApproveTagCost, editableTagCost, tagNeedsValue, referencesChild } from '@mutts/core/library/build-cost'
 import {buildTagChoice} from '@mutts/core/library/build-tag-choices'
@@ -289,7 +289,7 @@ export function tagEditor(panel,entry,refresh,bindings,ui,editable,subordinate=f
   }
   function library(){
     pickerHeader.append(button('Close Tag Selection',()=>switchTo('tags')))
-    const available=catalog.filter(({def})=>!entry.function || buildTagChoice(def,entry.function,entry.tags,subordinate))
+    const available=catalog.filter(({def})=>entry.function ? buildTagChoice(def,entry.function,entry.tags,subordinate) : !subordinate || !inheritanceTag(def.id))
     const availableCategories=categories.filter(category=>available.some(({def})=>def.category===category))
     const filters=el('div');filters.className='builder-filters'
     const search=field(filters,'Search Tags',ui.search??'','search')

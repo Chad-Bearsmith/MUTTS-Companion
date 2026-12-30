@@ -1,3 +1,4 @@
+import { inheritedFlaw, ownerFlaw } from '@mutts/core/library/summon-flaws'
 import { disablePools } from '@mutts/core/library/skill-payment'
 import { spendDisable } from '../library/removal'
 import {FlawEvents} from './FlawEvents'
@@ -143,11 +144,18 @@ function ContextualTotal({ skill, base, state, label = 'Modifier context' }: { s
   </div>
 }
 
-function SkillDetails({ skill, values, modifiers, total, settings }: {
+function ModifierLine({base, adjusted, children}: {base: number | null; adjusted: number | null; children: ReactNode}) {
+  return <div className="skill-fact-line skill-modifiers">
+    <p>Base <strong>{base ?? '—'}</strong></p>
+    {children}
+    <p>Adjusted <strong>{adjusted ?? '—'}</strong></p>
+  </div>
+}
+
+function SkillDetails({ skill, values, modifiers, settings }: {
   skill: Skill
   values: ReturnType<typeof skillBase>
   modifiers: ModifiedTotal
-  total: string
   settings?: NativeFieldSetting[]
 }) {
   return <div className="skill-facts">
@@ -155,15 +163,17 @@ function SkillDetails({ skill, values, modifiers, total, settings }: {
       bp: (label) => <p>{label ?? 'Build Points'} <strong>{skill.buildPoints ?? '—'}</strong></p>,
       magnitude: (label) => skill.function === 'Passive' && <p>{label ?? 'Static Magnitude'} <strong>{values.magnitude ?? '—'}</strong></p>,
       remainder: (label) => skill.function === 'Passive' && <p>{label ?? 'Remainder BP'} <strong>{values.remainder ?? '—'}</strong></p>,
-      total: (label) => skill.function !== 'Passive' && <div className="skill-total-breakdown">
-        <p>{label ?? (skill.function === 'Independent' ? 'Health' : 'Skill Total')} <strong>{total}</strong></p>
-        <ModifierNotes value={modifiers} />
-      </div>,
+      total: (label) => skill.function !== 'Passive' && <p>{label ?? (skill.function === 'Independent' ? 'Health' : 'Skill Total')} <strong>{modifiers.total ?? '—'}</strong></p>,
       description: (label) => skill.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{skill.description}</p></>,
     }} defaults={(draw) => <>
       {draw('description')}
       <div className="skill-fact-line">{draw('bp')}{draw('magnitude')}{draw('remainder')}{draw('total')}</div>
     </>} />
+    {!!modifiers.modifiers.length && <ModifierLine base={values.total} adjusted={modifiers.total}>
+      {modifiers.modifiers.map(({name, amount, sources, additive}, index) => <p key={index}>
+        {name}{sources.length > 0 && ' (' + sources.join(', ') + ')'}{additive && ' · Additional'} <strong>{amount > 0 ? '+' : '−'}{Math.abs(amount)}</strong>
+      </p>)}
+    </ModifierLine>}
   </div>
 }
 
@@ -200,7 +210,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
   const enemy = isEnemy(sheet.sheetType)
   const showWealth = !independent && !enemy
   const entity = independent ? independent.entity ?? emptyIndependentBuild() : undefined
-  const { flaws } = entity ?? sheet
+  const flaws = entity ? [...entity.flaws, ...sheet.flaws.filter(inheritedFlaw)] : sheet.flaws.filter(ownerFlaw)
   const playable = availableSkills(sheet.skills, independent)
   const conditionSummaries = new Map<string, string>()
   const play = resolveCorePlay(character.play ?? emptyPlay(), sheet, { owner: independent?.id, entries: conditionSummaries })
@@ -328,10 +338,9 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
                 const identity = { id: skill.function === 'Independent' ? 'health' : skill.id, tags, function: skill.function, universal: skill.function === 'Independent' }
                 const value = skill.function === 'Passive' ? { total: null, modifiers: [] } :
                   modifiedTotal(rules.total, identity, scope.effects, conditionCatalogKey)
-                const shown = values.total === rules.total ? value.total : modifiedTotal(values.total, identity, scope.effects, conditionCatalogKey).total
+                const displayed = values.total === rules.total ? value : modifiedTotal(values.total, identity, scope.effects, conditionCatalogKey)
+                const shown = displayed.total
                 const total = displayedTotal(values.total, shown)
-                const detailTotal = values.total !== null && shown !== null && values.total !== shown
-                  ? `Base ${values.total} · Current ${shown}` : total
                 const parentOwned = independent && sheet.skills.includes(skill)
                 const transferable=!lost.has(skill.id)&&!parentOwned && transfer && tags.some(t=>findLinkedTag(coreReference,t)?.id==='reward-unique.transferable')
                 const editorPath = parentOwned ? path?.split('/independent/')[0] : path
@@ -357,7 +366,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
                         {transferable && <ActionButton icon="Transfer" label="Transfer Skill" onClick={()=>setMoving(skill)}/>}
                         {path && !temporary && <a className="secondary-button skill-edit icon-action" aria-label={'Edit Skill · ' + skill.name} title={'Edit Skill · ' + skill.name} href={editorPath + '/build/' + skill.id}><SheetIcon name="Build" /></a>}
                       </div>
-                      <SkillDetails skill={skill} values={values} modifiers={value} total={detailTotal} settings={nativeFields} />
+                      <SkillDetails skill={skill} values={values} modifiers={displayed} settings={nativeFields} />
                       {activationDetail(skill.id)}
                       {trackerFields && <div className="skill-quick-counters">{trackerFields}</div>}
                       <UseReceipt skill={skill} state={state} use={state.skillUses?.find(item=>item.id===skill.id)}/>
@@ -390,30 +399,31 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
           const growth = state.trackers.find(t=>t.id===flaw.id && t.skillId===flaw.id)?.count??0
           const source = state.effects.find(e=>e.automatic && e.id==='auto:'+flaw.id+'/'+flaw.bane?.id)
           const magnitude = baseMagnitude===null?null:baseMagnitude+growth+(source?.summonBonus??0)
+          const editPath = independent && sheet.flaws.includes(flaw) ? path?.split('/independent/')[0] : path
           const allTags = flaw.bane ? [...tags, flaw.bane] : tags
           return (
             <PlayEntryCard key={flaw.id} entry={flaw} tags={allTags} condition={condition} stat={magnitude} statLabel="Static Mag."
               label={flawLabel(flaw, tags, magnitude, summaryFields?.(flaw.id))}>
               {path && !temporary && <div className="skill-use-tools">
-                <a className="secondary-button skill-edit icon-action" aria-label={'Edit Flaw · ' + flaw.name} title={'Edit Flaw · ' + flaw.name} href={path + '/build/' + flaw.id}><SheetIcon name="Build" /></a>
+                <a className="secondary-button skill-edit icon-action" aria-label={'Edit Flaw · ' + flaw.name} title={'Edit Flaw · ' + flaw.name} href={editPath + '/build/' + flaw.id}><SheetIcon name="Build" /></a>
               </div>}
               <div className="skill-facts">
-                {source && tags.some(t=>t.reference?.definitionId.startsWith('flaw.n-')) && <>
-                  <p>Purchased Static Magnitude <strong>{baseMagnitude ?? '—'}</strong></p>
-                  <p>Accumulated <strong>+{growth}</strong></p>
-                  <p>Deployed Summons <strong>+{source.summonBonus??0}</strong></p>
-                  <p>Current Magnitude <strong>{source.current}</strong></p>
-                </>}
                 <NativeFields section="flaws" entryId={flaw.id} mode="play" settings={nativeFields} views={{
                   points: (label) => <p>{label ?? 'Flaw Points'} <strong>{flaw.flawPoints ?? '—'}</strong></p>,
                   magnitude: (label) => <p>{label ?? 'Static Magnitude'} <strong>{magnitude ?? '—'}</strong></p>,
                   description: (label) => flaw.description && <>{label && <h3>{label}</h3>}<p className="sheet-description">{flaw.description}</p></>,
                   tags: () => !flaw.bane && <p>No Bane Tag entered.</p>,
                 }} defaults={(draw) => <>
-                  {draw('description')}<div className="skill-fact-line">{draw('points')}{draw('magnitude')}</div>
+                  {draw('description')}<div className="skill-fact-line">{draw('points')}{draw('magnitude')}
+                    {source && source.current !== magnitude && <p>Current Magnitude <strong>{source.current}</strong></p>}
+                  </div>
                   {magnitude !== null && cost.staticMagnitude === undefined && <p className="sheet-note">Showing the saved Static Magnitude while the cost needs review.</p>}
                   {draw('tags')}
                 </>} />
+                {(growth > 0 || !!source?.summonBonus) && <ModifierLine base={baseMagnitude} adjusted={magnitude}>
+                  {growth > 0 && <p>Accumulated <strong>+{growth}</strong></p>}
+                  {!!source?.summonBonus && <p>Deployed Summons <strong>+{source.summonBonus}</strong></p>}
+                </ModifierLine>}
               </div>
               {entryFields(flaw.id)}
             </PlayEntryCard>

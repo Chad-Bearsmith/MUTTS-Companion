@@ -1,8 +1,7 @@
 import { useState, useContext } from 'react'
 import { entityPlay } from '@mutts/core/domain/play'
 import { combatZones as zones, independentRules, summonPlan } from '@mutts/core/library/combat-zones'
-import { matchesUse } from '@mutts/core/library/flaw-events'
-import { flawOptions } from '../library/flaw-events'
+import { summonFlawChanges } from '@mutts/core/library/play-flaws'
 import { SheetDialog } from './SheetDialog'
 import { SheetIcon } from './SheetIcon'
 import { SheetThumbnail } from './SheetThumbnail'
@@ -172,8 +171,7 @@ function MovePrompt({
   } catch (e) {
     problem = (e as Error).message
   }
-  const flaws = payment && independent ? flawOptions(actor.sheet!,actor.play!.root)
-    .filter(row => matchesUse(row.rule,row.x,{summoned:true,skillName:independent.name,skillId:independent.id},undefined,row.tag.whenTarget)) : []
+  const flaws = payment && independent ? summonFlawChanges(actor.sheet!,actor.play!.root,independent) : []
   async function commit(remove = false) {
     if (!send || !ready) return
     try {
@@ -213,7 +211,7 @@ function MovePrompt({
             <b>{payment.restrictions.join(' · ') || 'Free Action'}</b>
             {payment.costs.map((text,i) => <span key={i}>{text}</span>)}
             {rules.revive && <span>Revive · Damage {entityPlay(actor.play!, owner).damage} → 0</span>}
-            {flaws.map(row => <span key={row.tag.id}>{row.flaw.name} · {row.trigger} (+{row.n})</span>)}
+            {flaws.map(row => <span key={row.id}>{row.name} · {row.before} → {row.after}</span>)}
           </div>
         )}
         {plan && (

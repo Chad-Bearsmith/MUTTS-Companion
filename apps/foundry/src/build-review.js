@@ -1,4 +1,4 @@
-import { summonBinding } from '@mutts/core/library/summon-flaws'
+import { summonBinding, summonChoice } from '@mutts/core/library/summon-flaws'
 import {bareName,tagDisplayName} from '@mutts/core/domain/bound-name'
 import {findLinkedTag,hasTagBinding} from '@mutts/core/library/reference'
 
@@ -52,7 +52,7 @@ export function repeatBinding(definition){
   return definition.parameters.find(parameter=>parameter.name==='X' || parameter.name==='Z')?.name
 }
 
-function validateTagCopies(pack,entry,original){
+function validateTagCopies(pack,entry,original,skills){
   function groups(tags){
     const byDefinition=new Map()
     for(const tag of tags){
@@ -61,7 +61,7 @@ function validateTagCopies(pack,entry,original){
       const parameter=repeatBinding(def)
       const value=parameter==='X' && tag.nestedTag ? tagDisplayName(tag.nestedTag) :
         tag.variables.find(v=>v.name===parameter)?.value ?? ''
-      const binding=summonBinding(def.id) && tag.whenTarget?.id || bareName(value).toLowerCase()
+      const binding=summonBinding(def.id) ? summonChoice(tag,skills) : bareName(value).toLowerCase()
       const copies=byDefinition.get(def.id)??new Map()
       copies.set(tag.id,binding)
       byDefinition.set(def.id,copies)
@@ -86,7 +86,7 @@ function validateTagCopies(pack,entry,original){
 
 // Check changed inputs in the entire draft, including collapsed rows and subordinate editors.
 // An untouched legacy value or an intentionally unfinished (empty) binding may round-trip.
-export function validateBuildTags(pack,base,entry) {
+export function validateBuildTags(pack,base,entry,skills=[]) {
   function checkTag(tag,old,owner) {
     const def=findLinkedTag(pack,tag)
     for(const param of def?.parameters??[]){
@@ -101,7 +101,7 @@ export function validateBuildTags(pack,base,entry) {
     if(tag.nestedTag)checkTag(tag.nestedTag,old?.nestedTag?.id===tag.nestedTag.id?old.nestedTag:undefined,owner)
   }
   function check(current,old){
-    validateTagCopies(pack,current,old)
+    validateTagCopies(pack,current,old,skills)
     for(const tag of current.tags)checkTag(tag,old?.tags.find(t=>t.id===tag.id),current.name)
     if(current.bane)checkTag(current.bane,old?.bane?.id===current.bane.id?old.bane:undefined,current.name)
     for(const list of ['skills','flaws'])for(const child of current.entity?.[list]??[]){

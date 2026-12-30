@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {tagSnapshot} from '@mutts/core/library/reference'
+import {newActor,itemSource,reference} from '../src/exchange.ts'
+import {actorView} from '../src/sheet-model.js'
+import {validateBuildTags} from '../src/build-review.js'
+import {flawResolutionComplete} from '../src/flaw-cards.js'
+import {skillOutcome} from '../src/flaw-triggers.js'
+import {snapshotUses,matchingFlawEvents} from '../src/flaw-events.js'
+
+function tag(id,variables={}){
+  const def=reference.tags.find(t=>t.id===id)
+  return {id:globalThis.crypto.randomUUID(),label:def.label,category:def.category,creditConfirmed:true,
+    variables:Object.entries(variables).map(([name,value])=>({name,value:String(value)})),
+    reference:{packId:reference.manifest.id,contentVersion:reference.manifest.contentVersion,rulesRevision:reference.manifest.rulesRevision,
+      definitionId:id,snapshot:tagSnapshot(def,'MUTTS')}}
+}
+
+function keeper(t) {
+  const actor=newActor('character','Keeper')
+  const flags={}
+  Object.assign(actor,{documentName:'Actor',uuid:'Actor.Keeper',isOwner:true,
+    getFlag:(_,name)=>flags[name],
+    async setFlag(_,key,value){
+      const [name,id]=key.split('.')
+      ;(flags[name]??={})[id]=value
+    }})
+  const old={game:globalThis.game,fromUuidSync:globalThis.fromUuidSync}
+  t.after(()=>Object.assign(globalThis,old))
+  globalThis.game={actors:[],combats:[],combat:null}
+  globalThis.fromUuidSync=id=>id===actor.uuid?actor:null
+  function add(name,tags,skill=false){
+    const entry={name,id:globalThis.crypto.randomUUID(),description:'',tags,...(skill?
+      {function:'Action',total:60,buildPoints:null}:
+      {flawPoints:null,magnitude:0,bane:tag('flaw-bane.hinder-initiative')})}
+    actor.items.push({...itemSource(entry,1),id:'test'+actor.items.length,actor})
+    return entry
+  }
+  return {actor,add}
+}
+
+// SRD, Independent Skills · the owner's investment stays editable in Build.
+test('Only variants are absent from owner play lists and counts',t=>{
+  const {actor,add}=keeper(t)
+  add('Relay',[tag('unique.shared-only')],true)
+  add('Light',[tag('unique.shared')],true)
+  add('Debt',[tag('flaw.inherited-only')])
+  add('Burden',[tag('flaw.inherited')])
+  const view=actorView(actor,true)
+  assert.equal(view.cards.length,4)
+  assert.deepEqual(view.lists.flatMap(l=>l.groups.flatMap(g=>g.entries.map(c=>c.entry.name))),['Light','Burden'])
+})
+
+test('Build checks a typed Summon against the actual bound Skill',t=>{
+  const {add}=keeper(t)
+  const skills=[{name:'Prism',id:globalThis.crypto.randomUUID(),function:'Independent',tags:[tag('independent.summon')]}]
+  const debt=add('Debt',[tag('flaw.n-while-summon-x',{N:5,X:'Prism'}),tag('flaw.n-while-summon-x',{N:7,X:'Prism'})])
+  debt.tags[0].whenTarget={kind:'Skill',id:skills[0].id}
+  assert.throws(()=>validateBuildTags(reference,{...debt,tags:[]},debt,skills),/requires a distinct X binding/)
+})
+
+// SRD, [Delay] and conditional [N When] Tags.
+test('Use and outcome Flaws check [If Wounded] at separate times and do not backfill',async t=>{
+  const {actor,add}=keeper(t)
+  add('Debt',[tag('flaw.if-wounded'),tag('flaw.n-when-x',{X:'Health',N:5}),tag('flaw.n-when-success',{N:10})])
+  function damage(n){
+    const stored=JSON.parse(actor.system.portable)
+    stored.play.root.damage=n
+    actor.system.portable=JSON.stringify(stored)
+  }
+  for(const initial of [0,2]){
+    damage(initial)
+    const message={id:'card'+initial}
+    const roll={roller:actor.uuid,skillName:'Health',skillId:'health',degrees:5,effects:[],delay:{released:false}}
+    roll.flawUses=await snapshotUses(actor,roll)
+    const matches=async()=> (await matchingFlawEvents(message,roll,[],true)).map(r=>r.option.n)
+    assert.deepEqual(await matches(),initial?[5]:[])
+    damage(initial?0:2)
+    roll.delay.released=true
+    assert.deepEqual(await matches(),initial?[5]:[10])
+    if(initial){
+      damage(initial)
+      assert.deepEqual(await matches(),[5])
+    }
+  }
+})
+
+// SRD, [Multiremoval] and Environmental Zones.
+test('Outcome waits for all locked picks across reload, in either order, and ignores inapplicable Zone effects',()=>{
+  const picks=['1111111111111111','2222222222222222']
+  for(const order of [picks,[...picks].reverse()]){
+    const roll={effects:[{action:'remove'},{action:'damage'}],environmentTargets:['zone'],removals:{zone:{0:picks}}}
+    const flags={selectedRecipients:{zone:true,hero:true},history:{}}
+    const add=(id,key,effectOutcome='success')=>{flags.history[key]={key:'card_'+key,selectionIds:[id],effectOutcome}}
+    function result(){
+      const saved=globalThis.structuredClone(flags)
+      const rows=Object.values(saved.history).map(info=>({key:info.key,info}))
+      const complete=flawResolutionComplete({id:'card',getFlag:(_,k)=>saved[k]},roll,rows)
+      return [complete,skillOutcome(roll,rows,complete)]
+    }
+    add('hero','0')
+    add('zone','0_'+order[0])
+    add('hero','1')
+    assert.deepEqual(result(),[false,undefined])
+    add('zone','0_'+order[1])
+    assert.deepEqual(result(),[true,'success'])
+    add('zone','0_'+order[1],'failure')
+    assert.deepEqual(result(),[true,undefined])
+    for(const r of Object.values(flags.history))r.effectOutcome='failure'
+    assert.deepEqual(result(),[true,'failure'])
+  }
+})
+
+// SRD · Group and Assisting Skill Rolls, Critical choices and Flaw Tags.
+test('The designated roller uses the contributing Skill and Tags and waits for the Critical choice',async t=>{
+  const {actor,add}=keeper(t)
+  const skill=add('Sunburst',[],true)
+  add('Debt',[tag('flaw.n-when-x',{X:'Sunburst',N:5}),tag('flaw.n-when-x-success',{X:'Fire',N:7})])
+  const roll={roller:actor.uuid,name:'Assisting Skill Roll',skillName:skill.name,skillId:skill.id,
+    flawTags:[{kind:'Damage',name:'Fire'}],criticalChoiceRequired:true,degrees:0,effects:[]}
+  roll.flawUses=await snapshotUses(actor,roll)
+  const matches=async()=> (await matchingFlawEvents({id:'result'},roll,[],true)).map(r=>r.option.n)
+  assert.deepEqual(await matches(),[5])
+  roll.criticalChoice='flair'
+  assert.deepEqual(await matches(),[5,7])
+})

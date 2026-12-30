@@ -136,6 +136,7 @@ export function prepareCleanup(actor,session=false){
     const update={'system.portable':source.system.portable,'flags.mutts.cleanupRevision':nextRevision}
     const combat=globalThis.game.combat
     if(combat && actor.getFlag('mutts','placements')?.[combat.id])update['flags.mutts.placements.-='+combat.id]=null
+    if(actor.getFlag('mutts','flawExclusions'))update['flags.mutts.-=flawExclusions']=null
     if(actor.getFlag('mutts','delayedEffects'))update['flags.mutts.-=delayedEffects']=null
     const clearStatus=enemy?globalThis.CONFIG.specialStatusEffects.DEFEATED:undefined
     operations.push(documentUpdate(actor,update),...effectOperations(actor,next.play.root.effects,clearStatus))

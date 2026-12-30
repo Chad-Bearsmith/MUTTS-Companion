@@ -34,6 +34,9 @@
       <span><small>Static Magnitude</small>{{value}}</span>
       {{#each facts}}<span><small>{{label}}</small>{{value}}</span>{{/each}}
     </div>
+    {{#if modifiers.length}}<dl class="skill-modifiers"><div><dt>Base</dt><dd>{{base}}</dd></div>
+          {{#each modifiers}}<div><dt>{{label}}{{#if source}} <small>({{source}})</small>{{/if}}</dt><dd>{{value}}</dd></div>{{/each}}
+          <div><dt>Adjusted</dt><dd>{{value}}</dd></div></dl>{{/if}}
   </div>
 </article>
 {{else}}

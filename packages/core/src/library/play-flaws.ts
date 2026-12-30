@@ -1,5 +1,9 @@
-// Eligibility is captured on occurrence. Delayed final outcomes still require the
-// same Flaw, Bane and trigger binding before any Magnitude can be credited.
+import { matchesUse } from './flaw-events.ts'
+import { playableFlawTags, temporaryMagnitude } from './summon-flaws.ts'
+import type { Effect } from '../domain/play.ts'
+import type { Skill } from '../domain/sheet.ts'
+// Flaw Tags · use and incoming triggers capture eligibility immediately. Outcome
+// triggers freeze the binding at use and check the condition at final resolution.
 import { tagDisplayName } from '../domain/bound-name.ts'
 import type { CharacterSheet } from '../domain/sheet.ts'
 import type { EntityPlay, FlawEvent } from '../domain/play.ts'
@@ -7,14 +11,20 @@ import { canMatchWhen } from './flaw-events.ts'
 import { findLinkedTag, tagVariableValue } from './reference.ts'
 import { coreReference } from './official-rules.ts'
 
+export function activeFlaw(bane: Effect) {
+  return bane.active && bane.eligibility !== 'inactive' &&
+    (bane.eligibility !== 'table' || !!bane.conditionConfirmed)
+}
+
+export const outcomeTrigger = (id: string) => /^flaw\.n-when-(x-)?(success|failure)$/.test(id)
+
 export function flawOptions(sheet:CharacterSheet, state:EntityPlay, owner?:string, active=true) {
   const child = sheet.skills.find(s=>s.function==='Independent' && s.id===owner)
   const flaws = [...sheet.flaws,...(child?.function==='Independent' ? child.entity?.flaws??[] : [])]
   return flaws.flatMap(flaw=>{
     const bane=state.effects.find(e=>e.automatic && e.id==='auto:'+flaw.id+'/'+flaw.bane?.id)
-    if (!bane || (active && (!bane.active || bane.eligibility==='inactive' ||
-        (bane.eligibility==='table' && !bane.conditionConfirmed)))) return []
-    return flaw.tags.flatMap(tag=>{
+    if (!bane || (active && !activeFlaw(bane))) return []
+    return playableFlawTags(flaw,sheet.skills).flatMap(tag=>{
       if(active && !canMatchWhen(tag,sheet.skills))return []
       const rule=findLinkedTag(coreReference,tag)?.id
       const n=Number(tagVariableValue(tag,'N')), x=tagVariableValue(tag,'X')
@@ -65,7 +75,24 @@ export function applyResolvedFlaws(sheet: CharacterSheet,state: EntityPlay,owner
   for(const event of events){
     if(event.waitFor || event.receipt)continue
     const row=rows.find(r=>currentEvent(r,event))
-    if(row)state=applyGrowth(state,row,event)
+    if(row && (!outcomeTrigger(row.rule) || activeFlaw(row.bane)))state=applyGrowth(state,row,event)
   }
   return state
+}
+
+// Previews include the deployment delta once. Only When Summon generates a receipt.
+export function summonFlawChanges(sheet: CharacterSheet, state: EntityPlay, skill: Skill) {
+  const deployed = [...state.summons ?? [], skill.id]
+  const use = {summoned:true, skillId:skill.id, skillName:skill.name}
+  const gains = new Map<string,number>()
+  for (const {rule,x,tag,flaw,n} of flawOptions(sheet,state)) {
+    if (matchesUse(rule,x,use,undefined,tag.whenTarget))
+      gains.set(flaw.id,(gains.get(flaw.id) ?? 0) + n)
+  }
+  return sheet.flaws.flatMap(flaw => {
+    const source = state.effects.find(e=>e.automatic && e.id==='auto:'+flaw.id+'/'+flaw.bane?.id)
+    if (!source || source.baseline == null) return []
+    const delta = temporaryMagnitude(flaw,sheet.skills,deployed) - (source.summonBonus ?? 0) + (gains.get(flaw.id) ?? 0)
+    return delta ? [{id:flaw.id, name:flaw.name, before:source.baseline, after:source.baseline+delta}] : []
+  })
 }

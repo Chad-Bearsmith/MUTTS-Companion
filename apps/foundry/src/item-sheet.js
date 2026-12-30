@@ -1,3 +1,4 @@
+import { inheritedFlaw } from '@mutts/core/library/summon-flaws'
 import { refreshWhenNames } from '@mutts/core/library/official-rules'
 import {costDisplayOrder,displayTags} from '@mutts/core/domain/tag-display'
 import {bindSkills} from './skill-controls.js'
@@ -202,7 +203,8 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     const record = backup?.characters[0]
     const state = playable && entityPlay(record.play,entry.id)
     const health = {id:'health',universal:true,tags:entry.tags}
-    const shared=record?.sheet.skills.filter(s=>isSharedSkill(s))??[]
+    // Parent entries use the Independent's play state but open the original editor.
+    const shared=record ? [...record.sheet.skills.filter(s=>isSharedSkill(s)), ...record.sheet.flaws.filter(inheritedFlaw)] : []
     const children = alphabetical([...(entry.entity?.skills ?? []),...(entry.entity?.flaws ?? []),...shared])
     const lost=playable && lostRewards(reference,children.filter(child=>child.function),state)
     const cards = playable ? children.map(child => entryCard(child,child.id,{sheet:record.sheet,lost,state:shared.some(s=>s.id===child.id)?{...state,improvement:record.play.root.improvement}:state,editable:this.isEditable})) : []
@@ -412,7 +414,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
       }
       if(message)breakdown.append(el('p',message))
       const review=find('[data-build-warnings]')
-      const warnings=entry.function?skillWarnings(reference,entry,child):flawWarnings(reference,entry,available)
+      const warnings=entry.function?skillWarnings(reference,entry,child):flawWarnings(reference,entry,available,child)
       review.hidden=!warnings.length
       review.replaceChildren(el('summary','Build Review · '+warnings.length),...warnings.map(note=>el('p',note)))
       find('[data-approval]').hidden=!approval && !entry.gmApprovedNegativeCost
@@ -540,7 +542,8 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
     if (!root.name.trim() || [...(root.entity?.skills??[]),...(root.entity?.flaws??[])].some(e=>!e.name.trim())) throw new Error('Enter a name for every Skill and Flaw.')
     const currentEntry=readItem(this.document).entry
     if (JSON.stringify(currentEntry)!==this.original)return this.reviewChanges(currentEntry)
-    validateBuildTags(reference,currentEntry,root)
+    const skills = !root.function && this.document.actor ? gameplayBackup(this.document.actor).characters[0].sheet.skills : []
+    validateBuildTags(reference,currentEntry,root,skills)
     const source = itemSource(root,this.document.sort)
     readItem(source)
     const current = JSON.parse(this.document.system.portable)

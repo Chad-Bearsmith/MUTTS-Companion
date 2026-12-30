@@ -1,4 +1,4 @@
-import { summonBinding } from '@mutts/core/library/summon-flaws'
+import { summonBinding, summonChoice } from '@mutts/core/library/summon-flaws'
 import { bareName, tagDisplayName } from '@mutts/core/domain/bound-name'
 import type { Flaw, ManualTag, Skill } from '@mutts/core/domain/sheet'
 import { hasTagBinding, tagVariableValue } from '@mutts/core/library/reference'
@@ -13,12 +13,12 @@ function choiceParameters(tag: ReferenceTag) {
   return tag.id === 'reward-unique.attached-to-x' ? [] : tag.parameters.filter(parameter => parameter.kind !== 'integer')
 }
 
-function namedChoice(definition: ReferenceTag, tag: ManualTag) {
+function namedChoice(definition: ReferenceTag, tag: ManualTag, skills: readonly Skill[]) {
   const values = []
   for (const parameter of choiceParameters(definition)) {
     const value = tagVariableValue(tag, parameter.name)
     if (!hasTagBinding(value, parameter)) return undefined
-    values.push(summonBinding(definition.id) && tag.whenTarget?.id || bareName(value).toLowerCase())
+    values.push(summonBinding(definition.id) ? summonChoice(tag, skills) : bareName(value).toLowerCase())
   }
   return JSON.stringify([definition.id, ...values])
 }
@@ -26,7 +26,7 @@ function namedChoice(definition: ReferenceTag, tag: ManualTag) {
 export function alreadyAddedTag(definition: ReferenceTag, tags: readonly ManualTag[]) {
   const single = choiceParameters(definition).length === 0
   return tags.some(tag => tag.reference?.packId === coreReference.manifest.id &&
-    tag.reference.definitionId === definition.id && (single || namedChoice(definition, tag) === undefined))
+    tag.reference.definitionId === definition.id && (single || namedChoice(definition, tag, []) === undefined))
 }
 
 function tagGroups(tags: readonly ManualTag[]) {
@@ -44,7 +44,7 @@ function tagGroups(tags: readonly ManualTag[]) {
 
 type Entry = Skill | Flaw
 
-export function newDuplicateTag(entries: readonly Entry[], originalEntries: readonly Entry[]) {
+export function newDuplicateTag(entries: readonly Entry[], originalEntries: readonly Entry[], skills: readonly Skill[] = []) {
   const originals = new Map(originalEntries.map(entry => [entry.id, entry]))
   for (const entry of entries) {
     const previous = originals.get(entry.id)?.tags
@@ -57,12 +57,12 @@ export function newDuplicateTag(entries: readonly Entry[], originalEntries: read
       const counts = new Map<string | undefined, number>()
       if (previousTags.length > 1) {
         for (const tag of previousTags) {
-          const key = namedChoice(definition, tag)
+          const key = namedChoice(definition, tag, skills)
           counts.set(key, (counts.get(key) ?? 0) + 1)
         }
       }
       for (const tag of tags) {
-        const key = namedChoice(definition, tag)
+        const key = namedChoice(definition, tag, skills)
         const remaining = counts.get(key) ?? (key === undefined ? 0 : 1)
         if (remaining === 0) return key === undefined
           ? `Choose a distinct value for each ${definition.label} Tag on ${entry.name}.`

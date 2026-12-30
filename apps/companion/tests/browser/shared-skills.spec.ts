@@ -35,3 +35,42 @@ test('shared cards use the parent editor and one Improvement mark across two Ind
     await expect(mark).toBeChecked()
   }
 })
+
+// Independent Skills · Flaws are edited on the parent, with a separate Bane on each recipient.
+test('Inherited Only is visible on Independent play sheets and opens the parent editor offline',async({page,context})=>{
+  await page.goto('/')
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state','ready')
+  await context.setOffline(true)
+  await page.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles({
+    name:'Keeper.txt',mimeType:'text/plain',buffer:Buffer.from([
+      'Keeper','• 50 Health','• 50 Stamina','• 50 Scout [Independent]','• 50 Sentry [Independent]',
+      '• Bond [Flaw] [Inherited] – Magnitude 5 [Hinder Initiative]',
+      '• Fracture [Flaw] [Inherited Only] – Magnitude 5 [Hinder Initiative]',
+      '• Split [Flaw] [5 When Success] – Magnitude 0 [Hinder Initiative]',
+    ].join('\n')),
+  })
+  await openTextFiles(page)
+  await page.getByRole('combobox',{name:'Sheet Type',exact:true}).selectOption('character')
+  await page.getByRole('button',{name:'Import 1 Sheet'}).click()
+  const link=(name:string)=>page.getByRole('link',{name,exact:true})
+  await link('Keeper').click()
+  await link('Flaws').click()
+  const title=(text:string)=>page.locator('.entry-title').filter({hasText:text})
+  await expect(title('Bond')).toBeVisible()
+  await expect(title('Fracture')).toHaveCount(0)
+  await title('Split').click()
+  await expect(page.locator('.skill-facts:visible')).toContainText('Static Magnitude 0')
+  await expect(page.locator('.skill-modifiers:visible')).toHaveCount(0)
+  for (const who of ['Scout','Sentry']){
+    await link('Independent').click()
+    await link('Open '+who+' Sheet').click()
+    await link('Flaws').click()
+    await expect(title('Bond')).toBeVisible()
+    await expect(title('Split')).toHaveCount(0)
+    await title('Fracture').click()
+    await expect(link('Edit Flaw · Fracture')).toHaveAttribute('href',/\/build\//)
+    await expect(link('Edit Flaw · Fracture')).not.toHaveAttribute('href',/\/independent\//)
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+    await link('← Keeper').click()
+  }
+})

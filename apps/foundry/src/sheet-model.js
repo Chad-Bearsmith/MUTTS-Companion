@@ -1,3 +1,4 @@
+import { ownerFlaw } from '@mutts/core/library/summon-flaws'
 import {deploying} from './combat-phases.js'
 import { recoveryBlock } from '@mutts/core/domain/play'
 import { locked } from './effect-actions.js'
@@ -83,14 +84,15 @@ export function entryCard(entry, id, { sheet, state, editable, lost }, independe
   const result = fixed ? null : inspect()
   const spent=spentSkill(entry,state) || lost?.has(entry.id)
   const facts=flaw?[]:skillFacts(entry,result?.profile??rollProfile(entry,state,sheet.sheetType),state)
-  if(source && entry.tags.some(t=>t.reference?.definitionId.startsWith('flaw.n-'))){
-    const growth=state.trackers.find(t=>t.id===entry.id && t.skillId===entry.id)?.count??0
-    facts.push({label:'Purchased Static Magnitude',value:purchased??'—'},{label:'Accumulated',value:'+'+growth},
-      {label:'Deployed Summons',value:'+'+(source.summonBonus??0)},{label:'Current Magnitude',value:source.current})
-  }
+  if(source && source.current!==base)facts.push({label:'Current Magnitude',value:source.current})
   if(spent)facts.unshift({label:'Status',value:'Expended'})
   if(fn==='Passive' && cost.remainder)facts.push({label:'Remainder',value:cost.remainder+' BP'})
   const modifiers=result?.modifiers.map(m=>({label:m.name,value:(m.amount>0?'+':'')+m.amount,source:m.sources.join(', ')}))??[]
+  if(source){
+    const growth=state.trackers.find(t=>t.id===entry.id && t.skillId===entry.id)?.count??0
+    if(growth)modifiers.push({label:'Accumulated',value:'+'+growth})
+    if(source.summonBonus)modifiers.push({label:'Deployed Summons',value:'+'+source.summonBonus})
+  }
   const showImprovement = !isEnemy(sheet.sheetType) && fn!=='Passive'
   const mark = state.improvement.find(m => m.skillId === entry.id)
   const boons=editable && fn==='Passive' && hasRule(entry,'unique.activated')
@@ -100,7 +102,7 @@ export function entryCard(entry, id, { sheet, state, editable, lost }, independe
     minus:editable&&t.count>0,plus:editable&&t.count<t.resetTo,editable}))
   return {...buildCard(entry,id,sheet.skills), entry, playState:state, spent, counters, activation, checked:Boolean(mark),resolved:mark?.status === 'resolved', fn, value:(fixed ? base : result.total) ?? '—', independent, rollable:!fixed && !independent, inspect,
     cost:cost.total ?? '—',
-    description:entry.description, facts, modifiers, buildNote:base==null?cost.message:null, base:base??'—',
+    description:entry.description, facts, modifiers, buildNote:base==null?cost.message:null, base:purchased??'—',
     label:fixed ? 'Static Mag.' : independent ? 'Health' : 'Skill Total',
     transfer:editable&&!flaw&&!spent&&hasRule(entry,'reward-unique.transferable'),
     passive:fn==='Passive',
@@ -172,7 +174,8 @@ export function actorView(actor, editable) {
     else rollInputs.set(item.id,card.inspect)
     return card
   })
-  const lists = ['Combat','Expertise','Independent','Flaws'].map(name => skillList(name,cards,editable))
+  const visible = cards.filter(({entry,flaw}) => flaw ? ownerFlaw(entry) : !hasRule(entry,'unique.shared-only'))
+  const lists = ['Combat','Expertise','Independent','Flaws'].map(name => skillList(name,visible,editable))
   const enemy = actor.type === 'enemy'
   const budget = enemy ? enemyBudget(sheet) : characterBudget(sheet)
   return {record,rollInputs,cards,budget,name:actor.name,portrait:actor.getFlag?.('mutts','importedPortrait')!==undefined ? actor.img : sheet.art || actor.img,kind:enemy ? 'Enemy' : 'Character',

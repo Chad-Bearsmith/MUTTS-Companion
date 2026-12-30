@@ -1,4 +1,5 @@
 // Group only confirmed occurrences. The message carries a pointer; Flaw names and receipts stay on the Actor or Independent.
+import {pendingEffects} from './transfer-rules.js'
 import {outstanding,rollExpired} from './roll-status.js'
 import {assignee} from './turns.js'
 import {postPrompt,promptData} from './prompt-message.js'
@@ -27,25 +28,36 @@ function assignment(doc,message){
   return canSeeOrigin(owner,message)?owner:reviewingGM(message)
 }
 
-async function occurrences(message,roll,affected){
-  const recipients=resolutionRecipients(roll,message)
-  if(affected?.isOwner && !recipients.some(r=>r.doc.uuid===affected.uuid))recipients.push({doc:affected,label:affected.name})
-  const history=applicationHistory(message,recipients)
-  const selected=Object.entries(message.getFlag('mutts','selectedRecipients')??{}).filter(([,on])=>on).map(([id])=>id)
-  const requested=Object.values(message.getFlag('mutts','requestedTokens')??{})
-  const publicHistory=Object.values(message.getFlag('mutts','history')??{})
-  const previouslyAffected=new Set(history.filter(r=>effectIndex(message.id,r.key,roll)!==undefined).map(r=>r.uuid).filter(Boolean))
-  const complete=(roll.effects??[]).every((_,index)=>{
-    const matches=r=>effectIndex(message.id,r.key,roll)===index
+function legacyComplete(id,roll,history,publicHistory,requested){
+  const previous=new Set(history.filter(r=>effectIndex(id,r.key,roll)!==undefined).map(r=>r.uuid).filter(Boolean))
+  return (roll.effects??[]).every((_,index)=>{
+    const matches=r=>effectIndex(id,r.key,roll)===index
     const records=history.filter(matches)
-    if(!records.length || [...previouslyAffected].some(uuid=>!records.some(r=>r.uuid===uuid)))return false
-    const covered=new Set(publicHistory.filter(matches).flatMap(r=>r.selectionIds??[]))
-    return selected.every(id=>covered.has(id)) && requested.every(token=>{
+    if(!records.length || [...previous].some(uuid=>!records.some(r=>r.uuid===uuid)))return false
+    return requested.every(token=>{
       const target=globalThis.fromUuidSync(token)
       const uuid=target?.getFlag('mutts','independentItem')??target?.actor?.uuid
       return records.some(row=>uuid && row.uuid===uuid) || publicHistory.filter(matches).some(r=>r.token===token || r.tokens?.includes(token))
     })
   })
+}
+
+export function flawResolutionComplete(message,roll,history){
+  const selected=message.getFlag('mutts','selectedRecipients')??{}
+  const requested=Object.values(message.getFlag('mutts','requestedTokens')??{})
+  const publicHistory=Object.values(message.getFlag('mutts','history')??{})
+  // Selected cards share the resolution rules for Zone applicability and every
+  // locked Remove selection. Legacy cards may only have private or token receipts.
+  return Object.values(selected).some(Boolean)
+    ? !pendingEffects(message.id,roll,selected,publicHistory,message.getFlag('mutts','removals'))
+    : legacyComplete(message.id,roll,history,publicHistory,requested)
+}
+
+async function occurrences(message,roll,affected){
+  const recipients=resolutionRecipients(roll,message)
+  if(affected?.isOwner && !recipients.some(r=>r.doc.uuid===affected.uuid))recipients.push({doc:affected,label:affected.name})
+  const history=applicationHistory(message,recipients)
+  const complete=flawResolutionComplete(message,roll,history)
   for(const row of history){
     if(!row.doc && row.info?.recipient)row.doc=globalThis.fromUuidSync(row.info.recipient)
   }

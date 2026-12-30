@@ -1,16 +1,18 @@
 import { flawCost, flawStaticMagnitude } from './build-cost.ts'
 import { coreReference } from './official-rules.ts'
-import { summonConflict, summonWarnings } from './summon-flaws.ts'
+import { inheritanceIssue, summonConflict, summonWarnings } from './summon-flaws.ts'
 import { universalTotal } from './skill-totals.ts'
 import type { CharacterSheet, IndependentBuild, Skill } from '../domain/sheet.ts'
 
 // Character Creation Packages, Basic Enemy Build Points, and Flaw Points.
 export function earnedFlawBP(flaws: CharacterSheet['flaws'], cap: number, skills: readonly Skill[] = []) {
   return Math.min(cap, flaws.reduce((sum, flaw) => {
+    const cost = flawCost(coreReference,flaw)
+    if (cost.invalidAllocation || inheritanceIssue(flaw,skills)) return sum
     const growth = flaw.tags.filter(t => t.reference?.packId === 'mutts.core' && t.reference.definitionId.startsWith('flaw.n-'))
     if (growth.length) {
       if (summonWarnings(flaw,skills).length || growth.some(t => summonConflict(t.reference!.definitionId,flaw.tags))) return sum
-      const base = flawStaticMagnitude(flaw,flawCost(coreReference,flaw))
+      const base = flawStaticMagnitude(flaw,cost)
       if ((base ?? 0) < 5 && !growth.some(t => Number(t.variables.find(v => v.name === 'N')?.value) >= 5)) return sum
     }
     return sum + (flaw.flawPoints ?? 0)

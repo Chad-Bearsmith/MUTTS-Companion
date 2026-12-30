@@ -190,7 +190,8 @@ test('Build calculates a sheet for offline Play and allows a confirmed duplicate
   await addBoon.getByRole('button', { name: 'Apply Boost Strike', exact: true }).click()
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await page.getByLabel('76 (77) Strike [Action] – [Attack] [Fire] [0] [Homebrew]', { exact: true }).click()
-  await expect(page.getByText('Skill Total Base 76 · Current 77', { exact: true })).toBeVisible()
+  await expect(page.getByText('Skill Total 77', { exact: true })).toBeVisible()
+  await expect(page.locator('.skill-card:has(details[open]) .skill-modifiers').first()).toContainText(/Base 76.*Boost.*[+]1.*Adjusted 77/)
 
   await openSheetActions(page)
   const duplicate = page.getByRole('button', { name: 'Duplicate', exact: true })

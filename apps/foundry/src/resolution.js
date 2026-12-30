@@ -577,9 +577,9 @@ export function resolutionView(message,roll,scope,open){
             const editorId=id+'/'+pick.id
             if(!pick.value){
               section.append(el('small','A selected condition is no longer available.'))
-              if(doc.isOwner)section.append(button('Record Unavailable',async()=>{await requireResponses(message);return commitReceipt(doc,g.key+'_'+pick.id,'Unavailable',()=>{
+              if(doc.isOwner)section.append(button('Record Unavailable',async()=>{await requireResponses(message);return commitReceipt(doc,g.key+'_'+pick.id,'Failed',()=>{
                 if(!isAdded() || !canResolve() || !doc.isOwner)throw new Error('Review the recipient.')
-                return {changes:{},details:'Selected condition unavailable · No reduction'}
+                return {changes:{},value:'Failed',details:'Selected condition unavailable · No reduction',review:()=>({effectOutcome:'failure'})}
               })}))
               continue
             }

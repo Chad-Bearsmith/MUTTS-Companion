@@ -1,3 +1,5 @@
+import {activeFlaw,outcomeTrigger,summonFlawChanges} from '@mutts/core/library/play-flaws'
+import {playableFlawTags} from '@mutts/core/library/summon-flaws'
 // Flaw Tags → N On / N When. Capture eligibility before changes to resources or effects.
 import {canMatchWhen} from '@mutts/core/library/flaw-events'
 import {tagVariableValue} from '@mutts/core/library/reference'
@@ -12,15 +14,16 @@ import {commitReceipt,stableId} from './card-receipt.js'
 import {effectOperations} from './cleanup.js'
 import {portableSources} from './conditions.js'
 
-function options(doc,activeOnly=true){
+function options(doc,activeOnly=true,atUse=false){
   if(doc?.type==='environment')return []
   const {state,record}=currentScope(doc)
   const flaws=[...record.sheet.flaws,...(doc.documentName==='Item'?readItem(doc).entry.entity?.flaws??[]:[])]
   return flaws.flatMap(flaw=>{
     const source=state.effects.find(e=>e.id==='auto:'+flaw.id+'/'+flaw.bane?.id)
-    if(!source || (activeOnly && (!source.active || source.eligibility==='inactive' || source.eligibility==='table' && !source.conditionConfirmed)))return []
-    return flaw.tags.filter(t=>/^flaw\.n-(on|when)-/.test(tagId(t))).flatMap(tag=>{
+    if(!source)return []
+    return playableFlawTags(flaw,record.sheet.skills).filter(t=>/^flaw\.n-(on|when)-/.test(tagId(t))).flatMap(tag=>{
       if(doc.documentName==='Item' && tagId(tag).startsWith('flaw.n-when-summon'))return []
+      if(activeOnly && !activeFlaw(source) && !(atUse && outcomeTrigger(tagId(tag))))return []
       if(activeOnly && !canMatchWhen(tag,record.sheet.skills))return []
       const n=Number(tagVariableValue(tag,'N'))
       return Number.isSafeInteger(n)&&n>0?[{flaw,tag,n,source}]:[]
@@ -35,13 +38,13 @@ function signature({flaw,tag,n}){
 }
 
 export function summonFlaws(doc,entry){
-  return options(doc).filter(({tag})=>matchesUse(tagId(tag),tagVariableValue(tag,'X'),
-    {summoned:true,skillName:entry.name,skillId:entry.id},undefined,tag.whenTarget)).map(({flaw,tag,n})=>flaw.name+' · '+tagDisplayName(tag)+' (+'+n+')')
+  const {record,state}=currentScope(doc)
+  return summonFlawChanges(record.sheet,state,entry).map(row=>row.name+' · '+row.before+' → '+row.after)
 }
 
 export async function snapshotUses(doc,roll){
   if(!doc?.isOwner || !doc.system?.portable)return []
-  const rules=options(doc).filter(({tag})=>{
+  const rules=options(doc,true,true).filter(({tag})=>{
     const id=tagId(tag),x=tagVariableValue(tag,'X')
     return matchesUse(id,x,roll,'success',tag.whenTarget) || matchesUse(id,x,roll,'failure',tag.whenTarget)
   })
@@ -111,10 +114,23 @@ export async function matchingFlawEvents(message,roll,history,complete){
   const outcome=waiting ? undefined : skillOutcome(roll,results,complete)
   const roller=globalThis.fromUuidSync(roll.roller)
   if(roller?.isOwner && roll.flawUses?.length){
+    // An inactive outcome is final too. Remember it privately so a later chat
+    // update cannot turn an old failure or success into a new Flaw event.
+    const actor=roller.actor??roller
+    const excluded=actor.getFlag('mutts','flawExclusions')?.[message.id]
+    const skipped=[]
     for(const option of options(roller,false)){
-      if(!matchesUse(tagId(option.tag),tagVariableValue(option.tag,'X'),roll,outcome,option.tag.whenTarget))continue
-      if(roll.flawUses.includes(await stableId(signature(option))))rows.push({doc:roller,option,event:message.id,label:roll.skillName??roll.name})
+      const rule=tagId(option.tag)
+      if(!matchesUse(rule,tagVariableValue(option.tag,'X'),roll,outcome,option.tag.whenTarget))continue
+      const id=await stableId(signature(option))
+      if(!roll.flawUses.includes(id) || excluded?.includes(id))continue
+      if(outcomeTrigger(rule) && !activeFlaw(option.source)){
+        if(!receiptInfo(roller,message.id+'_flaw_'+await stableId(option.tag.id)))skipped.push(id)
+        continue
+      }
+      rows.push({doc:roller,option,event:message.id,label:roll.skillName??roll.name})
     }
+    if(skipped.length)await actor.setFlag('mutts','flawExclusions.'+message.id,[...excluded??[],...skipped])
   }
   for(const {doc,info,key} of results){
     if(!doc?.isOwner || !info?.incomingFlaws?.length)continue

@@ -44,7 +44,7 @@ async function createItems(entries, actor) {
   const skills = actor ? [...skillsOf(entriesOf(actor.items)), ...skillsOf(entries)] : []
   const start = actor ? Math.max(0, ...actor.items.map(i => i.sort)) : 0
   const sources = entries.map((entry, i) => {
-    validateBuildTags(reference, null, entry)
+    validateBuildTags(reference, null, entry, skills)
     const sort = start + i + 1
     if (!actor || entry.function !== 'Independent') return itemSource(entry, sort)
     const state = emptyEntityPlay(null)
@@ -105,7 +105,7 @@ async function accept(app, selected) {
   const doc = app.document
   if (!app.rendered || !doc.isOwner || !app.isEditable) throw new Error('Reopen an editable sheet before importing.')
   const entry = entries[0]
-  if (entries.length === 1) validateBuildTags(reference, null, entry)
+  if (entries.length === 1) validateBuildTags(reference, null, entry, skillsOf(destination(app)))
   app.buildState = { list: entry.function ? 'Skills' : 'Flaws', search: '' }
   if (child) {
     if (app.dirty || JSON.stringify(readItem(doc).entry) !== app.original)

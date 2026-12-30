@@ -19,12 +19,15 @@ export function defeatLimit(sheet: CharacterSheet, state: EntityPlay, independen
 
 export function resolveCorePlay(play: PlayState, sheet: CharacterSheet, summary?: { owner?: string; entries: Map<string, string> }) {
   return syncAutomaticPlay(play, sheet, coreReference, [], coreConditions, (state, owners, previous, independent) => {
-    state=applyResolvedFlaws(sheet,state,independent?.id)
     const base = independent ? skillBase(independent, skillCost(coreReference, independent), sheet).total : sheetUniversalTotal(sheet, 'health')
-    return resolvePassiveConditions(state, owners, previous, coreReference, effects => {
+    const resolve = (state: EntityPlay, report = false) => resolvePassiveConditions(state, owners, previous, coreReference, effects => {
       const health = modifiedTotal(base, { id: 'health', universal: true, tags: independent?.tags }, effects, conditionCatalogKey)
       return effectiveThresholds(state, health, undefined, independent ? undefined : sheet).defeat
-    }, summary?.owner === independent?.id ? summary?.entries : undefined)
+    }, report && summary?.owner === independent?.id ? summary?.entries : undefined)
+    // Check the final state, including changes made while a delayed Skill was waiting.
+    if (state.flawEvents?.some(e=>!e.receipt && !e.waitFor))
+      state = applyResolvedFlaws(sheet,resolve(state),independent?.id)
+    return resolve(state,true)
   })
 }
 

@@ -1,4 +1,4 @@
-import { summonWarnings } from './summon-flaws.ts'
+import { inheritanceIssue, summonWarnings } from './summon-flaws.ts'
 import { repeatedModifier } from './build-cost.ts'
 import {incompleteBinding} from './when-variables.ts'
 import { bareName } from '../domain/bound-name.ts'
@@ -221,7 +221,7 @@ export function skillWarnings(pack: ReferencePack, skill: Skill, subordinate = f
   return [...warnings]
 }
 
-export function flawWarnings(pack: ReferencePack, flaw: Flaw, skills?: readonly Skill[]): string[] {
+export function flawWarnings(pack: ReferencePack, flaw: Flaw, skills?: readonly Skill[], subordinate = false): string[] {
   if (!supportsChecks(pack)) return []
   const warnings = new Set<string>()
   // Creating Flaws and Flaw Tags require one Bane Tag. Build holds one Bane slot.
@@ -234,6 +234,10 @@ export function flawWarnings(pack: ReferencePack, flaw: Flaw, skills?: readonly 
     }
   }
   checkConflicts(linked, 'flaw', warnings)
-  if (skills) for (const warning of summonWarnings(flaw, skills)) warnings.add(warning)
+  if (skills) {
+    const issue = inheritanceIssue(flaw, skills, subordinate)
+    if (issue) warnings.add(issue)
+    for (const warning of summonWarnings(flaw, skills)) warnings.add(warning)
+  }
   return [...warnings]
 }

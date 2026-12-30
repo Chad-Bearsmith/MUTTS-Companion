@@ -75,6 +75,7 @@ async function finish(message,state,check,option,mode) {
   const effective = rollMode(groups,{...profile,...queued},mode)
   const {roll,snapshot} = await evaluateSkillRoll({
     name:titleOf(state),skillName:profile.skillName ?? check.roller.label,skillId:profile.skillId,
+    flawTags:profile.flawTags,flawSkillTags:profile.flawSkillTags,
     improvement:profile.improvement,displayTags:[],effects:[],skipAP:true,
     context:check.roller.label,base,roller:doc.uuid,fortune:fortuneTasks(doc,groups,effective),
     usedNextModes:queued.ids,mode:effective,total:check.total,difficulty:state.difficulty,stunt:0,
@@ -85,7 +86,7 @@ async function finish(message,state,check,option,mode) {
   const speaker=globalThis.ChatMessage.getSpeaker({actor,alias:doc.name})
   const data=cardData(snapshot,speaker,doc)
   await message.update({content:data.content,speaker,rolls:[roll.toJSON()],
-    'flags.mutts.groupRoll':{...state,phase:'result'},'flags.mutts.rollCard':snapshot,'flags.mutts.rolledSkill':snapshot.name})
+    'flags.mutts.groupRoll':{...state,phase:'result'},'flags.mutts.groupFlaws':true,'flags.mutts.rollCard':snapshot,'flags.mutts.rolledSkill':snapshot.name})
   // Updating an invitation does not fire the normal createChatMessage hooks.
   await consumeRollModes(message)
   await settleCancelledFortune(message)

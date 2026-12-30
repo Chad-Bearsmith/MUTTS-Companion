@@ -1,4 +1,4 @@
-import { temporaryMagnitude } from './summon-flaws.ts'
+import { inheritedFlaw, ownerFlaw, temporaryMagnitude } from './summon-flaws.ts'
 import { printedTag } from './text-tags.ts'
 import { lostRewards } from './rewards.ts'
 import { availableSkills } from './shared-skills.ts'
@@ -198,8 +198,7 @@ export function permanentSources(sheet: CharacterSheet, pack: ReferencePack, ind
 export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: ReferencePack, installed: readonly ContentPack[], catalog: Conditions,
   resolveConditions?: (state: EntityPlay, owners: readonly (Skill | Flaw)[], previous: ReadonlyMap<string, Effect>, independent?: IndependentSkill) => EntityPlay): PlayState {
   const pin = { packId: catalog.id, contentVersion: catalog.contentVersion, rulesRevision: catalog.rulesRevision }
-  const hasTag = (owner: Skill | Flaw, id: string) => owner.tags.some((tag) => coreId(pack, tag) === id)
-  const inherited = sheet.flaws.filter((flaw) => hasTag(flaw, 'flaw.inherited') || hasTag(flaw, 'flaw.inherited-only'))
+  const inherited = sheet.flaws.filter(inheritedFlaw)
 
   function sync(state: EntityPlay, skills: readonly Skill[], flaws: readonly Flaw[], owner?: IndependentSkill) {
     const sources: StaticSource[] = []
@@ -213,7 +212,7 @@ export function syncAutomaticPlay(play: PlayState, sheet: CharacterSheet, pack: 
         if (tag.category === 'Boon') sources.push({ owner: skill, tag, kind: 'Boon', baseline })
       }
     }
-    const appliedFlaws = owner ? [...flaws, ...inherited] : flaws.filter((flaw) => !hasTag(flaw, 'flaw.inherited-only'))
+    const appliedFlaws = owner ? [...flaws, ...inherited] : flaws.filter(ownerFlaw)
     for (const flaw of appliedFlaws) {
       if (!flaw.bane) continue
       const baseline = sheetFlawMagnitude(flaw, flawCost(pack, flaw, installed), sheet)
