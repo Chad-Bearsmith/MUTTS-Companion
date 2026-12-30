@@ -136,7 +136,7 @@ dialog.mutts-downtime .rest-participant {padding:5px 0;border-bottom:1px solid v
 dialog.mutts-downtime .rest-participant .pool {border:0;padding:0;font-weight:650}
 dialog.mutts-downtime {border-top:3px solid var(--accent)}
 
-.mutts-desk .universals > .place-token {
+.mutts-desk :is(.universals,.skill .row) > .place-token {
   width:32px;height:30px;padding:0;display:grid;place-items:center;
   align-self:center;
   flex:none;

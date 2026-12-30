@@ -160,6 +160,7 @@ export function actorView(actor, editable) {
   const cards = alphabetical(actor.items).map(item => {
     const {entry} = readItem(item)
     const card = entryCard(entry,item.id,{sheet,state,editable,lost},play.independent.find(s=>s.id===entry.id)?.state.effects)
+    if(card.independent)card.canPlace=editable && item.isOwner
     if(hasRule(entry,'unique.shared-only'))card.rollable=false
     else rollInputs.set(item.id,card.inspect)
     return card
