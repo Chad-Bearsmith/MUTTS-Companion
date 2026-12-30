@@ -70,3 +70,33 @@ test('narrow editor actions fit, resolved marks remain centered and Flaw Events 
   }))
   assert.equal(await page.locator('summary').evaluate(e=>globalThis.getComputedStyle(e).listStyleType),'none')
 })
+
+test('Independent Health sits evenly between Place Token and Open Sheet', async t=>{
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  await page.setContent(`<div class="mutts-actor" style="container-type:inline-size">
+    <div class="mutts-desk"><div class="skill"><div class="row">
+      <button class="disclose">Prismling</button>
+      <button class="minor place-token" data-place>+</button>
+      <span class="total"><strong>20</strong><small>Health</small></span>
+      <button class="roll" data-open-play>↗</button>
+    </div></div></div></div>`)
+  for(const name of ['sheet-interior','play-sheet'])await page.addStyleTag({content:await asset(name+'.css')})
+  for(const width of [800,360]){
+    await page.setViewportSize({width,height:260})
+    for(const value of ['5','20','105']){
+      const [left,right,gap]=await page.locator('.row').evaluate((row,value)=>{
+        const score=row.querySelector('strong')
+        score.textContent=value
+        const range=score.ownerDocument.createRange()
+        range.selectNodeContents(score)
+        const text=range.getBoundingClientRect()
+        return [text.left-row.querySelector('[data-place]').getBoundingClientRect().right,
+          row.querySelector('[data-open-play]').getBoundingClientRect().left-text.right,
+          parseFloat(globalThis.getComputedStyle(row).columnGap)]
+      },value)
+      assert.ok(Math.abs(left-right)<1 && left>=gap-1,`${width}px, Health ${value}, gaps ${left} and ${right}`)
+    }
+  }
+})

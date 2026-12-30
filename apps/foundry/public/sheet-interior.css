@@ -171,6 +171,7 @@
 }
 
 .mutts-desk .skill .row {
+  .place-token + .total {min-width:max-content;text-align:center}
   .roll:is([data-skill-action],[data-open-play]) {position:relative;min-width:44px;width:44px;flex:none;height:30px;gap:3px;padding:0 2px;overflow:visible}
   .roll:is([data-state],[data-open-play]) svg {width:18px;height:18px}
   .roll[data-state=cooldown] {background:#423a31;color:#efd0a1;border-color:#866841}
