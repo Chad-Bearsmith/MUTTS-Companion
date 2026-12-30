@@ -6,7 +6,7 @@ import { reference } from './exchange.ts'
 import { currentScope, defeatIssue } from './play.js'
 import {effectIndex} from './flaw-triggers.js'
 import { acceptsEvent, effectKeys, linkKinds } from '@mutts/core/library/reactions'
-import { tokenFor } from './zone-position.js'
+import { tokenFor, removed as withdrawn, recoveryRemoved } from './zone-position.js'
 import { reactionScene, reactionToken, resolutionRoll, targetsSelf } from './scene-recipients.js'
 import { selectionId } from './card-history.js'
 import { pendingEffects } from './transfer-rules.js'
@@ -173,7 +173,7 @@ export function eligibleEvent(message, event, roller, skill, responderScope, pre
 export function eventOffer(message, event, roller, skill, responderScope, preview = true) {
   const combat=globalThis.game?.combat
   if(combat?.started&&((combat.getFlag?.('mutts','roundPhases')?.[combat.round]?.mode??(combat.round===1?'deployment':'normal'))==='deployment'))return
-  if (!event || !skill || linkedRolls(message).some(l=>l.pending)) return
+  if (!event || !skill || withdrawn(roller,combat) || recoveryRemoved(roller?.actor??roller,combat) || linkedRolls(message).some(l=>l.pending)) return
   const { movement, rollCard: roll } = message.flags.mutts
   if(roll&&!Number.isSafeInteger(roll.degrees))return
   const scope = movement?.eventScope ?? roll?.eventScope

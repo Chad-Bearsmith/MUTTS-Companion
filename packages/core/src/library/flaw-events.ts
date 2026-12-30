@@ -18,7 +18,7 @@ export function whenChoices(skills: readonly Skill[], stamina: boolean, summonsO
     const label=bareName(name), key=kind+'/'+(id??normalized(label))
     if(!label || seen.has(key))return
     seen.add(key)
-    choices.push({label,value:label,detail:kind,target:{kind,...(id && {id})}})
+    choices.push({label,value:label,detail:kind==='Skill' && !id?'Universal':kind,target:{kind,...(id && {id})}})
   }
   if(!summonsOnly)add('Health','Skill')
   if(!summonsOnly && stamina)add('Stamina','Skill')
@@ -52,7 +52,7 @@ export function selectWhen(tag:ManualTag, value:string, choices:WhenChoice[]) {
 export function whenValue(tag:ManualTag,value:string,choices:WhenChoice[]) {
   const target=tag.whenTarget
   if(!target)return value
-  return choices.find(c=>c.detail===target.kind && (target.id?target.id===c.target.id:same(c.label,value)))?.value??value
+  return choices.find(c=>c.target.kind===target.kind && (target.id?target.id===c.target.id:!c.target.id && same(c.label,value)))?.value??value
 }
 
 export function whenIssue(value:string,choices:WhenChoice[],target?:Binding) {
@@ -72,7 +72,7 @@ export function canMatchWhen(tag:ManualTag,skills:readonly Skill[],stamina=true)
   return !!tag.whenTarget || !skills.some(s=>same(s.name,value)) || !whenIssue(value,whenChoices(skills,stamina))
 }
 
-export type FlawRoll = {summoned?:boolean; skillName?:string; skillId?:string; name?:string; flawSkillTags?:string[];
+export type FlawRoll = {fn?:string; summoned?:boolean; skillName?:string; skillId?:string; name?:string; flawSkillTags?:string[];
   tags?:string[]; targetIds?:string[]; flawTags?:{kind:string;name:string}[]}
 export type Incoming = {action:string; conditionName?:string; tagName?:string}
 const normalized=(value?:string)=>String(value??'').trim().replace(/^\[(.*)\]$/,'$1').trim().toLowerCase()
@@ -93,8 +93,13 @@ export function matchesIncoming(rule:string,binding:string,effect:Incoming,succe
 export function matchesUse(rule:string,binding:string,roll:FlawRoll,outcome?:string,target?:Binding){
   if(roll.summoned)return rule==='flaw.n-when-summon' || rule==='flaw.n-when-summon-x' &&
     (target?.id && roll.skillId ? target.id===roll.skillId : same(binding,roll.skillName))
-  const skill=roll.skillName??(['health','stamina'].includes(roll.skillId??'')?roll.skillId:roll.name)
-  const bound=target?.kind==='Skill' ? (target.id ? target.id===roll.skillId : same(binding,skill)) :
+  // A Skill binding without an ID is how the original picker stored Universals.
+  // An Independent rolls Health but its own ID still owns Improvement.
+  const id=roll.fn==='Independent'?'health':roll.skillId
+  const universal=id==='health'||id==='stamina'
+  const skill=universal?id:roll.skillName??roll.name
+  const bound=target?.kind==='Skill' ? (target.id ? target.id===id :
+    (universal || !id || !['health','stamina'].includes(normalized(binding))) && same(binding,skill)) :
     (!target && same(binding,skill)) || (!incompleteWhen(binding) && (roll.flawTags
       ? roll.flawTags.some(t=>(!target || t.kind===target.kind) && (t.kind==='Restriction'?receiptNames(t.name,roll):[t.name]).some(name=>tagMatches(binding,name,t.kind)))
       : (roll.flawSkillTags??[]).some(name=>receiptNames(name,roll).some(label=>tagMatches(binding,label,target?.kind)))))

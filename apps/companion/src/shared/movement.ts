@@ -82,11 +82,20 @@ export function move(a: Positioned, id: string | undefined, to: number, fdos?: n
   place(a, id, plan.end)
   return play
 }
+// Independent Tags · Revive resets the removal from a failed recovery, too.
+export function reviveSummon(state: PlayState['root']) {
+  const next = { ...state, damage: 0, defeated: false }
+  delete next.recoveryLocked
+  return next
+}
+
 export function summon(a: Positioned, id: string, to: number | null, redeploy = false): PlayState {
   const owner = child(a, id)
   if (!owner || !a.position || !a.play || !independentRules(owner).summon) throw new Error('Summon unavailable.')
-  const removed = a.review?.children?.[id] === null
   const rules = independentRules(owner)
+  const locked = entityPlay(a.play,id).recoveryLocked
+  if (locked && !rules.revive) throw new Error('This Independent cannot recover until combat ends.')
+  const removed = a.review?.children?.[id] === null || locked === true
   if (redeploy && (!rules.detached || removed || to === null || to === position(a, id) || !availableTarget(a, id)))
     throw new Error('Choose a different Zone for a deployed Detached Summon.')
   if (
@@ -98,7 +107,7 @@ export function summon(a: Positioned, id: string, to: number | null, redeploy = 
   if (to !== null) {
     play = paySummon(owner, play)
     play = editEntity(play,undefined,s=>useFlaws(a.sheet!,s,undefined,owner,'summon'))
-    if (independentRules(owner).revive) play = editEntity(play, id, (s) => ({ ...s, damage: 0, defeated: false }))
+    if (rules.revive) play = editEntity(play, id, reviveSummon)
   }
   place(a, id, to)
   return withSummons(play,a.sheet!,a.review?.children)

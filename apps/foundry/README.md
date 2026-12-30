@@ -1,5 +1,15 @@
 # MUTTS for Foundry VTT
 
+## Player combat and Skill Rolls in 0.15.265
+
+During Deployment, the GM resets AP before the Player receives the prompt. At Start of Turn, apply the Stamina award in the open review or use the roll card in chat. Both controls share one receipt.
+
+Players without token creation permission can use **Place Token** or **Summon** while the active GM is viewing the same active scene. The GM client verifies ownership, placement and any Summon costs before creating the token. The Player chooses the Zone for a Detached Summon.
+
+A Critical Failure on recovery withdraws the Summon and ends its temporary Flaw increases. A Defeated Independent still in combat can use eligible [Automatic] [Innate] Reactions. Once removed it cannot respond.
+
+Group and Assisting Skill Rolls exclude expended Rewards and lost attachments. An Independent can still contribute Health outside combat. Its Health roll triggers Flaws bound to Universal Health and keeps Improvement on the Independent. When a custom Skill shares a name with Health or Stamina, the Flaw picker distinguishes **Universal** and **Skill**.
+
 ## Conditions and targeting in 0.15.244
 
 Disable blocks new uses of the affected Skill and suppresses its Passive effects. If Wounded requires Damage above zero. A numeric Range Tag requires a known legal distance to another target in tracked combat. Tokens can still move freely on unassigned ground.

@@ -14,7 +14,23 @@ import {
 import { independentPools } from '@mutts/core/library/skill-trackers'
 import { coreReference, resolveCorePlay } from './core.ts'
 
-export type Holder = Character & { position?: number; sourceId?: string }
+import { combatZones, independentRules } from '@mutts/core/library/combat-zones'
+import { availableTarget } from './combat-targets.ts'
+
+export type Holder = Character & { position?: number; sourceId?: string; review?: { children?: Record<string, number | null> } }
+
+// Transferable · use the actual participant's placement, including Detached Skills.
+export function transferZone(actor: Holder, id?: string) {
+  if (!availableTarget(actor, id)) return
+  const child = id && actor.sheet?.skills.find(s => s.id === id)
+  const placed = id ? actor.review?.children?.[id] : undefined
+  if (child && child.function === 'Independent' && placed === undefined) {
+    const rules = independentRules(child)
+    if (rules.summon || rules.detached) return
+  }
+  const zone = placed ?? actor.position
+  return zone !== undefined && combatZones.includes(zone) ? zone : undefined
+}
 export type Options = { owner?: string; target?: string; parent?: boolean; links?: AttachmentChoices; keep?: boolean }
 export type Offer = Options & { id: string; to: string; skill: string; recipientPays: boolean }
 export type Transfer = {
@@ -99,7 +115,8 @@ export function exchange(
   options: Options = {},
 ) {
   if (from.id === to.id && options.owner === options.target) throw new Error('Choose another entity.')
-  if (combat && (from.position === undefined || from.position !== to.position))
+  const zone = combat && transferZone(from, options.owner)
+  if (combat && (!zone || zone !== transferZone(to, options.target)))
     throw new Error('Both participants must be in the same Combat Zone.')
   const left = holderCopy(from),
     right = from.id === to.id ? left : holderCopy(to)

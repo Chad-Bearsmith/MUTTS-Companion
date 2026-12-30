@@ -203,3 +203,105 @@ test('X Summon checks the owner and previews the exact cost without spending on 
   assert.throws(()=>reviewSummon(child,scene),/turn/)
   assert.deepEqual(writes,[])
 })
+
+test('Critical recovery failure clears Summon placement and removes its token in the recovery receipt',t=>{
+  const {child,entry,combat,prior}=deployed(t)
+  const data=JSON.parse(child.system.portable)
+  Object.assign(data.session.state,{damage:100,defeated:true})
+  child.system.portable=JSON.stringify(data)
+  globalThis.game.combats.get=id=>id===combat.id?combat:undefined
+  const result=prepareEffectTask(child,{kind:'recovery',combat:combat.id,degrees:10,success:false,critical:true})
+  const key='flags.mutts.placements.test.children.'+entry.id
+  assert.equal(result.operations.find(op=>op.documentName==='Actor').updates[0][key],null)
+  assert.equal(result.operations.find(op=>op.documentName==='Token').updates[0].hidden,true)
+  child.getFlag=(_,k)=>k==='recoveryLock'?result.changes['flags.mutts.recoveryLock']:undefined
+  assert.equal(prior.children[entry.id],3)
+  assert.equal(inEncounter(combat,child),false)
+  assert.equal(placementAction(child),'Summon')
+})
+
+test('Deployment readiness requires GM acknowledgement and local AP reset on both pools',async t=>{
+  const {deploymentReady}=await import('../src/turns.js')
+  const {combat,member,child,pools}=deployed(t)
+  combat.round=1
+  pools(3,0)
+  assert.equal(deploymentReady(combat,member),false)
+  combat.getFlag=()=>member.id
+  assert.equal(deploymentReady(combat,member),false)
+  pools(0,0)
+  const data=JSON.parse(child.system.portable)
+  data.session.state.ap=1
+  child.system.portable=JSON.stringify(data)
+  assert.equal(deploymentReady(combat,member),false)
+  data.session.state.ap=0
+  child.system.portable=JSON.stringify(data)
+  assert.equal(deploymentReady(combat,member),true)
+  combat.round=2
+  assert.equal(deploymentReady(combat,member),false)
+})
+
+test('Place Token delegates creation only to the active GM for an owned Independent on the same scene',async t=>{
+  const {handlePlacement}=await import('../src/independent-token.js')
+  const {actor,child,scene,combat,prior,entry,writes}=deployed(t)
+  scene.tokens=[]
+  scene.active=true
+  scene.dimensions={rect:{contains:()=>true}}
+  const player={active:true,viewedScene:scene.id}
+  const gm={isActiveGM:true}
+  const request={action:'Place Token',item:child.uuid,combat:combat.id,scene:scene.id,x:20,y:30}
+  const place=()=>handlePlacement(request,{user:player})
+  globalThis.game.user=gm
+  globalThis.canvas.ready=true
+  globalThis.canvas.grid={getSnappedPoint:p=>p}
+  actor.testUserPermission=()=>false
+  child.testUserPermission=()=>true
+  await assert.rejects(place,/ownership/)
+  actor.testUserPermission=()=>true
+  player.viewedScene='other'
+  await assert.rejects(place,/same active scene/)
+  player.viewedScene=scene.id
+  prior.children[entry.id]=null
+  await assert.rejects(place,/deployment/)
+  prior.children[entry.id]=3
+  assert.equal(writes.length,0)
+  assert.equal(await place(),true)
+  assert.equal(writes[0][0].data[0].flags.mutts.zone,3)
+  scene.tokens.push({flags:{mutts:{independentItem:child.uuid}}})
+  await assert.rejects(place,/already has a token/)
+  assert.equal(writes.length,1)
+})
+
+test('Stamina auto-open skips only an award already present in the matching turn dialog',async t=>{
+  const {reviewedAward}=await import('../src/card-prompt.js')
+  const reviews=[]
+  setup(t,{document:{querySelectorAll:()=>reviews}})
+  const card={querySelector:()=>({dataset:{staminaAward:'turn_c_2_a'}})}
+  assert.equal(reviewedAward(card),false)
+  reviews.push({dataset:{turnReview:'turn_c_2_b'}})
+  assert.equal(reviewedAward(card),false)
+  reviews.push({dataset:{turnReview:'turn_c_2_a'}})
+  assert.equal(reviewedAward(card),true)
+})
+
+test('Player placement without a GM stops before Zone selection and cannot submit twice while waiting',async t=>{
+  const {placeAtViewCenter}=await import('../src/independent-token.js')
+  const {child,scene,writes}=deployed(t)
+  scene.tokens=[]
+  Object.assign(globalThis.canvas,{ready:true,stage:{pivot:{x:50,y:50}}})
+  globalThis.CONFIG.Token.documentClass.canUserCreate=()=>false
+  globalThis.game.users={}
+  await assert.rejects(placeAtViewCenter(child),/active GM/)
+  const queries=[]
+  let complete
+  globalThis.game.users.activeGM={query:async(name,request)=>{
+    queries.push([name,request])
+    return new Promise(resolve=>{complete=resolve})
+  }}
+  const pending=placeAtViewCenter(child)
+  await assert.rejects(placeAtViewCenter(child),/previous placement/)
+  assert.equal(queries.length,1)
+  assert.equal(queries[0][1].item,child.uuid)
+  complete(true)
+  await pending
+  assert.equal(writes.length,0)
+})

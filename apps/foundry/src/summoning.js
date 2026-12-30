@@ -31,6 +31,7 @@ export function reviewSummon(item,scene){
   if(locked(owner))throw new Error('This owner has been removed from combat.')
   const plan=summonPlan(entry,record.play,limits.defeat)
   const revive=independentRules(entry).revive
+  if(!revive && locked(item))throw new Error('This Independent cannot recover until combat ends.')
   const child=currentScope(item).state
   const flaws=summonFlaws(owner,entry)
   const signature=JSON.stringify([turn,entry,plan.restrictions,plan.costs,flaws,child.damage,child.defeated,
@@ -75,7 +76,7 @@ export async function summonOperations(item,scene,zone,redeploy,expected){
   if(revive)Object.assign(child,{damage:0,defeated:false})
   const grant=autonomousGrant(item,child,{deployed:true})
   if(revive || grant)operations.push(documentUpdate(item,{'system.portable':JSON.stringify(data),...grant,
-    ...(revive && item.getFlag('mutts','recoveryLock') && {'flags.mutts.-=recoveryLock':null})}))
+    ...(revive && item.getFlag('mutts','recoveryLock') && {'flags.mutts.recoveryLock':new globalThis.foundry.data.operators.ForcedDeletion()})}))
 
   const card=el('article')
   card.className='mutts-chat mc-summon'

@@ -151,7 +151,7 @@ function MovePrompt({
   const from = position(actor, owner)
   const independent = child(actor, owner)
   const rules = restrictions(actor, owner)
-  const removed = actor.review?.children?.[owner ?? ''] === null
+  const removed = actor.review?.children?.[owner ?? ''] === null || !!(rules?.summon && !availableTarget(actor,owner))
   const ready = !!send && actor.id === turn && round > 1 && !busy
   const canMove = ready && !openingTasks(actor,round) && !rules?.fixed && !removed
   const canRedeploy = ready && !removed && !!rules?.summon && rules.detached && !openingTasks(actor, round)
@@ -292,15 +292,15 @@ export function CombatZones({
     const mine = send ?? (shared?.view.owned.includes(actor.id) ? shared.send : undefined)
     const ids = [undefined, ...actor.sheet!.skills.filter((s) => s.function === 'Independent').map((s) => s.id)]
     return ids.flatMap((owner) => {
-      const s = child(actor, owner),
-        removed = !!owner && actor.review?.children?.[owner] === null
+      const s = child(actor, owner)
+      const rules = restrictions(actor, owner)
+      const removed = !!rules?.summon && !availableTarget(actor,owner)
       if (
         !availableTarget(actor) ||
         (!removed && !availableTarget(actor, owner)) ||
         (owner && !actor.review?.children)
       )
         return []
-      const rules = restrictions(actor, owner)
       return [
         {
           key: actor.id + '/' + (owner ?? ''),

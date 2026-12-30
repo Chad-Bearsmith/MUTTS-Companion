@@ -1,4 +1,4 @@
-import { withSummons } from '@mutts/core/library/summon-flaws'
+import { isSummonSkill, withSummons } from '@mutts/core/library/summon-flaws'
 import { startCompel, recordedCounts } from '@mutts/core/library/compel-turn'
 import { compelHistory, compelSources, reduceCompel } from '../library/priority.ts'
 import type { Character } from '@mutts/core/domain/character'
@@ -10,7 +10,7 @@ import { isEnemy } from '@mutts/core/domain/sheet-type'
 import {reactionTotals} from '@mutts/core/library/reactions'
 import {reactionLinks,pendingReaction} from './targets.ts'
 import {responses,requireResponses} from './responses.ts'
-import {child,side,move,summon,preview,position} from './movement.ts'
+import {child,side,move,summon,reviveSummon,preview,position} from './movement.ts'
 import { activate, activationGroups, type ActivationChoice } from '@mutts/core/library/activation'
 import { permanentSources } from '@mutts/core/library/automatic-play'
 import { linked } from '@mutts/core/library/skill-payment'
@@ -134,6 +134,7 @@ export function skillsFor(a: Pick<OrderActor,'sheet'|'play'|'review'>, reactions
   if (!a.sheet || !a.play || a.play.root.recoveryLocked) return []
   return entities(a).flatMap((owner) => {
     const state = entityPlay(a.play!, owner?.id)
+    if (state.recoveryLocked) return []
     const skills = availableSkills(a.sheet!.skills, owner)
     const lost = lostRewards(coreReference, skills, state)
     return skills.flatMap((skill) => {
@@ -527,7 +528,7 @@ export function complete(room: Order, cmd: TaskCommand) {
           const skill=a.sheet!.skills.find(s=>s.id===c.id)
           if(c.summon && children[c.id] && skill)
             next=editEntity(next,undefined,s=>useFlaws(a.sheet!,s,undefined,skill,'summon'))
-          if (c.revive && children[c.id]) next = editEntity(next, c.id, (s) => ({ ...s, damage: 0, defeated: false }))
+          if (c.revive && children[c.id]) next = editEntity(next, c.id, reviveSummon)
         }
         next=withSummons(next,a.sheet!,children)
         return room.round === 1 ? resetDeploymentAP(next) : next
@@ -658,7 +659,16 @@ export function complete(room: Order, cmd: TaskCommand) {
     },
     { ...a.review, done, ...((pending||occurrence)&&{reactionTask:pending?{...pending,success}:{...occurrence!,success:rolled?.ok??success}}) },
   )
-  if (r?.recovery && entityPlay(a.play,r.owner?.id).recoveryLocked)
-    transferDelays(room,a,formerDelays(room,a,stamina(a),r.owner?.id))
+  if (r?.recovery && entityPlay(a.play,r.owner?.id).recoveryLocked) {
+    // Capture delayed effects at their original position before withdrawing the Summon.
+    const added = formerDelays(room,a,stamina(a),r.owner?.id)
+    if (!r.owner || isSummonSkill(r.owner)) {
+      const children = { ...a.review?.children }
+      for (const skill of a.sheet.skills)
+        if (isSummonSkill(skill) && (!r.owner || skill.id === r.owner.id)) children[skill.id] = null
+      save(a, play => withSummons(play, a.sheet!, children), { ...a.review, children })
+    }
+    transferDelays(room,a,added)
+  }
   if (a.play.root.defeated) releaseControl(room, a)
 }

@@ -84,10 +84,18 @@ export function addResolutionButton(message,card){
   }
 }
 
+// A live Start of Turn review owns the award. A closed review or an
+// unrelated turn must not swallow the normal Stamina resolution prompt.
+export function reviewedAward(element){
+  const key=element.querySelector('[data-stamina-award]')?.dataset.staminaAward
+  return !!key && Array.from(document.querySelectorAll('dialog[open] [data-turn-review]'))
+    .some(review=>review.dataset.turnReview===key)
+}
+
 export function registerCardPrompts(){
   async function openPending(message){
     const element=await message.renderHTML()
-    if(hasPending(element) && element.querySelector('[data-open-card]') && !message.getFlag('mutts','movement')?.effect)await openCardPrompt(message,true)
+    if(hasPending(element) && !reviewedAward(element) && element.querySelector('[data-open-card]') && !message.getFlag('mutts','movement')?.effect)await openCardPrompt(message,true)
   }
   const {Hooks,game}=globalThis
   Hooks.on('renderChatMessageHTML',(message,element)=>{

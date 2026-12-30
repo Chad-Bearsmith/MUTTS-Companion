@@ -313,3 +313,23 @@ test('Untracked Delayed N X keeps the effect and checks incoming Flaws without a
     }
   }
 })
+
+test('When X · Universal bindings survive a custom Skill with the same name',async()=>{
+  const {whenValue}=await import('@mutts/core/library/flaw-events')
+  for (const name of ['Health','Stamina']) {
+    const custom:Skill={...skill,id:id(),name}
+    const choices=whenChoices([custom],true)
+    const original=selectWhen(flaw('when-x',name).tags[0],name,whenChoices([],true))
+    assert.equal(whenValue(original,name,choices),name+' · Universal')
+    assert.deepEqual(choices.filter(c=>c.label===name).map(c=>c.detail),['Universal','Skill'])
+    const selected=selectWhen(original,name+' · Skill',choices)
+    assert.equal(selected.whenTarget?.id,custom.id)
+    for (const [suffix,outcome] of [['',undefined],['-success','success'],['-failure','failure']] as const) {
+      const testRoll=(skillId:string,t:typeof selected)=>matchesUse('flaw.n-when-x'+suffix,name,{skillName:name,skillId},outcome,t.whenTarget)
+      assert.ok(testRoll(name.toLowerCase(),original))
+      assert.ok(!testRoll(custom.id,original))
+      assert.ok(testRoll(custom.id,selected))
+      assert.ok(!testRoll(name.toLowerCase(),selected))
+    }
+  }
+})

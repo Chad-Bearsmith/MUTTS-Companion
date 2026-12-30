@@ -33,8 +33,16 @@ export function placement(doc, combat = globalThis.game?.combat) {
   const root = doc?.actor ?? doc
   return root?.getFlag?.('mutts', 'placements')?.[combat?.id]
 }
+// Keep already-running combats consistent even if an older client left a
+// Zone on a removed Independent. A Defeated entity alone is still present.
+export function recoveryRemoved(doc,combat=globalThis.game?.combat){
+  const lock=doc?.getFlag?.('mutts','recoveryLock')
+  return !!lock && !!combat?.started && (lock.combats??[lock.combat]).includes(combat.id) &&
+    lock.revision===((doc.actor??doc).getFlag?.('mutts','cleanupRevision')??'initial')
+}
 export function removed(doc,combat) {
-  return doc?.documentName === 'Item' && placement(doc,combat)?.children?.[readItem(doc).entry.id] === null
+  return doc?.documentName === 'Item' && (recoveryRemoved(doc,combat) ||
+    placement(doc,combat)?.children?.[readItem(doc).entry.id] === null)
 }
 export function tokenSide(t) {
   return t?.disposition != null ? String(t.disposition) : t?.actor?.type

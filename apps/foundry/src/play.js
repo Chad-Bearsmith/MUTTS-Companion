@@ -32,7 +32,7 @@ import { livePlay, matchesBinding, portableSources } from './conditions.js'
 import { staminaActionPoints } from './dice.ts'
 import { displayEffectGroups, effectsPage, groupsOf } from './effect-panel.js'
 import { effectOperations, documentUpdate } from './cleanup.js'
-import {relocate} from './zone-position.js'
+import {recoveryRemoved,relocate} from './zone-position.js'
 import { sceneRecipients, watchSceneRecipients } from './scene-recipients.js'
 import { resolutionView } from './resolution.js'
 import { resourceView, rollView } from './chat-card.js'
@@ -70,7 +70,11 @@ export function gameplayBackup(actor, amend) {
   const combat=globalThis.game?.combat
   const placement=combat?.started && actor.getFlag?.('mutts','placements')?.[combat.id]
   const participating=placement && Array.from(combat.combatants?.values()??[]).some(c=>c.actor?.uuid===actor.uuid)
-  record.play=withSummons(record.play,record.sheet,participating ? placement.children : undefined)
+  const children=participating && !recoveryRemoved(actor,combat) ? {...placement.children} : undefined
+  if(children)for(const item of actor.items){
+    if(item.type==='skill' && item.system.portable && recoveryRemoved(item,combat))children[readItem(item).entry.id]=null
+  }
+  record.play=withSummons(record.play,record.sheet,children)
   const zones=Array.from(globalThis.game?.actors??[]).filter(isZone)
   let itemIds
   function environmentalSources(independent){
@@ -481,7 +485,7 @@ export function staminaAward(message,r,surface='roll'){
   const key=r.apTurn?awardKey(r.apTurn):message.id+'_stamina'
   const saved=()=>actor && appliedReceipt(actor,key)
   const {node,body,update}=cardRow(key+'/'+surface,'Action Points',Boolean(saved()))
-  node.dataset.staminaAward=''
+  node.dataset.staminaAward=key
   if(!saved() && actor?.isOwner)node.dataset.turnPending=''
   const heading=el('div');heading.className='mc-live-values mc-line'
   const amount=el('strong');heading.append(el('span','Action Points'),amount);body.append(heading)

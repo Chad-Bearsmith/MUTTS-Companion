@@ -96,8 +96,45 @@ function tokenAt(item,board,point){
   },{parent:board.scene})
 }
 
+// The Player sends intent only. The active GM builds the token and computes
+// the deployment, costs and Flaw events again from the current documents.
+const placementQuery='mutts.placeIndependent'
+function creationGM(){
+  const {game,CONFIG}=globalThis
+  if(CONFIG.Token.documentClass.canUserCreate(game.user))return
+  const gm=game.users?.activeGM
+  if(!gm || gm===game.user)throw new Error('An active GM is needed to create this token.')
+  return gm
+}
+
+export async function handlePlacement(data,{user}){
+  const {game,canvas}=globalThis
+  const scene=canvas?.scene
+  if(!game.user.isActiveGM || !user?.active || !scene || !scene.active || scene.id!==data?.scene ||
+    user.viewedScene!==scene.id || !['Place Token','Summon'].includes(data.action))
+    throw new Error('The Player and active GM must be on the same active scene.')
+  const item=typeof data.item==='string' && globalThis.fromUuidSync(data.item)
+  const point={x:data.x,y:data.y}
+  function authorize(){
+    if(!game.user.isActiveGM || !user.active || canvas.scene!==scene || !scene.active || user.viewedScene!==scene.id ||
+      !item?.actor || item.pack || item.actor.pack || item.type!=='skill' ||
+      !item.actor.testUserPermission(user,'OWNER') || !item.testUserPermission(user,'OWNER') ||
+      (item.actor.token && item.actor.token.parent!==scene) ||
+      (data.combat??null)!==(game.combat?.id??null))
+      throw new Error('Review ownership and the current combat scene.')
+  }
+  authorize()
+  if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||!scene.dimensions.rect.contains(point.x,point.y)||
+    (data.zone!=null && !combatZones.includes(data.zone)) ||
+    (data.action==='Summon' && (typeof data.expected!=='string'||!data.expected)))
+    throw new Error('Review the placement and Summon costs.')
+  if(tokenFor(item,scene))throw new Error('This Independent already has a token.')
+  await placeIndependent(item,canvas,point,data.zone,{action:data.action,expected:data.expected,expectedOwnerZone:data.ownerZone,authorize})
+  return true
+}
+
 const placing=new Set()
-export async function placeIndependent(item,board,point,requested,{redeploy=false,expected,action,expectedOwnerZone}={}){
+export async function placeIndependent(item,board,point,requested,{redeploy=false,expected,action,expectedOwnerZone,authorize}={}){
   verify(item,board)
   const key=item.actor.uuid
   if(placing.has(key))throw new Error('Wait for the previous placement to finish.')
@@ -108,8 +145,14 @@ export async function placeIndependent(item,board,point,requested,{redeploy=fals
     const mode=placementAction(item,scene)
     if(action && action!==mode)throw new Error('Review the current deployment.')
     if(!redeploy && existing && mode!=='Summon')throw new Error('This Independent already has a token.')
-    if(!existing && !globalThis.CONFIG.Token.documentClass.canUserCreate(globalThis.game.user))
-      throw new Error('Token creation requires scene token permission.')
+    const gm=!existing && creationGM()
+    if(gm){
+      const success=await gm.query(placementQuery,{item:item.uuid,scene:scene.id,combat:globalThis.game.combat?.id,
+        action:mode,x:point.x,y:point.y,zone:requested,ownerZone:expectedOwnerZone,expected})
+      if(success!==true)throw new Error('The GM could not confirm placement. Review the scene before retrying.')
+      if(mode==='Summon' && independentRules(readItem(item).entry).costs.length)activationPrompt(item)
+      return true
+    }
     const token=existing??await tokenAt(item,board,point)
     const entry=readItem(item).entry,rules=independentRules(entry)
     const prior=placement(item)
@@ -136,8 +179,9 @@ export async function placeIndependent(item,board,point,requested,{redeploy=fals
       if(coords)Object.assign(data,coords)
       operations.push({action:'create',documentName:'Token',parent:scene,data:[data]})
     }
+    authorize?.()
     const result=await globalThis.foundry.documents.modifyBatch(operations)
-    if(deploying && rules.costs.length)activationPrompt(item)
+    if(!authorize && deploying && rules.costs.length)activationPrompt(item)
     return result
   }finally{placing.delete(key)}
 }
@@ -152,6 +196,7 @@ async function requestPlacement(item,board,point,drop=false){
     return unsummon(item,scene)
   }
   if(existing && action!=='Summon')throw new Error('This Independent already has a token.')
+  if(!existing)creationGM()
   const select=rules.detached && placement(item)?.children?.[entry.id]==null
   let matches=[]
   if(select && drop && mapped(scene)){
@@ -199,6 +244,7 @@ async function requestPlacement(item,board,point,drop=false){
 }
 
 export function registerIndependentDrops() {
+  globalThis.Hooks.once('init',()=>{globalThis.CONFIG.queries[placementQuery]=handlePlacement})
   globalThis.Hooks.once('ready',()=>repairIndependentArt())
   globalThis.Hooks.on('updateItem',(item,change)=>{
     if(item.actor && item.type==='skill' && change.img)void repairIndependentArt(item)

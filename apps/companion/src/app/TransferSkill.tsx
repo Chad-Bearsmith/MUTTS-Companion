@@ -6,7 +6,7 @@ import { skillCost } from '@mutts/core/library/build-cost'
 import { skillBase } from '@mutts/core/library/skill-totals'
 import { counterText, transferPlan } from '@mutts/core/library/rewards'
 import { coreReference } from '../library/core'
-import { holderCopy, scope, take, type Transfer, type Holder } from '../library/transfer'
+import { holderCopy, scope, take, transferZone, type Transfer, type Holder } from '../library/transfer'
 import { SheetIcon } from './SheetIcon'
 import './transfer.css'
 
@@ -96,13 +96,15 @@ export function TransferSkill({ actor, owner, skill, transfer, combat, close }: 
   const from = scope(source, owner)
   const [links, bind] = useState<Record<string, string>>({})
   const plan = transferPlan(coreReference, from.build.skills, skill.id, links)
+  const zone = combat ? transferZone(actor, owner) : undefined
   const choices = transfer.roster.flatMap((r) => {
-    if (!r.sheet || (combat && (actor.position === undefined || actor.position !== r.position))) return []
+    if (!r.sheet || (combat && !zone)) return []
     const ids: (string | undefined)[] = [undefined]
     if (!plan.entries.some((s) => s.function === 'Independent'))
       for (const s of r.sheet.skills) if (s.function === 'Independent') ids.push(s.id)
     return ids
       .filter((id) => actor.id !== r.id || owner !== id)
+      .filter((id) => !combat || transferZone(r, id) === zone)
       .map((id) => ({
         row: r,
         id,
@@ -216,7 +218,7 @@ export function TransferSkill({ actor, owner, skill, transfer, combat, close }: 
         <>
           <label>
             <span>
-              Recipient <small>{combat ? 'Zone ' + actor.position + ' Only' : 'Outside Combat'}</small>
+              Recipient <small>{combat ? (zone ? 'Zone ' + zone + ' Only' : 'Unavailable') : 'Outside Combat'}</small>
             </span>
             <select
               aria-label="Recipient"

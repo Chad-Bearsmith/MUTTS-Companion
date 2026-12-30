@@ -432,3 +432,29 @@ test('Hosted transfer · recipient consent, stale and replay protection, and pri
   assert.equal(b.sheet?.skills[0].id,root.id)
   assert.throws(()=>applyCommand(room,'b',accept),/closed/)
 })
+
+test('Transferable · Detached participants use their own Zone on either side before any payment',async()=>{
+  const {exchange,transferZone}=await import('../src/library/transfer.ts')
+  const flask=action('Flask',[tag('reward-unique.transferable'),tag('reward-restriction.no-improvement')])
+  const pet:IndependentSkill={...action('Pet',[tag('independent.summon'),tag('independent.detached')]),function:'Independent',total:null,entity:emptyIndependentBuild()}
+  const a={id:crypto.randomUUID(),name:'A',play:emptyPlay(),sheet:emptySheet(),revision:1,createdAt:'',updatedAt:'',position:2}
+  const b={...a,id:crypto.randomUUID(),play:emptyPlay(),sheet:emptySheet(),review:{children:{[pet.id]:3 as number|null}}}
+  a.sheet.skills.push(flask)
+  b.sheet.skills.push(pet)
+  a.play.root.ap=2
+  const give=()=>exchange(a,b,flask.id,true,false,{target:pet.id})
+  assert.equal(transferZone(b,pet.id),3)
+  assert.throws(give,/Combat Zone/)
+  b.review.children[pet.id]=null
+  assert.throws(give,/Combat Zone/)
+  assert.equal(a.play.root.ap,2)
+  a.position=3
+  b.review.children[pet.id]=3
+  const {left,right}=give()
+  assert.equal(left.play.root.ap,1)
+  const back=()=>exchange(right,left,flask.id,true,true,{owner:pet.id})
+  assert.equal(back().right.play.root.ap,0)
+  b.review.children[pet.id]=null
+  assert.throws(back,/Combat Zone/)
+  assert.equal(left.play.root.ap,1)
+})

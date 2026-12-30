@@ -1,8 +1,9 @@
+import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import { entityPlay } from '@mutts/core/domain/play'
 import { gameplayBackup, adjusted, currentScope, defeatIssue } from './play.js'
 import { entryCard, universalRoll } from './sheet-model.js'
-import { readItem } from './exchange.ts'
+import { readItem, reference } from './exchange.ts'
 import { evaluateSkillRoll, markCritical, cardData } from './roll.js'
 import { rollProfile } from './chat-card.js'
 import { groupsOf } from './effect-panel.js'
@@ -21,6 +22,7 @@ export const characters = user => globalThis.game.actors.filter(a => a.type === 
 export function contributions(actor,context='ordinary') {
   const {sheet,play} = gameplayBackup(actor).characters[0]
   const options = []
+  const lost = lostRewards(reference,sheet.skills,play.root)
   function add(key,label,value,doc=actor,mark=actor) {
     if (Number.isSafeInteger(value.total)) options.push({key,label,value,doc,mark})
   }
@@ -30,7 +32,10 @@ export function contributions(actor,context='ordinary') {
     // Contributing to a group check is voluntary, never an Automatic Reaction.
     if (defeatIssue({record:{play},state,independent:owner})) return
     const prefix = owner ? owner.name+' · ' : ''
-    for (const skill of availableSkills(sheet.skills,owner)) {
+    const skills = availableSkills(sheet.skills,owner)
+    const expended = owner ? lostRewards(reference,skills,state) : lost
+    for (const skill of skills) {
+      if (expended.has(skill.id) || lost.has(skill.id)) continue
       if (['Passive','Independent'].includes(skill.function)) continue
       const card = entryCard(skill,skill.id,{sheet,state,editable:true})
       if (!card.rollable) continue
@@ -44,7 +49,7 @@ export function contributions(actor,context='ordinary') {
   for (const item of actor.items) {
     if (item.type !== 'skill') continue
     const {entry} = readItem(item)
-    if (entry.function !== 'Independent') continue
+    if (entry.function !== 'Independent' || lost.has(entry.id)) continue
     const state = entityPlay(play,entry.id)
     const card = entryCard(entry,item.id,{sheet,state:play.root,editable:true},state.effects)
     add(JSON.stringify([entry.id,'health']),entry.name+' · Health',card.inspect(context),item,actor)
@@ -74,7 +79,7 @@ async function finish(message,state,check,option,mode) {
   const groups = fortuneGroups(groupsOf(currentScope(doc).state.effects),profile)
   const effective = rollMode(groups,{...profile,...queued},mode)
   const {roll,snapshot} = await evaluateSkillRoll({
-    name:titleOf(state),skillName:profile.skillName ?? check.roller.label,skillId:profile.skillId,
+    name:titleOf(state),...(profile.fn==='Independent' && {fn:profile.fn}),skillName:profile.skillName ?? check.roller.label,skillId:profile.skillId,
     flawTags:profile.flawTags,flawSkillTags:profile.flawSkillTags,
     improvement:profile.improvement,displayTags:[],effects:[],skipAP:true,
     context:check.roller.label,base,roller:doc.uuid,fortune:fortuneTasks(doc,groups,effective),

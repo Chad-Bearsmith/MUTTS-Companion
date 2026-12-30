@@ -14,7 +14,7 @@ import { eventRows, reactionScene, reactionToken, targetFacts } from './scene-re
 import { interposeLinks, linkedRolls, pendingRoll, childRolls, pendingChildren, eventOffer, eligibleEvent, reactionEvent, eventScope, recentEvents } from './reaction-events.js'
 import { readItem } from './exchange.ts'
 import { hasRule } from './declarations.js'
-import { tokenDoc } from './zone-position.js'
+import { removed, tokenDoc } from './zone-position.js'
 import { stableId, selectionId } from './card-history.js'
 import { rollExpired } from './roll-status.js'
 import { icon } from './icons.js'
@@ -37,7 +37,7 @@ export function reactionOptions(message, event, scene) {
   const facts=scene.map(row=>targetFacts(row,currentScope))
   const result = []
   for (const { doc, token, label, environment } of scene) {
-    if (environment || !doc.isOwner) continue
+    if (environment || !doc.isOwner || removed(doc)) continue
     const actor = doc.actor ?? doc
     const scope = currentScope(doc)
     const { state } = scope

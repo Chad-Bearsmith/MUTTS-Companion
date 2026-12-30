@@ -6,7 +6,8 @@ import {inEncounter} from './combat-recipients.js'
 import {reactionTotals} from '@mutts/core/library/reactions'
 import {offerOccurrence,requireResponses,reactionControls} from './responses.js'
 import {linkedRolls,eventScope} from './reaction-events.js'
-import {tokenFor,removed} from './zone-position.js'
+import {isSummonSkill} from '@mutts/core/library/summon-flaws'
+import {tokenFor,removed,placement,tokenMoves} from './zone-position.js'
 import {stableId} from './card-history.js'
 import {recipientStepper} from './recipient-values.js'
 import { isEffectActive } from '@mutts/core/library/skill-totals'
@@ -222,6 +223,15 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
         details='Damage '+state.damage+' → '+target.damage+' · '+(target.defeated?'Remains Defeated':'Recover from Defeated')
       }else if(task.critical){
         changes['flags.mutts.recoveryLock']={revision:(doc.actor??doc).getFlag('mutts','cleanupRevision')??'initial',combat:task.combat}
+        // Withdraw the Summon in the same receipt as the failed recovery. The
+        // owner's temporary Flaw Magnitude follows placement, not token visibility.
+        const combat=globalThis.game.combats.get(task.combat)
+        if(doc.actor && combat && placement(doc,combat) && isSummonSkill(readItem(doc).entry)){
+          const key='flags.mutts.placements.'+combat.id+'.children.'+readItem(doc).entry.id
+          operations.push(documentUpdate(doc.actor,{[key]:null}))
+          const token=tokenFor(doc,combat.scene)
+          if(token)operations.push(tokenMoves(token,null))
+        }
         details='Remains Defeated · Recovery locked until combat ends. Remove from combat.'
       }else details='Remains Defeated'
       break

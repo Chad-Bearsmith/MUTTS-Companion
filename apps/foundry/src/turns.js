@@ -311,6 +311,7 @@ function reminder(t,dialog,message){
   if(!c)return card
   if(start){
     if(!canRollStamina(c,t))return card
+    card.dataset.turnReview=key
     const rolled=globalThis.game.messages.find(m=>m.isContentVisible && m.getFlag('mutts','rollCard')?.apTurn && awardKey(m.getFlag('mutts','rollCard').apTurn)===key)
     if(rolled){
       const award=staminaAward(rolled,rolled.getFlag('mutts','rollCard'),dialog?'popup':'reminder')
@@ -406,6 +407,14 @@ function showTurn(t,message){
     dialog.show()
 }
 
+// Deployment Round · publish readiness only after the GM's AP batch. On
+// the owning client, wait for its own Actor and Item updates as well.
+export function deploymentReady(combat, member) {
+  return !!member?.actor && combat.combatant===member && combat.round===1 &&
+    combat.getFlag('mutts','deploymentReady')===member.id &&
+    entities(member.actor).every(doc=>!storedState(doc,JSON.parse(doc.system.portable))?.ap)
+}
+
 export function registerTurns(){
   registerCompel()
   const {Hooks,game}=globalThis
@@ -470,6 +479,26 @@ export function registerTurns(){
     }
   })
   for(const event of ['combatRound','combatTurn'])Hooks.on(event,navigateSurprise)
+  let pendingDeployment
+  function offerDeployment(){
+    if(!pendingDeployment)return
+    const {combat,member}=pendingDeployment
+    if(combat.combatant!==member || !combat.started || placementOf(member)) {
+      pendingDeployment=undefined
+      return
+    }
+    if(!deploymentReady(combat,member))return
+    pendingDeployment=undefined
+    if(assignee(member.actor)?.id===game.user.id)activationPrompt(member.actor,undefined,undefined,member)
+  }
+  Hooks.on('updateCombat',(combat,changes)=>{
+    const id=changes.flags?.mutts?.deploymentReady
+    const member=combat.combatant
+    if(!id || member?.id!==id || !member.actor?.isOwner || member.token?.getFlag('mutts','independentItem'))return
+    pendingDeployment={combat,member}
+    offerDeployment()
+  })
+  for(const event of ['updateActor','updateItem','updateActorDelta','updateToken'])Hooks.on(event,offerDeployment)
   Hooks.on('renderCombatTracker',(tracker,element)=>{
     const header=element.querySelector('.combat-tracker-header')
     header?.querySelector('[data-mutts-phase]')?.remove()
@@ -482,7 +511,8 @@ export function registerTurns(){
     const member=combat.combatant
     if(phase==='deployment'&&member?.actor?.isOwner&&!member.token?.getFlag('mutts','independentItem')&&!placementOf(member)){
       header.append(button('Deployment',()=>{
-        if(combat.combatant===member&&!placementOf(member))activationPrompt(member.actor,undefined,undefined,member)
+        if(!deploymentReady(combat,member))throw new Error('Wait for the GM to finish resetting Action Points.')
+        if(!placementOf(member))activationPrompt(member.actor,undefined,undefined,member)
       }))
     }
   })
@@ -508,10 +538,9 @@ export function registerTurns(){
           }
         }
         if(resets.length)await globalThis.foundry.documents.modifyBatch(resets)
+        if(combat.started && combat.round===next.round && combat.combatant?.id===next.combatantId)
+          await combat.setFlag('mutts','deploymentReady',next.combatantId)
       }
-      const participant=combat.combatants.get(next.combatantId)
-      const doc=participant && participantDocument(participant)
-      if(doc?.documentName==='Actor'&&!placementOf(participant)&&assignee(doc)?.id===game.user.id)activationPrompt(doc,undefined,undefined,participant)
     }
     if(!game.user.isActiveGM || !previous)return
     const incoming=combat.combatants.get(next.combatantId)

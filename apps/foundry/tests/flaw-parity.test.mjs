@@ -289,3 +289,23 @@ test('An Independent snapshots When X and its outcome using the same choices as 
     assert.equal(events.length,scope==='explicit'||scope==='private'?2:0,scope)
   }
 })
+
+test('Independent ordinary, recovery and group Health rolls bind Universal Flaws and retain Improvement identity',async t=>{
+  const {whenChoices,selectWhen}=await import('@mutts/core/library/flaw-events')
+  const {contributions}=await import('../src/group-roll.js')
+  const {rollProfile}=await import('../src/chat-card.js')
+  const {actor,add}=keeper(t)
+  const tags=['','-success','-failure'].map(s=>selectWhen(tag('flaw.n-when-x'+s,{N:5,X:'Health'}),'Health',whenChoices([],false)))
+  const debt=add('Debt',tags)
+  const pet={...add('Glass',[],true),function:'Independent',entity:{...emptyIndependentBuild(),flaws:[debt]}}
+  const doc={...itemSource(pet,1),id:'glass',actor,documentName:'Item',uuid:'Item.Glass',isOwner:true,getFlag(){}}
+  actor.items=[doc]
+  globalThis.fromUuidSync=id=>id===doc.uuid?doc:null
+  const profile=rollProfile(pet,{improvement:[]},'character')
+  const group=contributions(actor).find(o=>o.label==='Glass · Health')
+  assert.equal(group.mark,actor)
+  for(const roll of [profile,{...profile,recovery:true},group.value.profile]){
+    assert.equal(roll.skillId,pet.id)
+    assert.equal((await snapshotUses(doc,roll)).length,3)
+  }
+})

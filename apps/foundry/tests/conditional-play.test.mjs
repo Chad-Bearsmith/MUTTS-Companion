@@ -469,3 +469,77 @@ test('Prompted shared Reactions inspect current owner marks, including resolved 
     }
   }
 })
+
+test('Group and Assisting Rolls recheck expended Rewards and attachments before finalizing and rolling',async t=>{
+  const {contributions,participate}=await import('../src/group-roll.js')
+  const {resolveCorePlay}=await import('@mutts/core/library/official-play')
+  const record=exportActor(newActor('character','Scout')).characters[0]
+  const spell=(name,rule)=>({...readItem(newItem('skill',name,'Action')).entry,total:82,tags:[rule,tag('reward-restriction.no-improvement')]})
+  record.sheet.skills=[spell('Wand',tag('reward.uses',{N:1})),spell('Light',tag('reward-unique.attached-to-x',{X:'Wand'}))]
+  record.sheet.skills[0].tags.push(tag('reward-unique.transferable'))
+  record.play=resolveCorePlay(record.play,record.sheet)
+  const {actor}=combatDoc(t,record)
+  const gm={id:'gm',name:'GM',isGM:true,isActiveGM:true,active:true}
+  const other=Object.assign(newActor('character','Helper'),{id:'B',uuid:'Actor.B',documentName:'Actor',isOwner:true,getFlag(){},testUserPermission:()=>true})
+  actor.testUserPermission=()=>true
+  Object.assign(globalThis.game,{user:gm,users:new Map([['gm',gm]]),actors:[actor,other]})
+  const previous=globalThis.ChatMessage
+  t.after(()=>{globalThis.ChatMessage=previous})
+  let state
+  globalThis.ChatMessage={async create(data){
+    state=data.flags.mutts.groupRoll
+    globalThis.game.messages.set('g',{author:gm,visible:true,isContentVisible:true,getFlag:()=>state,async setFlag(_a,_b,s){state=s}})
+    return {id:'g'}
+  }}
+  const setUses=count=>{
+    const data=JSON.parse(actor.system.portable)
+    data.play.root.trackers[0].count=count
+    actor.system.portable=JSON.stringify(data)
+  }
+  for(const assisting of [false,true]){
+    setUses(1)
+    const key=contributions(actor).find(o=>o.label==='Light').key
+    const row={actor:actor.id,key}
+    const id=await participate({job:'create',difficulty:0,...(assisting && row)})
+    if(!assisting)await participate({id,job:'join',...row})
+    await participate({id,job:'join',actor:'B',key:'untrained'})
+    const perform=job=>participate({id,job,revision:state.revision})
+    setUses(0)
+    assert.ok(!contributions(actor).some(o=>['Wand','Light'].includes(o.label)))
+    await assert.rejects(perform('finalize'),/available Skill/)
+    setUses(1)
+    await perform('finalize')
+    setUses(0)
+    await assert.rejects(perform('roll'),/available Skill/)
+  }
+})
+
+test('Recovery · Defeated Automatic Innate responders disappear on removal, even with a stale token',async t=>{
+  const {reactionOptions}=await import('../src/responses.js')
+  const {emptyIndependentBuild}=await import('@mutts/core/domain/sheet')
+  const {emptyEntityPlay}=await import('@mutts/core/domain/play')
+  const {resolveCorePlay}=await import('@mutts/core/library/official-play')
+  const record=exportActor(newActor('character','Scout')).characters[0]
+  const child={...readItem(newItem('skill','Familiar','Independent')).entry,total:60,entity:emptyIndependentBuild(),tags:[tag('independent.summon')]}
+  child.entity.skills=[{...readItem(newItem('skill','Step','Reaction')).entry,total:65,
+    tags:['trigger.on-move','effect.move','range.any','unique.innate','restriction.automatic'].map(id=>tag(id))}]
+  record.sheet.skills=[child]
+  record.play.independent=[{id:child.id,state:{...emptyEntityPlay(null),defeated:true,damage:130}}]
+  record.play=resolveCorePlay(record.play,record.sheet)
+  const {actor,flags}=combatDoc(t,record)
+  const doc=actor.items[0],combat={id:'c',started:true,round:2,combatants:[{actor}]}
+  Object.assign(globalThis.game,{settings:{get:()=> 'Guided'},combat,combats:new Map([['c',combat]])})
+  const old=globalThis.fromUuidSync
+  t.after(()=>{globalThis.fromUuidSync=old})
+  globalThis.fromUuidSync=()=>null
+  const message={id:'m',flags:{mutts:{movement:{eventScope:'c/2'}}}}
+  const event={source:'someone',recipients:['someone']}
+  const offers=()=>reactionOptions(message,event,[{doc,token:doc.uuid,label:'Familiar'},{doc:actor,token:'someone',label:'Caster'}])
+  flags.placements={c:{zone:2,children:{[child.id]:2}}}
+  assert.equal(offers().length,1)
+  doc.getFlag=(_,k)=>k==='recoveryLock'?{revision:'initial',combat:'c'}:undefined
+  assert.equal(offers().length,0)
+  doc.getFlag=()=>undefined
+  flags.placements.c.children[child.id]=null
+  assert.equal(offers().length,0)
+})

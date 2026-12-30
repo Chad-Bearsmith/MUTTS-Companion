@@ -1784,3 +1784,46 @@ test('Prismlings · temporary contributions follow deployment, growth follows ea
   use(two,null,[20,15,0,0])
   assert.equal(a.play.root.flawEvents?.length,14)
 })
+
+test('Critical Failure on recovery removes a Summon and its bonuses until a Revive deployment',async()=>{
+  const {availableTarget}=await import('../src/library/combat-targets.ts')
+  const {entityPlay}=await import('@mutts/core/domain/play')
+  const a=participant('Rowan'), b=participant('Wolf'), room=encounter(a,b)
+  b.sheet.sheetType='enemy'
+  const pet={id:crypto.randomUUID(),name:'Ashwing',description:'',function:'Independent' as const,
+    total:50,buildPoints:100,entity:emptyIndependentBuild(),tags:['summon','detached','reset','revive'].map(t=>tag('independent.'+t))}
+  pet.entity.skills.push({id:crypto.randomUUID(),name:'Push Away',function:'Reaction',description:'',total:55,buildPoints:null,
+    tags:['trigger.on-move','effect.move','range.any','restriction.automatic','unique.innate'].map(t=>tag(t))})
+  a.sheet.skills=[pet,{...pet,id:crypto.randomUUID(),name:'Other',entity:emptyIndependentBuild()}]
+  a.sheet.flaws=[{id:crypto.randomUUID(),name:'Bond',description:'',flawPoints:null,magnitude:5,
+    tags:[tag('flaw.n-per-summon',{N:'5'}),tag('flaw.n-while-summon-x',{N:'5',X:'Ashwing'}),tag('flaw.n-when-summon',{N:'5'})],
+    bane:tag('flaw-bane.hinder-x',{X:'Health'})}]
+  a.play=resolveCorePlay(a.play,a.sheet)
+  const start=order(room,'start')
+  start.entries[0].surprise=true
+  applyCommand(room,'gm',start)
+  applyCommand(room,'gm',{type:'turn-task',action:'deploy',round:1,id:a.id,revision:a.revision,
+    placement:{zone:2,children:{[pet.id]:3,[a.sheet.skills[1].id]:null}},choice:{selected:[],pool:'parent'}})
+  applyCommand(room,'gm',{type:'advance'})
+  deploy(room)
+  const state=()=>entityPlay(a.play,pet.id)
+  Object.assign(state(),{damage:120,defeated:true})
+  applyCommand(room,'gm',{type:'advance'})
+  const task=startTasks(a).rolls.find(r=>r.recovery)!
+  const bonus=()=>a.play.root.effects.find(e=>e.name==='Hinder X')?.current
+  const before=bonus()!
+  const reaction=()=>skillsFor(a,true).some(row=>row.skill.name==='Push Away')
+  assert.ok(reaction())
+  applyCommand(room,'gm',{type:'turn-task',action:'complete',round:room.round,id:a.id,revision:a.revision,
+    key:task.key,entry:{mode:'Ordinary',raw:99}})
+  assert.equal(state().recoveryLocked,true)
+  assert.equal(room.actors.find(actor=>actor.id===a.id)?.review?.children?.[pet.id],null)
+  assert.equal(availableTarget(a,pet.id),false)
+  assert.equal(reaction(),false)
+  assert.equal(bonus(),before-10)
+  assert.equal(bonus(),10)
+  applyCommand(room,'gm',{type:'turn-task',action:'summon',round:room.round,id:a.id,revision:a.revision,owner:pet.id,to:2})
+  assert.equal(availableTarget(a,pet.id),true)
+  assert.deepEqual([state().damage,state().defeated,state().recoveryLocked],[0,false,undefined])
+  assert.equal(bonus(),before+5)
+})
