@@ -1,5 +1,13 @@
 # MUTTS for Foundry VTT
 
+## Independent deployment and settings in 0.15.284
+
+Confirm Deployment to place the owner's Independents. Foundry reuses linked tokens and creates missing ones with the Independent's portrait. Players who need the GM to create tokens should have the same active Scene open as the GM. A Detached Independent follows your Zone choice until you pick a separate Zone. Summons marked as removed stay off the map.
+
+Unsummoning preserves an Autonomous Independent's unspent AP within this combat. The Summon preview separates retained AP from a new grant. The owner's End of Turn applies the threshold even when the Independent is absent.
+
+Under **Configure Settings → MUTTS**, the GM can review Reaction modes or open **MUTTS Zone Setup** for the current Scene. Zone Setup is also directly below **Select Regions** in Region Controls.
+
 ## Returning tokens and Group and Assisting rolls in 0.15.272
 
 Removing and re-adding the same token after it has taken its turn preserves its AP. Its next turn comes in the next round, even if its Initiative changes. Separate tokens for one Actor have separate turns.
@@ -382,7 +390,7 @@ The turn owner can resolve each entry separately and in any order. An Enemy or a
 - **Recurring X** offers typed Damage and **Regenerate** offers Damage reduction. Applying either from a sheet or roll creates a private confirmation using the incoming Magnitude. The next start-of-turn review uses the active group’s effective Magnitude and applicable Damage or recovery adjustments.
 - **Disable X** offers a one-point reduction at turn end and a repeatable **Spend 1 AP to Reduce** action on the Effects tab. **Compel X** shows the highest priority and lets the owner confirm a qualifying AP expenditure. **Controlled by X** offers a forced-action reduction. A linked controller’s turn, defeat or removal from the tracker offers a release. The table resolves equal priorities. Older unlinked controller names can be handled with the sheet’s source controls.
 - A **Defeated Health Roll** appears for eligible characters and Independents. Confirm its result in chat. A Critical Success can restore Stamina eligibility during the same turn. A Critical Failure locks recovery until combat ends and gives the GM a removal control for a tracked combatant. Enemies follow their own defeat rules.
-- **N Free** has a per-Skill counter. Use the roll card to spend a free use and the turn review to refresh it. **Autonomous N** offers to replace the Independent’s unspent AP with its allowance.
+- **N Free** has a per-Skill counter. Use the roll card to spend a free use and the turn review to refresh it. **Autonomous N** adds N AP once on an eligible turn. The owner's turn ends with at most N AP in the Independent's pool.
 - **Fortune** and **Misfortune**, including matching X variants, suggest the roll mode and show cancellation. Choose the mode, roll, and confirm a reduction for each source that actually granted the result. **Move** displays the maximum distance and accepts an attempted distance. The card calculates the zones prevented by Immobile and the remaining movement. The table moves tokens.
 - **Erase X** offers to reduce the named Boon and clear Erase. **Inactivate X** freezes the matching Boon. **Control** records the Skill user, and **Compel** accepts the compulsion on use. **Cumulative X** adds the incoming Magnitude. **Delayed N X** schedules a declared condition on the selected recipient and offers it on the caster’s due turn. Choose the encounter if the caster participates in more than one.
 

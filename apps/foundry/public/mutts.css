@@ -334,3 +334,6 @@ dialog.mutts-prompt .mutts-recipient-list .mutts-check:has(:checked){background:
 dialog.mutts-prompt .mutts-recipient-list .mutts-check:has(:disabled){cursor:default;color:var(--muted)}
 dialog.mutts-prompt .mutts-role-choice{padding:8px 10px;border-inline-start:3px solid var(--accent);overflow-wrap:anywhere}
 dialog.mutts-prompt .mutts-role-choice .mutts-damage-choices button{flex:1}
+
+/* Foundry treats setting hints as plain text. Keep one line per mode. */
+#settings-config .form-group:has([name="mutts.reactionMode"]) .hint {white-space:pre-line}

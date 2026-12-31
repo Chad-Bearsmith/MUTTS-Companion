@@ -13,11 +13,12 @@ export function autonomousGrant(item,state,{turn,deployed}={}){
   if(!current || current.round<2)return
   const key=awardKey(current)
   if(item.getFlag('mutts','autonomousTurn')===key)return
-  if(state.defeated || !(deployed ?? !removed(item))){
+  if(state.defeated){
     state.ap=0
     return
   }
-  // Edition 54 · retained AP survives until it is spent.
+  // Edition 55 · no grant or loss for an absent Summon. Its cap applies at turn end.
+  if(!(deployed ?? !removed(item)))return
   state.ap=(state.ap??0)+n
   return {'flags.mutts.autonomousTurn':key}
 }

@@ -62,16 +62,19 @@ function pending(c) {
 }
 function preview(c) { return withPlayRead(()=>endPreview(c)) }
 function endPreview(c) {
-  const conditions = activeEntities(c).map((doc) => {
+  const active = new Set(activeEntities(c))
+  const conditions = entities(c.actor).map((doc) => {
     const {state, limits}=currentScope(doc)
     const cap=limits.ap != null && state.ap>limits.ap ? Math.max(0,limits.ap) : undefined
+    // An absent Independent only participates in its AP threshold check.
+    if(!active.has(doc))return {doc,absent:true,disable:[],compel:[],ap:state.ap,cap}
     const disable = disableReductions(doc)
     const model = reviewCompel(doc)
     return { doc, disable, compel:model.all, model, ap:state.ap, cap }
   })
   const uses = pending(c)
   const snapshot = JSON.stringify([
-    conditions.map(({ doc, disable, model, ap, cap }) => [doc.uuid, disable, model.signature, ap, cap]),
+    conditions.map(({ doc, disable, model, ap, cap }) => [doc.uuid, disable, model?.signature, ap, cap]),
     uses.map((u) => u.message.id),
   ])
   return { conditions, uses, snapshot }
@@ -186,8 +189,14 @@ export async function reviewAdvance(combat, advance, startPending) {
           return
         }
         const operations = []
-        for (const { doc, disable, compel, cap:set } of conditions) {
+        for (const { doc, disable, compel, cap:set, absent } of conditions) {
           if (!disable.length && !compel.length && set === undefined) continue
+          if(absent){
+            const data=JSON.parse(doc.system.portable)
+            storedState(doc,data).ap=set
+            operations.push(documentUpdate(doc,{'system.portable':JSON.stringify(data)}))
+            continue
+          }
           const result = prepareEffectTask(doc, { kind: 'turn-end', cap: set, counts: compel.length ? drafts.get(doc.uuid)?.counts : undefined })
           if (result) operations.push(...result.operations, documentUpdate(doc, result.changes))
         }

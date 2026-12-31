@@ -1,6 +1,17 @@
 import {reactionModes} from '@mutts/core/library/reaction-modes'
 import {button,el,promptActions,sheetDialog,showDialog} from './controls.js'
 
+const descriptions = {
+  ...reactionModes,
+  Manual: 'Skip optional prompts. Players can roll Reactions manually from their sheets. Combat targets are still required.',
+}
+const mandatory = '[Automatic] Reactions are always mandatory.'
+export const reactionSetting = {
+  choices: Object.fromEntries(Object.keys(descriptions).map(mode=>[mode,mode])),
+  hint: [...Object.entries(descriptions).map(([mode,description]) =>
+    mode+(mode==='Guided'?' (default)':'')+ ' — '+description),mandatory].join('\n'),
+}
+
 function combatSettings(){
   const {game}=globalThis
   const editable=game.user.isGM
@@ -10,7 +21,7 @@ function combatSettings(){
   list.setAttribute('role','radiogroup')
   list.setAttribute('aria-label','Reaction Mode')
   list.append(el('strong','Reaction Mode'))
-  for(const [mode,description] of Object.entries(reactionModes)){
+  for(const [mode,description] of Object.entries(descriptions)){
     const label=el('label'),radio=el('input'),text=el('span')
     label.className='mode-choice'
     radio.type='radio'

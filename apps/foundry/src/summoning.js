@@ -40,17 +40,23 @@ function summonPreview(item,scene){
   if(!revive && locked(item))throw new Error('This Independent cannot recover until combat ends.')
   const child=currentScope(item).state
   const flaws=summonFlaws(owner,entry,scope)
-  const signature=JSON.stringify([turn,entry,plan.restrictions,plan.costs,flaws,child.damage,child.defeated,
+  const retained=child.defeated ? 0 : child.ap??0
+  const preview={ap:retained,defeated:!revive && child.defeated}
+  autonomousGrant(item,preview,{turn,deployed:true})
+  const grant=preview.ap-retained
+  const signature=JSON.stringify([turn,entry,plan.restrictions,plan.costs,flaws,child.damage,child.defeated,retained,grant,
     placement(item).children[entry.id],item.getFlag('mutts','autonomousTurn')])
-  return {entry,state,plan,flaws,revive,damage:child.damage,signature}
+  return {entry,state,plan,flaws,revive,damage:child.damage,retained,grant,signature}
 }
 
 export function renderSummonPreview(container,item,scene){
-  const {plan,flaws,revive,damage,signature}=reviewSummon(item,scene)
+  const {plan,flaws,revive,damage,retained,grant,signature}=reviewSummon(item,scene)
   const list=el('div')
   list.className='summon-review'
   list.append(el('b',plan.restrictions.join(' · ')||'Free Action'))
   for(const line of plan.costs)list.append(el('span',line))
+  if(retained)list.append(el('span','Retained AP · '+retained))
+  if(grant)list.append(el('span','Autonomous · +'+grant+' AP → '+(retained+grant)+' AP'))
   if(revive)list.append(el('span','Revive · Damage '+damage+' → 0'))
   for(const name of flaws)list.append(el('span',name))
   container.append(list)
@@ -79,10 +85,10 @@ export async function summonOperations(item,scene,zone,redeploy,expected){
   }
   operations.push(documentUpdate(owner,changes))
   const data=JSON.parse(item.system.portable),child=storedState(item,data)
+  if(child.defeated && child.ap)child.ap=0
   if(revive)Object.assign(child,{damage:0,defeated:false})
-  if(redeploy && child.ap)child.ap=0
   const grant=autonomousGrant(item,child,{deployed:true})
-  if(revive || grant || redeploy)operations.push(documentUpdate(item,{'system.portable':JSON.stringify(data),...grant,
+  if(revive || grant)operations.push(documentUpdate(item,{'system.portable':JSON.stringify(data),...grant,
     ...(revive && item.getFlag('mutts','recoveryLock') && {'flags.mutts.recoveryLock':deleteField()})}))
 
   const card=el('article')
@@ -110,11 +116,6 @@ export async function unsummon(item,scene){
   if(!token||removed(item))throw new Error('Review the current deployment.')
   const key='flags.mutts.placements.'+turn.combat+'.children.'+independentEntry(item).id
   const ops=[documentUpdate(item.actor,{[key]:null}),tokenMoves(token,null)]
-  const data=JSON.parse(item.system.portable),child=storedState(item,data)
-  // Preserve autonomousTurn so redeployment never grants a second pool.
-  if(child?.ap){
-    child.ap=0
-    ops.push(documentUpdate(item,{'system.portable':JSON.stringify(data)}))
-  }
+  // Keep both the Independent's balance and this turn's grant receipt.
   await globalThis.foundry.documents.modifyBatch(ops)
 }

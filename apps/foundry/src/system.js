@@ -1,3 +1,4 @@
+import {registerDeploymentQuery} from './activation.js'
 import {registerZones} from "./zone-controls.js"
 import { libraryChoices } from '@mutts/core/library/library-selection'
 import { chooseLibrary } from './library-choice.js'
@@ -138,6 +139,7 @@ Hooks.once('init', () => {
   registerCardHistory()
   registerTurns()
   registerEnemyDefeat()
+  registerDeploymentQuery()
   registerDeployment()
   registerZones()
   registerFlawCards()

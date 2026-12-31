@@ -124,11 +124,15 @@ test('Autonomous N · one grant per granted owner turn, including deployment and
   grant()
   assert.equal(state.ap,3)
   combat.round++
+  state.ap=2
   const delayed=autonomousGrant(item,state,{deployed:false})
-  assert.equal(state.ap,0)
-  assert.equal(delayed,undefined)
-  grant()
   assert.equal(state.ap,2)
+  assert.equal(delayed,undefined)
+  combat.round++
+  grant()
+  assert.equal(state.ap,4)
+  grant()
+  assert.equal(state.ap,4)
 })
 
 function deployed(t,restrictions=[]){
@@ -475,7 +479,7 @@ test('A reconnecting GM clears a missed fresh arrival but preserves a returning 
   assert.equal(JSON.parse(writes[0][0].updates[0]['system.portable']).play.root.ap,0)
 })
 
-test('Unsummoning clears only the Independent AP and leaves the once-per-turn grant intact',async t=>{
+test('Unsummoning preserves both AP pools and leaves the once-per-turn grant intact',async t=>{
   const {child,scene,writes,pools}=deployed(t,[])
   pools(5,0)
   const data=JSON.parse(child.system.portable)
@@ -484,8 +488,83 @@ test('Unsummoning clears only the Independent AP and leaves the once-per-turn gr
   await unsummon(child,scene)
   const updates=writes[0].flatMap(op=>op.updates)
   const changed=updates.filter(row=>row['system.portable'])
-  assert.equal(changed.length,1)
-  assert.equal(changed[0]._id,child.id)
-  assert.equal(JSON.parse(changed[0]['system.portable']).session.state.ap,0)
+  assert.equal(changed.length,0)
   assert.ok(updates.every(row=>!Object.keys(row).some(key=>key.includes('autonomousTurn'))))
+})
+
+test('Deployment · place the missing portrait in its Region, reuse existing tokens and skip removed Summons',async t=>{
+  const {deploymentTokens}=await import('../src/deployment-tokens.js')
+  const {child,actor,scene,member,entry}=deployed(t)
+  scene.grid={size:100,getSnappedPoint:p=>p}
+  scene.dimensions={sceneRect:{x:0,y:0,right:400,bottom:200}}
+  scene.regions=[1,2].map(zone=>({flags:{mutts:{zone}},testPoint:p=>p.x<200?zone===1:zone===2}))
+  const existing=scene.tokens[0]
+  Object.assign(existing,{x:100,y:0,width:1,height:1})
+  member.token={id:'main',actor,parent:scene,x:0,y:0,width:1,height:1}
+  scene.tokens.push(member.token)
+  scene.tokens.get=id=>scene.tokens.find(t=>t.id===id)
+  const item=independent(portrait)
+  item.actor=actor
+  actor.items.push(item)
+  actor.getTokenDocument=data=>({parent:scene,width:1,height:1,toObject:()=>data})
+  const id=readItem(item).entry.id
+  const [moves,create]=await deploymentTokens(member,1,{[entry.id]:1,[id]:2})
+  assert.deepEqual(moves.updates.map(m=>m._id),['main',existing.id])
+  assert.equal(create.data.length,1)
+  const token=create.data[0]
+  assert.equal(token.texture.src,portrait)
+  assert.equal(token.flags.mutts.independentItem,item.uuid)
+  assert.equal(token.flags.mutts.zone,2)
+  assert.equal(token.x,200)
+  assert.equal((await deploymentTokens(member,1,{[entry.id]:1,[id]:null})).length,1)
+  scene.regions=[]
+  const [,free]=await deploymentTokens(member,1,{[entry.id]:1,[id]:1})
+  assert.equal(free.data[0].y,100)
+  assert.equal(child.uuid,existing.flags.mutts.independentItem)
+})
+
+test('Deployment · the active GM checks the requesting player and scene before accepting choices',async t=>{
+  const {handleDeployment}=await import('../src/activation.js')
+  const {actor,member,combat,scene}=deployed(t)
+  globalThis.game.user.isActiveGM=true
+  scene.active=true
+  member.token={parent:scene}
+  combat.combatants.get=id=>id===member.id?member:undefined
+  const user={active:true,viewedScene:scene.id}
+  const input={scene:scene.id,member:member.id,round:combat.round,combat:combat.id,selected:[]}
+  actor.testUserPermission=()=>false
+  await assert.rejects(handleDeployment(input,{user}),/ownership/)
+  actor.testUserPermission=()=>true
+  await assert.rejects(handleDeployment({...input,scene:'other'},{user}),/ownership/)
+  await assert.rejects(handleDeployment(input,{user:{...user,active:false}}),/ownership/)
+  await assert.rejects(handleDeployment({...input,round:1},{user}),/ownership/)
+})
+
+test('MUTTS world settings · one plain-text line per Reaction mode, then the mandatory rule',async()=>{
+  const {reactionSetting}=await import('../src/combat-settings.js')
+  assert.deepEqual(Object.keys(reactionSetting.choices),['Guided','Assisted','Manual'])
+  const lines=reactionSetting.hint.split('\n')
+  assert.equal(lines.length,4)
+  assert.match(lines[0],/^Guided \(default\)/)
+  assert.match(lines[1],/^Assisted/)
+  assert.match(lines[2],/Combat targets are still required/)
+  assert.equal(lines[3],'[Automatic] Reactions are always mandatory.')
+  assert.doesNotMatch(reactionSetting.hint,/<[^>]*>/)
+})
+
+test('Edition 55 · a stale Summon preview cannot restore AP after the balance changes', async t=>{
+  const {summonOperations}=await import('../src/summoning.js')
+  const {child,scene,prior,entry,writes}=deployed(t)
+  prior.children[entry.id]=null
+  const data=JSON.parse(child.system.portable)
+  data.entry.tags.push(tag('independent.autonomous-n',{N:'2'}))
+  data.session.state.ap=2
+  child.system.portable=JSON.stringify(data)
+  const before=reviewSummon(child,scene)
+  assert.equal(before.retained,2)
+  assert.equal(before.grant,2)
+  data.session.state.ap=1
+  child.system.portable=JSON.stringify(data)
+  await assert.rejects(summonOperations(child,scene,2,false,before.signature),/Review again/)
+  assert.deepEqual(writes,[])
 })

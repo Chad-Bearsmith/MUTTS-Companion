@@ -65,7 +65,7 @@ export function removed(doc,combat=currentEncounter()) {
 export function tokenSide(t) {
   return t?.disposition != null ? String(t.disposition) : t?.actor?.type
 }
-function size(t) {
+export function size(t) {
   const grid = t.parent.grid.size
   return { w: t.object?.w ?? t.width * grid, h: t.object?.h ?? t.height * grid }
 }
@@ -114,7 +114,7 @@ export function nearest(t, to, reserved = new Map(), origin = t) {
         const distance = (origin.x - x) ** 2 + (origin.y - y) ** 2
         if (
           distance >= min ||
-          !at(t, { x, y }).includes(to) ||
+          (to != null && !at(t, { x, y }).includes(to)) ||
           blocked.some((b) => b.x < x + w && x < b.x + b.w && b.y < y + h && y < b.y + b.h)
         )
           continue
@@ -125,7 +125,7 @@ export function nearest(t, to, reserved = new Map(), origin = t) {
   }
   if (!best)
     throw new Error(
-      'No open position for ' + t.name + ' in Zone ' + to + '. Clear space or place the token manually.',
+      'No open position for ' + t.name + (to == null ? '' : ' in Zone ' + to) + '. Clear space or place the token manually.',
     )
   return best
 }

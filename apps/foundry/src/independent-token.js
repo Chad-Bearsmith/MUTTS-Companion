@@ -1,3 +1,4 @@
+import {tokenArt,tokenAt} from './deployment-tokens.js'
 import {activeTurn} from './turns.js'
 import {combatFor,memberFor,needsDeployment,checkDeployment} from './encounter.js'
 import {independentEntry,mapped,sceneZones,tokenFor,tokenMoves,placement,zoneOf,removed,recoveryRemoved,nearest,at} from './zone-position.js'
@@ -10,12 +11,6 @@ import { el, button, promptActions, sheetDialog, showDialog } from './controls.j
 
 export function independentLink(actor) {
   return actor?.token?.getFlag('mutts', 'independentItem')
-}
-
-// Imported Independent portraits live in the portable Skill. File-picker
-// images live on the Foundry Item, just as they do on the play sheet.
-function tokenArt(item,entry) {
-  return entry.entity?.art || item.img
 }
 
 // Older placements copied the default Item icon. Only the active GM repairs
@@ -109,14 +104,6 @@ function verify(item,board){
   const combat=combatFor(item)
   if(placement(item) && combat?.scene && combat.scene.id!==board.scene.id)
     throw new Error('Open the combat scene to manage this Independent.')
-}
-
-function tokenAt(item,board,point){
-  const {x,y}=board.grid.getSnappedPoint(point,{mode:globalThis.CONST.GRID_SNAPPING_MODES.TOP_LEFT_CORNER})
-  return item.actor.getTokenDocument({
-    x,y,name:item.name,actorLink:false,texture:{src:tokenArt(item,independentEntry(item))},
-    flags:{mutts:{independentItem:item.uuid}},
-  },{parent:board.scene})
 }
 
 // The Player sends intent only. The active GM builds the token and computes

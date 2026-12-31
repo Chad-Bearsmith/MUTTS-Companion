@@ -2,7 +2,7 @@ import {effectIndex} from './flaw-triggers.js'
 import {settleDeparted} from './combat-recipients.js'
 import {openCardPrompt} from './card-prompt.js'
 import {groupKey,removalId,removalOptions} from './removal.js'
-import {trackerSettings} from './combat-settings.js'
+import {trackerSettings,reactionSetting} from './combat-settings.js'
 // SRD · Reaction Skills. Use the visible scene and the same inspected Skill
 // and payment dialog as the sheet. Never enumerate a non-owned sheet.
 import { reactionHints, taskOutcome } from '@mutts/core/library/reactions'
@@ -528,7 +528,7 @@ export function registerResponses() {
       config: true,
       type: String,
       default: 'Guided',
-      choices: { Assisted: 'Assisted', Guided: 'Guided', Manual: 'Manual' },
+      ...reactionSetting,
       onChange: () => {
         refresh()
         for(const node of document.querySelectorAll('[data-recipient-message]'))

@@ -14,7 +14,7 @@ import { groupsOf } from './effect-panel.js'
 import { ruleOf } from './effect-rules.js'
 import { documentUpdate } from './cleanup.js'
 import { readItem } from './exchange.ts'
-import { zoneSetup } from './zone-setup.js'
+import { zoneSetup, registerZoneMenu } from './zone-setup.js'
 import { declaring, pendingStep } from './step-lock.js'
 export { pendingStep } from './step-lock.js'
 import { placeIndependent, refreshPlaceButtons } from './independent-token.js'
@@ -455,16 +455,20 @@ export function registerZones() {
       })
     }
   }
+  globalThis.Hooks.once('ready', registerZoneMenu)
   hooks.on('getSceneControlButtons', (controls) => {
-    if (globalThis.game.user.isGM && controls.regions)
-      controls.regions.tools.muttsZones = {
-        name: 'muttsZones',
-        title: 'MUTTS Zone Setup',
-        icon: 'fa-solid fa-table-columns',
-        order: 90,
-        button: true,
-        onClick: zoneSetup,
-      }
+    if (!globalThis.game.user.isGM || !controls.regions) return
+    const {tools} = controls.regions
+    // Keep Select first and leave the native drawing tools in their original order.
+    if (tools.select) tools.select.order = 0
+    tools.muttsZones = {
+      name: 'muttsZones',
+      title: 'MUTTS Zone Setup',
+      icon: 'fa-solid fa-table-columns',
+      order: 1,
+      button: true,
+      onChange: zoneSetup,
+    }
   })
   registerCardContent(hooks,(message,element)=>{
     if(!message.isContentVisible || !message.flags?.mutts?.movement?.pending)return

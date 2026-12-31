@@ -6,6 +6,37 @@ import { regionZone } from './zone-position.js'
 import { documentUpdate } from './cleanup.js'
 
 const colors = ['#cf8d78', '#e2b261', '#6cb998', '#88afe3', '#ba91cb']
+export function registerZoneMenu() {
+  const { game, foundry } = globalThis
+  if (!game.user?.isGM) return
+  game.settings.registerMenu('mutts', 'zoneSetup', {
+    name: 'MUTTS Zone Setup',
+    label: 'Open Zone Setup',
+    hint: 'Configure Combat Zones for the current Scene. Divide the map into five columns or rows, or assign existing Regions to Combat Zones.',
+    icon: 'fa-solid fa-table-columns',
+    restricted: true,
+    type: class ZoneMenu extends foundry.applications.api.ApplicationV2 {
+      async render() {
+        if (!game.user.isGM) return
+        if (!globalThis.canvas?.ready || !globalThis.canvas.scene)
+          return globalThis.ui.notifications.warn('Open a Scene to configure Combat Zones.')
+        const settings = game.settings.sheet
+        const restore = settings.rendered && !settings.minimized
+        if (restore) await settings.minimize()
+        const reopen = () => { if (restore && settings.rendered) void settings.maximize() }
+        try {
+          const dialog = zoneSetup()
+          if (dialog) dialog.addEventListener('close', reopen, {once:true})
+          else reopen()
+        } catch (error) {
+          reopen()
+          throw error
+        }
+      }
+    },
+  })
+}
+
 export function zoneSetup() {
   const { canvas, game } = globalThis,
     scene = canvas.scene
@@ -143,5 +174,5 @@ export function zoneSetup() {
     ),
   )
   render()
-  showDialog(dialog)
+  return showDialog(dialog)
 }
