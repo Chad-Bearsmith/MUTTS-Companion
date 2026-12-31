@@ -1903,3 +1903,48 @@ test('Rejoining an active encounter restores earned AP only for the same seat an
   assert.equal(returned.id,first.id)
   assert.equal(returned.play!.root.ap,2)
 })
+
+// Combat Rules · removing the current combatant must not consume a late
+// arrival's Start of Turn or reopen a running encounter as a fresh roster.
+test('A late Independent receives its first Autonomous grant after Deployment exactly once',()=>{
+  const first=participant('First'),late=participant('Late'),room=encounter(first)
+  room.round=3
+  Object.assign(first,{position:2,review:{children:{}}})
+  applyCommand(room,'gm',order(room,'start'))
+  const id=crypto.randomUUID()
+  late.sheet.skills=[{id,name:'Shard',description:'',function:'Independent',total:20,buildPoints:null,
+    entity:emptyIndependentBuild(),tags:[tag('independent.autonomous-n',{N:'2'})]}]
+  late.play=resolveCorePlay(late.play,late.sheet)
+  applyCommand(room,'gm',{type:'add',sheet:late,quantity:1})
+  applyCommand(room,'gm',order(room,'arrivals'))
+  applyCommand(room,'gm',{type:'remove',id:first.id})
+  const a=room.actors[0]
+  assert.equal(room.turn,a.id)
+  assert.equal(a.review?.round,undefined)
+  assert.equal(a.play!.independent[0].state.ap,0)
+  applyCommand(room,'gm',{type:'turn-task',action:'deploy',id:a.id,revision:a.revision,round:room.round,
+    placement:{zone:2,children:{[id]:2}},choice:{selected:[],pool:'parent'}})
+  assert.equal(a.play!.independent[0].state.ap,2)
+  a.play!.independent[0].state.ap=1
+  begin(room)
+  assert.equal(a.play!.independent[0].state.ap,1)
+  assert.equal(a.review?.automatic?.filter(n=>n.includes('Autonomous')).length,1)
+})
+
+test('An encounter without a current turn keeps new arrivals out of play until Deployment',()=>{
+  const first=participant('First'),extra=participant('Extra'),room=encounter(first)
+  room.round=3
+  Object.assign(first,{position:2,review:{children:{}}})
+  applyCommand(room,'gm',order(room,'start'))
+  applyCommand(room,'gm',{type:'add',sheet:participant('Pending'),quantity:1})
+  applyCommand(room,'gm',{type:'remove',id:first.id})
+  assert.equal(room.turn,null)
+  extra.play.root.ap=6
+  applyCommand(room,'gm',{type:'add',sheet:extra,quantity:1})
+  const actor=room.actors.at(-1)!
+  assert.equal(actor.play?.root.ap,0)
+  assert.ok(!targetDetails(room.actors).some(r=>r.key===actor.id))
+  applyCommand(room,'gm',order(room,'start'))
+  assert.ok(actor.review?.arriving)
+  assert.ok(!targetDetails(room.actors).some(r=>r.key===actor.id))
+})

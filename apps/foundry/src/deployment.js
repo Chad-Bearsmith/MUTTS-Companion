@@ -8,7 +8,7 @@ import {hasRule} from './declarations.js'
 import {spentSkill} from './spent-skill.js'
 import {readItem} from './exchange.ts'
 import {placementOf} from './activation.js'
-import {assignee} from './turns.js'
+import {assignee,resetDeploymentPools} from './turns.js'
 import {alphabetical} from './skill-tags.js'
 import {stableId} from './card-receipt.js'
 import {canUseDeployment} from './payment.js'
@@ -128,6 +128,7 @@ async function refresh(combat,force=false) {
     old?.close()
     return
   }
+  if(globalThis.game.user.isActiveGM && await resumePlacement(combat,currentStep(combat)))return
   const rows = await remaining(combat)
   if (!activeReview(combat) || !inDeployment(combat) || state(combat)!=='open') return
   const {user} = globalThis.game
@@ -196,12 +197,31 @@ function currentStep(combat) {
   return {combat:combat.id,round:combat.round,turn:combat.turn,combatant:combat.combatant?.id}
 }
 
+// A new combatant can sort before the current Initiative slot. The GM
+// returns the tracker to the missed placement before reviewing free uses.
+function missingPlacement(combat){
+  return combat.turns.find(c=>c.actor?.system?.portable && c.actor.type!=='environment' &&
+    !(combat.settings?.skipDefeated && c.isDefeated) && !c.token?.flags?.mutts?.independentItem && !placementOf(c))
+}
+async function resumePlacement(combat,step){
+  const member=missingPlacement(combat)
+  if(!member)return false
+  await resetDeploymentPools([member.actor])
+  if(!sameTurn(combat,step) || missingPlacement(combat)!==member)return true
+  const turn=combat.turns.indexOf(member)
+  if(turn>=0)await combat.update({turn,'flags.mutts.deploymentReady':member.id,
+    ...(state(combat)==='open' && {'flags.mutts.deploymentReview':null})})
+  return true
+}
+
 // Only a GM can see all outstanding uses, including those belonging to hidden combatants.
 async function reviewAsGM(combat,step) {
   if (!opening.has(combat.id)) opening.set(combat.id,(async () => {
+    if(await resumePlacement(combat,step))return 'placement'
     if (state(combat)!=='open') {
       const rows=await remaining(combat)
       if (!sameTurn(combat,step) || state(combat)==='complete') return 'stale'
+      if(await resumePlacement(combat,step))return 'placement'
       if (!rows.length&&!pendingFreeUses(combat).length) return 'clear'
       await combat.setFlag('mutts','deploymentReview','open')
     }
@@ -251,11 +271,13 @@ export function advanceDeploymentRound(combat,finish,advance) {
   const step=currentStep(combat)
   const pending=(async () => {
     if (globalThis.game.user.isGM) {
+      if(finish && await resumePlacement(combat,step))return combat
       if(finish&&(pendingFreeUses(combat).length||(await remaining(combat)).length))return combat
       const confirmed=finish && state(combat)==='open'
       if (!confirmed && await reviewAsGM(combat,step)!=='clear') return combat
     } else if (!await requestPlayerReview(combat,step)) return combat
     // Foundry checks the native round/turn update on the initiating client.
+    if(globalThis.game.user.isGM && missingPlacement(combat))return combat
     return sameTurn(combat,step) ? advance() : combat
   })().finally(()=>advancing.delete(combat))
   advancing.set(combat,pending)

@@ -102,7 +102,7 @@ async function offer(roller,card,start,returning=false){
 export function registerSkillControls(){
   const refresh=message=>{
     const roll=message?.flags?.mutts?.rollCard
-    if(!roll)for(const button of document.querySelectorAll('.mutts-desk [data-assist]'))
+    if(!roll)for(const button of document.querySelectorAll('.mutts-desk [data-assist],.mutts-desk [data-untrained]'))
       button.dispatchEvent(new globalThis.Event('refreshSkill'))
     for(const node of document.querySelectorAll('.mutts-desk [data-skill-action]')){
       if(!roll || (node.dataset.roller===roll.roller && node.dataset.skillAction===roll.skillId))
@@ -121,8 +121,15 @@ export function bindSkills(root,roller,cards,editable,scope){
     refresh()
   }
   if(scope)for(const node of root.querySelectorAll('[data-untrained],[data-roll="stamina"]')){
-    const reason=defeatIssue(scope,undefined,node.dataset.roll==='stamina')
-    if(reason){node.disabled=true;node.title=reason}
+    const title=node.title
+    function refresh(){
+      const reason=defeatIssue(scope,undefined,node.dataset.roll==='stamina') ||
+        ('untrained' in node.dataset && deploying(roller) && 'Complete Deployment on the Combat Tracker first.')
+      node.disabled=!!reason
+      node.title=reason||title
+    }
+    node.addEventListener('refreshSkill',refresh)
+    refresh()
   }
   for(const node of root.querySelectorAll('[data-skill-action]')){
     const card=cards.find(c=>c.portableId===node.dataset.skillAction)

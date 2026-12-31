@@ -10,6 +10,11 @@ function skillPicker(parent,actors,row) {
   const context=choose(parent,'Roll Context',[['ordinary','Standard Skill Roll'],['other-target','Targeting Others']])
   const skill=choose(parent,'Contributing Skill',[])
   const selected=()=>actors.find(a=>a.id===actor?.value)??actors[0]
+  // Close a stale contribution or creation prompt if its Character enters combat.
+  parent.dataset.groupAccess=''
+  parent.addEventListener('refreshGroup',()=>{
+    if(actors.some(inActiveCombat))parent.close()
+  })
   context.value=row?.context??'ordinary'
   function refresh() {
     const previous=skill.value || row?.key
@@ -127,27 +132,41 @@ function groupCard(message,state) {
   card.append(el('h3',titleOf(state)),content)
   if(state.phase==='cancelled') {card.append(el('small','Roll Cancelled'));return card}
   if(state.phase==='open') {
-    const owned=characters(user)
-    const unused=owned.filter(a=>!state.rows.some(r=>r.actor===a.id))
+    // An unused Character can join or leave combat without changing the
+    // contribution rows. Refresh locally on every open chat and prompt copy.
+    card.dataset.groupAccess=''
+    function eligibleButton(node,eligible){
+      function refresh(){
+        node.hidden=node.disabled=!eligible()
+      }
+      card.addEventListener('refreshGroup',refresh)
+      refresh()
+      return node
+    }
+    const unused=()=>characters(user).filter(a=>!state.rows.some(r=>r.actor===a.id))
     const own=state.rows.filter(r=>r.user===user.id)
     const invitations=state.invites.filter(i=>i.pending)
     const invited=invitations.some(i=>i.user===user.id)
     const lines=content.querySelectorAll('.group-person')
     state.rows.forEach((r,index)=>{
-      const actor=owned.find(a=>a.id===r.actor)
-      if(actor && r.user===user.id)lines[index].append(button('Edit',()=>contribution(message,state,[actor],r)))
+      const actor=game.actors.get(r.actor)
+      if(actor && r.user===user.id)lines[index].append(eligibleButton(
+        button('Edit',()=>contribution(message,state,[actor],r)),()=>characters(user).includes(actor)))
       if(r.actor!==state.initiator && (manager || r.user===user.id))
         lines[index].append(button(r.user===user.id?'Withdraw':'Remove',()=>send('withdraw',{actor:r.actor})))
     })
-    if(unused.length && (!own.length || user.isGM))action('Join Roll',()=>contribution(message,state,unused),invited)
+    if(!own.length || user.isGM)eligibleButton(action('Join Roll',()=>{
+      const choices=unused()
+      if(choices.length)contribution(message,state,choices)
+    },invited),()=>unused().length)
     if(invited)action('Decline',()=>send('decline'))
     if(manager){
       state.invites.forEach((i,index)=>{
         if(i.pending)lines[state.rows.length+index].append(button('Cancel Request',()=>send('dismiss',{user:i.user})))
       })
-      const players=game.users.filter(u=>u.active && u.id!==user.id && characters(u).length &&
+      const players=()=>game.users.filter(u=>u.active && u.id!==user.id && characters(u).length &&
         !state.rows.some(r=>r.user===u.id) && !invitations.some(i=>i.user===u.id))
-      if(players.length)action('Request Participation',()=>invite(message,players))
+      eligibleButton(action('Request Participation',()=>invite(message,players())),()=>players().length)
       const lead=check.eligible.length>1 && choose(card,'Choose Roller',check.eligible.map(r=>[r.actor,r.name]))
       if(lead){
         lead.value=check.roller.actor
@@ -182,6 +201,12 @@ function groupCard(message,state) {
 export function registerGroupRolls() {
   const {game,Hooks}=globalThis
   registerParticipation()
+  for(const hook of ['createCombatant','updateCombatant','deleteCombatant','createCombat','updateCombat','deleteCombat','userConnected']){
+    Hooks.on(hook,()=>{
+      for(const node of document.querySelectorAll('[data-group-access]'))
+        node.dispatchEvent(new globalThis.Event('refreshGroup'))
+    })
+  }
   registerGroupControl(Hooks,game,()=>createRoll())
   Hooks.on('renderChatMessageHTML',(message,element)=>{
     const state=message.getFlag('mutts','groupRoll')

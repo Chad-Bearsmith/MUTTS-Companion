@@ -275,7 +275,7 @@ export function releaseControl(room: Pick<Order, 'actors'>, controller: OrderAct
 }
 export function begin(room: Order) {
   const a = room.actors.find((b) => b.id === room.turn)
-  if (!a?.sheet || !a.play || room.round < 2 || a.review?.round === room.round) return
+  if (!a?.sheet || !a.play || room.round < 2 || a.review?.arriving || a.review?.round === room.round) return
   // Former slots precede this granted turn. Defer the entire refresh and
   // snapshot until the GM has applied the last effect, including after reload.
   if (dueFormer(a).length) return
@@ -537,6 +537,9 @@ export function complete(room: Order, cmd: TaskCommand) {
       { ...a.review,arriving:undefined,returning:undefined,children },
     )
     a.position = cmd.placement.zone
+    // Removal can hand the turn to an arrival before they deploy. Only now
+    // are the deployed entities known and the initial AP reset complete.
+    if (a === current) begin(room)
     return
   }
   if (room.round < 2) throw new Error('Wait for a granted turn.')

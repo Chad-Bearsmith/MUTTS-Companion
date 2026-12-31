@@ -476,3 +476,13 @@ The owner approved the following behavior for Companion v.235 and Foundry 0.15.2
 - Outside combat, Place Token can reuse a token hidden by Unsummon at the selected location without Summon costs, Flaws or recovery. Respect ownership and GM visibility. Close expired turn prompts when a participant leaves.
 - On mapped scenes, calculate available Deployment Zones and the occupied Zone exception from the mapped Zones. [Detached] can choose any mapped Zone. Unmapped scenes retain five Zones.
 - Group and Assisting rolls are available to nonparticipants. Revalidate at contribution, finalization and rolling. Disambiguate colliding names after combining the Character, Independent and Untrained choices.
+
+## Combat transitions in Companion v.236 and Foundry 0.15.270
+
+- Bind a successful [Interpose] to the interposer's original token even if it is deleted before Opposition is recorded. Never redirect the hit back to the original recipient or to another token for the same Actor.
+- During Foundry's Deployment Round, reset a fresh arrival's AP and Independent pools to 0. Return to any missed placement before reviewing free uses or advancing the round, including when the new Initiative slot has already passed.
+- In Companion, when the current combatant leaves and a late arrival is next, defer start-of-turn effects and [Autonomous N] until the arrival deploys. Grant the AP once.
+- In offline and Shared Combat, keep treating additions as late arrivals while everyone remaining is waiting for Initiative.
+- On rejoining the same Foundry encounter, restore an Unsummoned Independent's hidden state even if Place Token made it visible outside combat. Preserve GM visibility choices and avoid repeat costs.
+- Refresh Group and Assisting roll controls on open cards and prompts as combat membership changes.
+- Disable Untrained Skill Rolls during Foundry's Deployment Round, including rolls opened before combat. Restore availability once Deployment ends or the Character leaves combat.

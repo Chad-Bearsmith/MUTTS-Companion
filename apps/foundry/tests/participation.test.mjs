@@ -35,7 +35,7 @@ function table(t) {
     if(fighting)combat.combatants.push(member)
     return {actor,token,member}
   }
-  return {game,scene,combat,place}
+  return {game,scene,combat,place,documents}
 }
 
 test('Combat actions, area expansion and Reaction offers share one roster, including private tokens',async t=>{
@@ -116,14 +116,14 @@ test('Outside combat numeric ranges can be ignored while retaining Self, Others 
   assert.equal(rules(tag('range.distance-1')).problem(['far','other']),'Too many targets.')
 })
 
-// Interpose · the guard leaves before Record Opposition. Its token remains on
-// the Scene, so availability must depend on the original encounter.
-test('A successful Interpose retains combat membership for absent-target resolution',async t=>{
+// Interpose · a successful Opposition keeps the original replacement even
+// when the GM removes the combatant or deletes the token before recording it.
+for(const deleted of [false,true])test('Interpose binds a departed guard with the token '+(deleted?'deleted':'still present'),async t=>{
   const {registerResponses}=await import('../src/responses.js')
   const {settleDeparted}=await import('../src/combat-recipients.js')
   const {selectionId}=await import('../src/card-history.js')
   const {pendingRoll}=await import('../src/reaction-events.js')
-  const {game,combat,place}=table(t)
+  const {game,combat,place,documents,scene}=table(t)
   const {actor}=place('Archer',2,true)
   const {token:victim}=place('Victim',2,true)
   const {token:guard}=place('Guard',2,true)
@@ -160,6 +160,12 @@ test('A successful Interpose retains combat membership for absent-target resolut
     selectedRecipients:{[recipient]:true},history:{h:{key:'guard_0',effectOutcome:'success',selectionIds:[recipient],reactionValue:12}}}
   registerResponses()
   combat.combatants.pop()
+  if(deleted){
+    child.flags.mutts.rollCard.interposeToken=guard.uuid
+    documents.delete(guard.uuid)
+    scene.tokens.splice(scene.tokens.indexOf(guard),1)
+    place('Other copy',3,false,guard.actor)
+  }
   hooks.updateChatMessage(child)
   await done.promise
   assert.ok(roll.combatMembers.includes(replacement))

@@ -210,6 +210,7 @@ export function delayControl(message,roll){
             throw new Error('Review Interpose. The opposed targets changed.')
           }
           changes['flags.mutts.rollCard.interpose']=await selectionId(parent,guard)
+          changes['flags.mutts.rollCard.interposeToken']=guard
         }
         const zones=ids.filter((_,i)=>chosen[i].environment)
         if(zones.length)changes['flags.mutts.rollCard.environmentTargets']=zones

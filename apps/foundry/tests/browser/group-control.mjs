@@ -95,3 +95,56 @@ test('Group Skill Roll stays left of the macro bar for GMs across redraws, resiz
   await page.evaluate(()=>{globalThis.render(true);globalThis.render(false)})
   assert.equal(await button.count(),0)
 })
+
+// Non-combat Rolls · both surfaces can stay open without a ChatMessage write.
+test('Group and Assisting offers and Untrained controls follow live combat membership',async t=>{
+  const {build}=await import('vite')
+  const scripts=await Promise.all(['group-ui','skill-controls'].map(async(name,index)=>{
+    const output=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+      entry:fileURLToPath(new URL('../../src/'+name+'.js',import.meta.url)),name:'adapter'+index,formats:['iife']}}})
+    return output[0].output[0].code
+  }))
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  await page.setContent('<div class="mutts-desk"><button data-assist></button><button data-untrained></button></div>')
+  for(const content of scripts)await page.addScriptTag({content})
+  const states=await page.evaluate(()=>{
+    const {document}=globalThis
+    const handlers={}
+    globalThis.Hooks={on:(k,fn)=>(handlers[k]??=[]).push(fn),once(){}}
+    globalThis.CONFIG={queries:{}}
+    const user={id:'p',isGM:false},gm={id:'gm',isGM:true}
+    const actor={type:'character',uuid:'Actor.Scout',id:'Scout',testUserPermission:()=>true,items:[],getFlag:()=>placement}
+    const combat={id:'arena',started:true,round:3,combatants:[]}
+    const member={parent:combat,actor,flags:{mutts:{lateDeployment:true}}}
+    let placement
+    globalThis.game={user,actors:Object.assign([actor],{get:id=>id===actor.id?actor:null}),combats:[combat],combat,users:[user,gm],ready:false}
+    globalThis.adapter0.registerGroupRolls()
+    globalThis.adapter1.registerSkillControls()
+    const sheet=document.querySelector('.mutts-desk')
+    globalThis.adapter1.bindSkills(sheet,actor,[],false,{state:{defeated:false}})
+    function notify(name,...args){for(const fn of handlers[name]??[])fn(...args)}
+    for(const initiator of [null,'other']){
+      const group={creator:'gm',initiator,phase:'open',difficulty:0,rows:[],invites:[]}
+      const parent=document.createElement('div')
+      parent.innerHTML='<section class="message-content"></section>'
+      document.body.append(parent)
+      notify('renderChatMessageHTML',{author:gm,visible:true,isContentVisible:true,getFlag:()=>group},parent)
+    }
+    function status(){
+      const join=Array.from(document.querySelectorAll('.mutts-chat button')).filter(b=>b.textContent==='Join Roll' && !b.hidden)
+      return [join.length,sheet.querySelector('[data-assist]').hidden,sheet.querySelector('[data-untrained]').disabled]
+    }
+    const result=[status()]
+    combat.combatants.push(member);notify('createCombatant',member)
+    result.push(status())
+    placement={arena:{zone:1,children:{}}}
+    notify('updateCombat',combat)
+    result.push(status())
+    combat.combatants.pop();notify('deleteCombatant',member)
+    result.push(status())
+    return result
+  })
+  assert.deepEqual(states,[[2,false,false],[0,true,true],[0,true,false],[2,false,false]])
+})

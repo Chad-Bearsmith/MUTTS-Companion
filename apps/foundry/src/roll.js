@@ -361,6 +361,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   submit.type='submit'
   async function rollReviewed() {
     const encounter=combatFor(roller)
+    if(untrained && encounter?.round===1)throw new Error('Wait until Deployment ends.')
     checkDeployment(roller)
     if(removed(roller))throw new Error('Deploy this Independent before rolling.')
     const value=values()
@@ -441,6 +442,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
         const replacement=reactionToken(roller,triggerEvent)
         if(!replacement||!inputs.eventTags.some(k=>['defend','oppose'].includes(k)))throw new Error('Review Interpose.')
         inputs.interpose=await selectionId(parent,replacement.uuid)
+        inputs.interposeToken=replacement.uuid
       }
       if(declaration.role)inputs.reactionRole=declaration.role
       if(declaration.roleOptions)inputs.roleOptions=declaration.roleOptions

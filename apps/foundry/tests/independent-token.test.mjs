@@ -411,3 +411,42 @@ test('Deployment and Detached Summon use mapped Regions before applying the occu
   prior.children[entry.id]=null
   await assert.rejects(placeIndependent(child,{ready:true,scene},{x:0,y:0},4),/mapped Combat Zone/)
 })
+
+// Combat Rules · Deployment Round and re-entry into a running encounter.
+test('Joining during Deployment clears every AP pool, including a late Independent',async t=>{
+  const {reconcileEntry}=await import('../src/turns.js')
+  const {actor,child,combat,member,writes,pools}=deployed(t)
+  combat.round=1
+  actor.getFlag=()=>undefined
+  pools(6,4)
+  const payload=JSON.parse(child.system.portable)
+  payload.session.state.ap=3
+  child.system.portable=JSON.stringify(payload)
+  await reconcileEntry(member)
+  assert.equal(writes.length,1)
+  const [owner,item]=writes[0].map(op=>JSON.parse(op.updates[0]['system.portable']))
+  assert.equal(owner.play.root.ap,0)
+  assert.equal(owner.play.root.damage,4)
+  assert.equal(item.session.state.ap,0)
+  assert.equal(item.session.state.damage,7)
+})
+
+test('Returning with a restored unsummoned token re-hides it without costs or duplicate updates',async t=>{
+  const {reconcileEntry}=await import('../src/turns.js')
+  const {member,scene,entry,prior,writes,pools}=deployed(t,['Draining 5'])
+  const token=scene.tokens[0]
+  pools(4,7)
+  prior.children[entry.id]=null
+  await reconcileEntry(member)
+  assert.equal(writes.length,1)
+  assert.equal(writes[0].length,1)
+  assert.deepEqual(writes[0][0].updates,[{_id:token.id,hidden:true,'flags.mutts.removed':true}])
+  token.flags.mutts.removed=token.hidden=true
+  await reconcileEntry(member)
+  assert.equal(writes.length,1)
+  token.flags.mutts.hiddenBeforeRemoval=true
+  prior.children[entry.id]=2
+  await reconcileEntry(member)
+  assert.equal(writes[1][0].updates[0].hidden,true)
+  assert.equal(writes[1][0].updates[0]['flags.mutts.removed'],false)
+})

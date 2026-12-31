@@ -142,6 +142,11 @@ function update(actor: Character, change: (p: PlayState) => PlayState) {
 // transition. A removed combatant keeps their place until we find a successor.
 export type OrderActor = Character & { review?:Review; position?:number; initiative: number; tie: number; surprise: boolean; pendingInitiative?: boolean }
 export type Order = { zones?: EnvironmentalZone[]; actors: OrderActor[]; turn: string | null; round: number }
+// Removing the last eligible combatant can leave a running encounter
+// between turns while the GM sets Initiative for the remaining arrivals.
+export function encounterStarted(round:number, turn:boolean, actors: readonly {review?:Review}[]) {
+  return turn || round > 1 || actors.some(a=>a.review?.arriving || a.review?.children)
+}
 function participants(room: Order) {
   return ordered(room).filter((actor) => !actor.pendingInitiative && (room.round !== 2 || actor.surprise))
 }
@@ -430,6 +435,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
     check(room.actors.length + cmd.quantity <= 60, 'This encounter is full.')
     const copy = combatPlay(record.play, enemy)
     const initial = resolveCorePlay(copy, record.sheet)
+    const started = encounterStarted(room.round, !!room.turn, room.actors)
     const now = new Date().toISOString()
     for (let n = 0; n < cmd.quantity; n++) {
       const returning = !enemy && room.departed?.find(d => d.source === record.id && d.owner === key)
@@ -439,9 +445,9 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       if (enemy) room.numbers[record.id] = number
       else if (gm) room.hostCharacters = { ...room.hostCharacters, [id]: record.id }
       room.actors.push({id, sourceRevision:record.revision,sourceUpdated:record.updatedAt,name: record.name + (enemy ? ' ' + number : ''), sheet: record.sheet,
-        play: room.turn ? arrivalPlay(initial, room.round>1 && returning ? returning.ap : undefined) : initial, createdAt: now, updatedAt: now, revision: returning ? returning.revision + 1 : 1,
-        ...((room.reactionMode || room.turn) && {review:{reactionMode:room.reactionMode,
-          ...(room.turn && {arriving:true, returning:!!returning})}}),
+        play: started ? arrivalPlay(initial, room.round>1 && returning ? returning.ap : undefined) : initial, createdAt: now, updatedAt: now, revision: returning ? returning.revision + 1 : 1,
+        ...((room.reactionMode || started) && {review:{reactionMode:room.reactionMode,
+          ...(started && {arriving:true, returning:!!returning})}}),
         initiative: 0, pendingInitiative:true, surprise: false, tie: room.actors.length, targets: {}})
       room.sources={...room.sources,[id]:record.id}
       room.owners[id] = key

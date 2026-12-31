@@ -5,7 +5,7 @@ import {complete,type Advance,type TaskCommand,type Review} from '../shared/turn
 import {joinOnce,hostedElsewhere, saveReturns} from './combat-return'
 import {reconcileRecipients} from './reconcile-recipients'
 import {arrivalPlay,departureAP,type DepartureAP} from '../deployment'
-import {advanceTurn,removeTurn,confirmOrder,type OrderCommand} from '../shared/model'
+import {advanceTurn,removeTurn,encounterStarted,confirmOrder,type OrderCommand} from '../shared/model'
 import {cleanupPlay} from '../library/session-improvement'
 import {emptyPlay} from '@mutts/core/domain/play'
 import type { Character } from '@mutts/core/domain/character'
@@ -70,7 +70,7 @@ function addLocal(source:Character,count:number){
         const now = new Date().toISOString()
         const sheet = template.sheet ?? emptySheet()
         const original = resolveCorePlay(combatPlay(template.play, enemy), sheet)
-        const started = existing.result.some(row=>row.current)
+        const started = encounterStarted(existing.result[0]?.round ?? 1, existing.result.some(row=>row.current), existing.result)
         const returning = !enemy && (existing.result as CombatParticipant[]).flatMap(r=>r.departed ?? []).find(d=>d.source===template.id)
         const play = started ? arrivalPlay(original, existing.result[0]?.round>1 && returning ? returning.ap : undefined) : original
         if (returning) {

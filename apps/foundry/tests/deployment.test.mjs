@@ -126,3 +126,29 @@ test('a placed combatant advances without inspecting start or end of turn tasks'
   await combat.nextRound()
   assert.deepEqual(updates,[{round:2,turn:0}])
 })
+
+// Deployment Round · a combatant joining after their Initiative slot still
+// needs a placement before the free-use review and the first Normal Round.
+for(const player of [false,true])test('Missed late placement holds the round for a '+(player?'Player':'GM'),async t=>{
+  const {game,gm,combat,flags,updates}=encounter(t)
+  if(!player)game.user=gm
+  const late={id:'late',parent:combat,actor:{isOwner:true,documentName:'Actor',type:'character',items:[],system:{portable:JSON.stringify({play:{root:{ap:0}}})},getFlag(){}}}
+  combat.turns.unshift(late)
+  combat.combatants.unshift(late)
+  combat.turn=1
+  combat.update=async changes=>{
+    assert.equal(game.user,gm)
+    combat.turn=changes.turn
+    combat.combatant=combat.turns[changes.turn]
+    flags.deploymentReady=changes['flags.mutts.deploymentReady']
+  }
+  await combat.nextRound()
+  assert.equal(combat.round,1)
+  assert.equal(combat.combatant,late)
+  assert.equal(flags.deploymentReady,late.id)
+  assert.deepEqual(updates,[])
+  late.actor.getFlag=(_,key)=>key==='placements'?{test:{zone:2,children:{}}}:undefined
+  game.user=gm
+  await combat.nextRound()
+  assert.equal(combat.round,2)
+})

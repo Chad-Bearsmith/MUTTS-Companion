@@ -5,7 +5,7 @@ import type { Review } from './turn-review.ts'
 // Consume each grant in the same write that deploys or revives the Independent.
 export function grantAutonomous(actor: {play?:PlayState; review?:Review}, round:number) {
   const {review}=actor
-  if (!actor.play || round<2 || review?.round!==round || !review.autonomousDue?.length) return
+  if (!actor.play || review?.arriving || round<2 || review?.round!==round || !review.autonomousDue?.length) return
   const remaining=[]
   for(const grant of review.autonomousDue){
     if(review.children?.[grant.id]===null || entityPlay(actor.play,grant.id).defeated){

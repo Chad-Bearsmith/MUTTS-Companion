@@ -584,16 +584,21 @@ async function applyInterpose(child, roll) {
   )
     return
   const roller = globalThis.fromUuidSync(roll.roller)
-  const token = reactionToken(roller,await reactionEvent(parent))
+  // Interpose binds to the guard's original token. A deletion cannot give
+  // the hit back to the victim or move it to a different linked token.
+  const uuid = roll.interposeToken ?? reactionToken(roller,await reactionEvent(parent))?.uuid
+  const token = uuid && globalThis.fromUuidSync(uuid)
+  const owner = roller?.actor ?? roller ?? game.actors?.get(child.speaker?.actor)
   if (
-    !token ||
+    !uuid ||
     !child.author ||
-    !(roller.actor ?? roller).testUserPermission(child.author, 'OWNER') ||
+    !owner?.testUserPermission(child.author, 'OWNER') ||
+    (token && tokenDoc(token)?.uuid !== roll.roller) ||
     !roll.eventTags?.includes('x:interpose') ||
     !roll.eventTags.some((k) => k === 'defend' || k === 'oppose') ||
     rollExpired(roll) ||
     rollExpired(parent.flags.mutts.rollCard) ||
-    roll.interpose !== (await selectionId(parent, token.uuid))
+    roll.interpose !== (await selectionId(parent, uuid))
   )
     return
   const flags = parent.flags.mutts
@@ -616,7 +621,7 @@ async function applyInterpose(child, roll) {
     if(flags.rollCard.eventScope && flags.rollCard.eventScope!=='table')
       update['flags.mutts.rollCard.combatMembers']=[...new Set([...(flags.rollCard.combatMembers??[]),to])]
     if(flags.rollCard.triggerMessage && flags.rollCard.linkTargets)
-      Object.assign(update,await interposeLinks(parent,from,token.uuid))
+      Object.assign(update,await interposeLinks(parent,from,uuid))
     await bindRedirectedRemovals(parent,roller,from,to,update)
     if(parent.flags.mutts.redirects?.[child.id]||resolved(to)||from.some(id=>resolved(id)||!parent.flags.mutts.selectedRecipients[id]))return
     await parent.update(update)
@@ -632,7 +637,7 @@ export async function bindRedirectedRemovals(parent,guard,from,to,update,scope=c
     if(effect.action!=='remove')continue
     const picks=id=>card.removals[id]?.[i]??removals?.[id]?.[i]??[]
     const next=new Set(selectedRecipients[to]?picks(to):[])
-    const available=removalOptions(guard,effect,scope)??[]
+    const available=guard ? removalOptions(guard,effect,scope)??[] : []
     const keys=available.map(groupKey)
     for(const id of from){
       const original=await Promise.all(keys.map(k=>removalId(parent,id,k)))

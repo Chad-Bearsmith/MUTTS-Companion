@@ -1,7 +1,7 @@
 import {combatFor,currentEncounter,needsDeployment} from './encounter.js'
 import { history, registerCompel } from './compel.js'
 import {inEncounter} from './combat-recipients.js'
-import {removed} from './zone-position.js'
+import {removed,tokenMoves} from './zone-position.js'
 import {activeEntities,refreshTurn,dueNow} from './turn-boundary.js'
 import { activationPrompt,placementOf } from './activation.js'
 import {addResolutionButton,openCardPrompt} from './card-prompt.js'
@@ -411,6 +411,49 @@ function showTurn(t,message){
 
 // Deployment Round · publish readiness only after the GM's AP batch. On
 // the owning client, wait for its own Actor and Item updates as well.
+// Deployment Round · late additions use the same AP reset as combat start.
+export async function resetDeploymentPools(actors){
+  const resets=[]
+  for(const actor of new Set(actors)){
+    for(const member of entities(actor)){
+      const data=JSON.parse(member.system.portable)
+      const state=storedState(member,data)
+      if(!state?.ap)continue
+      state.ap=0
+      resets.push(documentUpdate(member,{'system.portable':JSON.stringify(data)}))
+    }
+  }
+  if(resets.length)await globalThis.foundry.documents.modifyBatch(resets)
+}
+
+// Place Token outside combat may have made an Unsummoned token visible.
+// Restore the encounter's deployment without repeating any Summon effects.
+export async function reconcileEntry(member){
+  const combat=member.parent,actor=member.actor
+  if(!combat?.started || !actor?.system?.portable || actor.type==='environment' ||
+    member.token?.flags?.mutts?.independentItem)return
+  const prior=placementOf(member)
+  if(!prior){
+    if(combat.round===1)await resetDeploymentPools([actor])
+    return
+  }
+  const scene=member.token?.parent ?? combat.scene
+  if(!scene?.tokens)return
+  const updates=[]
+  for(const item of entities(actor).slice(1)){
+    const zone=prior.children?.[readItem(item).entry.id]
+    if(zone===undefined)continue
+    for(const token of scene.tokens){
+      const flags=token.flags?.mutts
+      if(flags?.independentItem!==item.uuid)continue
+      if(zone===null ? !flags.removed || !token.hidden : flags.removed)
+        updates.push(...tokenMoves(token,zone).updates)
+    }
+  }
+  if(updates.length)await globalThis.foundry.documents.modifyBatch([
+    {action:'update',documentName:'Token',parent:scene,updates,muttsRelocate:true,animate:false}])
+}
+
 export function deploymentReady(combat, member) {
   return !!member?.actor && combat.combatant===member && combat.round===1 &&
     combat.getFlag('mutts','deploymentReady')===member.id &&
@@ -484,7 +527,7 @@ export function registerTurns(){
   // Late arrivals need one explicit Deployment even after Round 1. The
   // tracker remains the entry point if a player closes it or reconnects.
   Hooks.on('preCreateCombatant',member=>{
-    if(member.parent?.started && member.parent.round>1)
+    if(member.parent?.started)
       member.updateSource({'flags.mutts.lateDeployment':true})
   })
   function late(member){
@@ -496,7 +539,10 @@ export function registerTurns(){
         !document.querySelector('dialog.boon-prompt[open]'))
       activationPrompt(member.actor,undefined,undefined,member)
   }
-  Hooks.on('createCombatant',offerLate)
+  Hooks.on('createCombatant',async member=>{
+    if(game.user.isActiveGM)await reconcileEntry(member)
+    offerLate(member)
+  })
   Hooks.on('updateActor',(doc,changes)=>{
     const combat=currentEncounter(), c=combat?.combatant
     if(!combat || !changes.flags?.mutts?.placements?.[combat.id])return
@@ -565,19 +611,9 @@ export function registerTurns(){
     if(phaseAt(combat,next.round).mode==='deployment'){
       if(game.user.isActiveGM){
         // A participant waiting for placement must not retain precombat AP.
-        const resets=[]
         const roots=combat.combatants.filter(c=>!c.token?.getFlag('mutts','independentItem'))
           .map(c=>c.actor).filter(a=>a?.system?.portable && a.type!=='environment')
-        for(const actor of new Set(roots)){
-          for(const member of entities(actor)){
-            const data=JSON.parse(member.system.portable)
-            const state=storedState(member,data)
-            if(!state?.ap)continue
-            state.ap=0
-            resets.push(documentUpdate(member,{'system.portable':JSON.stringify(data)}))
-          }
-        }
-        if(resets.length)await globalThis.foundry.documents.modifyBatch(resets)
+        await resetDeploymentPools(roots)
         if(combat.started && combat.round===next.round && combat.combatant?.id===next.combatantId)
           await combat.setFlag('mutts','deploymentReady',next.combatantId)
       }

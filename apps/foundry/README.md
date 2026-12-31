@@ -1,5 +1,13 @@
 # MUTTS for Foundry VTT
 
+## Combat entry and re-entry in 0.15.270
+
+Joining during the Deployment Round clears starting AP for the Character and their Independents. If Initiative puts a new combatant ahead of the current turn, the tracker returns to them for Deployment before the next round. Untrained Skill Rolls become available after Deployment.
+
+Group and Assisting roll controls update on open cards when Characters enter or leave combat. Returning to the same encounter hides an Unsummoned Independent again, even if you placed its token outside combat.
+
+If an interposer's token is deleted before you record Opposition, a successful [Interpose] still protects the original recipient. The effects fail against the missing token.
+
 ## Combat participation in 0.15.269
 
 On partially mapped scenes, Deployment and Summon offer the Combat Zones assigned to Regions. [Detached] can choose any of those Zones. Outside combat, Place Token also restores a token hidden by Unsummon at your chosen location.
