@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "edition": 54,
-  "rulesRevision": "sha256:e4b907be29d672a96b711e0af33f3402fe08c53bf4c8137d40685c4f0e8e9ecc",
+  "edition": 55,
+  "rulesRevision": "sha256:11367b7bb83b6bd5eef7318f26e0d9b2c85e7234dcd527edf1321dfd310e2735",
   "chapters": [
     {
       "id": "introduction",
@@ -518,7 +518,7 @@
             "description": "Value specified for this Tag"
           }
         ],
-        "ruleText": "An [Independent] Skill with this Tag gains N Action Point(s) at the beginning of your turn, which it can spend as usual. It has an Action Point Threshold of N. If it recovers from Defeat or is deployed during your turn, it gains N Action Point(s) if it hasn't already gained them during that turn. This allows the [Independent] Skill to act even while you're Defeated.",
+        "ruleText": "An [Independent] Skill with this Tag gains N Action Point(s) at the beginning of your turn, which it can spend as usual. It has an Action Point Threshold of N. When redeployed into the same combat with [Summon], it retains any unspent Action Points. Its Action Point Threshold still applies at the end of your turn, even while removed from combat. If it recovers from Defeat or is deployed during your turn, it gains N Action Point(s) if it hasn't already gained them during that turn. This allows the [Independent] Skill to act even while you're Defeated.",
         "section": "Independent Tags"
       }
     },
@@ -2484,25 +2484,15 @@
     }
   },
   "changelog": {
-    "from": "sha256:756b95e5b4d2c4f577285239f49ee51e3176e5b41a9f1f66142d5a2f760b7208",
-    "to": "sha256:e4b907be29d672a96b711e0af33f3402fe08c53bf4c8137d40685c4f0e8e9ecc",
+    "from": "sha256:e4b907be29d672a96b711e0af33f3402fe08c53bf4c8137d40685c4f0e8e9ecc",
+    "to": "sha256:11367b7bb83b6bd5eef7318f26e0d9b2c85e7234dcd527edf1321dfd310e2735",
     "changes": [
-      {
-        "kind": "chapter",
-        "id": "skill-rules",
-        "title": "Skill Rules",
-        "section": "Using an Independent Skill:",
-        "summary": "Added “, unless otherwise noted” after “have an Action Point Threshold”",
-        "before": "[Independent] Skills don't roll Stamina to determine Initiative or gain Action Points, and don't have an Action Point Threshold.",
-        "after": "[Independent] Skills don't roll Stamina to determine Initiative or gain Action Points, and don't have an Action Point Threshold, unless otherwise noted."
-      },
       {
         "kind": "tag",
         "id": "independent.autonomous-n",
         "title": "[Autonomous N]",
-        "summary": "Text edited.",
-        "before": "It loses all unspent Action Points at the beginning of your next turn.",
-        "after": "It has an Action Point Threshold of N."
+        "summary": "Added “When redeployed into the same combat with [Summon], it retains any unspent Action Points.\n\nIts Action Point Threshold still applies at the end of your…”",
+        "after": "When redeployed into the same combat with [Summon], it retains any unspent Action Points.\n\nIts Action Point Threshold still applies at the end of your turn, even while removed from combat."
       }
     ]
   },
@@ -2559,7 +2549,8 @@
     "sha256:bccb8b2da02a3efb968dd8f9e7f7951daadf699aaf8ba7b74a2f38bd0b99369d",
     "sha256:af8549f1c826aa3e44ddc7231476248b7d78b78dc1d42fb3debd3ef8865f183e",
     "sha256:fcd7586d705eb2b2f1893e3d03363c61490cb1da95159fdeceb0378b1007e622",
-    "sha256:756b95e5b4d2c4f577285239f49ee51e3176e5b41a9f1f66142d5a2f760b7208"
+    "sha256:756b95e5b4d2c4f577285239f49ee51e3176e5b41a9f1f66142d5a2f760b7208",
+    "sha256:e4b907be29d672a96b711e0af33f3402fe08c53bf4c8137d40685c4f0e8e9ecc"
   ],
-  "automationReviewed": "sha256:e4b907be29d672a96b711e0af33f3402fe08c53bf4c8137d40685c4f0e8e9ecc"
+  "automationReviewed": "sha256:11367b7bb83b6bd5eef7318f26e0d9b2c85e7234dcd527edf1321dfd310e2735"
 }
