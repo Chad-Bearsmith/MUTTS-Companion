@@ -4,7 +4,7 @@ import {finishReactionWindow} from './responses.js'
 // Combat Rules · Deployment, start/end of turn, Action Point Threshold.
 // Review the outgoing combatant before allowing the native tracker to move.
 import { activationPrompt, placementOf } from './activation.js'
-import { phaseAt } from './combat-phases.js'
+import { alreadyActed, phaseAt } from './combat-phases.js'
 import { button, el, sheetDialog } from './controls.js'
 import { currentScope, storedState } from './play.js'
 import { documentUpdate } from './cleanup.js'
@@ -91,6 +91,7 @@ export async function reviewAdvance(combat, advance, startPending) {
   const c = combat.combatant,
     round = combat.round
   if (!combat.started || !c?.actor?.system?.portable || c.token?.getFlag('mutts', 'independentItem')) return advance()
+  if (alreadyActed(combat, c, round)) return advance()
   const phase = phaseAt(combat, round)
   if (phase.mode === 'surprise' && !phase.granted?.includes(c.id)) return advance()
   if ((phase.mode === 'deployment' || needsDeployment(c)) && !placementOf(c)) {

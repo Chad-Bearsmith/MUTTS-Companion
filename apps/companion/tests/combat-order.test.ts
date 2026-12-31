@@ -1979,8 +1979,8 @@ for (const keepEarlier of [false,true]) test('Pending Deployment survives remova
 
 // Delayed N and Delayed N X · preserve the original target, queue and former
 // Initiative when no active combatant remains to hold a pending application.
-for(const effect of [false,true])for(const drop of [false,true]){
-  test((effect?'Scheduled Boon':'Delayed Skill')+' resumes before the first returning target, temporary holder '+(drop?'removed':'retained'),()=>{
+for(const effect of [false,true])for(const drop of ['retained','removed','empty']){
+  test((effect?'Scheduled Boon':'Delayed Skill')+' resumes before the first returning target, temporary holder '+drop,()=>{
     const {room,a,b,use}=delayEncounter(effect,false)
     const target=participant('First')
     room.sources={[b.id]:target.id}
@@ -1990,8 +1990,14 @@ for(const effect of [false,true])for(const drop of [false,true]){
     for(const id of [b.id,a.id])applyCommand(room,'gm',{type:'remove',id})
     const holder=room.actors[0]
     const key=holder.review!.former![0].key
+    if(drop==='empty'){
+      applyCommand(room,'gm',{type:'remove',id:holder.id})
+      assert.equal(room.actors.length,0)
+      assert.equal(room.waitingDelays?.[0].key,key)
+    }
     applyCommand(room,'gm',{type:'add',sheet:target,quantity:1})
-    if(drop)applyCommand(room,'gm',{type:'remove',id:holder.id})
+    assert.equal(room.waitingDelays,undefined)
+    if(drop==='removed')applyCommand(room,'gm',{type:'remove',id:holder.id})
     const saved={...room,...fromParts(structuredClone(encounterParts(room)))}
     const init=order(saved,'start')
     for(const entry of init.entries)entry.initiative=entry.id===b.id?20:10
@@ -2011,3 +2017,120 @@ for(const effect of [false,true])for(const drop of [false,true]){
     assert.equal(saved.actors.flatMap(dueFormer).length,0)
   })
 }
+
+// Combat Rules · One turn per combatant per round, including Surprise.
+for(const surprise of [false,true])test('Rejoining below the current Initiative cannot grant another turn · Surprise '+surprise,()=>{
+  const {room,b,advance,runStart}=delayEncounter(false,false,surprise)
+  const original=participant('First')
+  room.sources={[b.id]:original.id}
+  room.owners[b.id]='seat'
+  const round=room.round
+  const ap=b.play!.root.ap
+  for(let visit=0;visit<2;visit++){
+    applyCommand(room,'seat',{type:'remove',id:b.id})
+    applyCommand(room,'seat',{type:'add',sheet:original,quantity:1})
+    const init=order(room,'arrivals')
+    Object.assign(init.entries[0],{initiative:10,surprise})
+    applyCommand(room,'gm',init)
+    const actor=room.actors.find(a=>a.id===b.id)!
+    applyCommand(room,'seat',{type:'turn-task',id:b.id,round,revision:actor.revision,
+      action:'deploy',choice:{selected:[],pool:'parent'},placement:{zone:2,children:{}}})
+    assert.equal(actor.play!.root.ap,ap)
+  }
+  advance()
+  assert.equal(room.round,round+1)
+  const current=room.actors.find(a=>a.id===room.turn)!
+  runStart(current)
+  assert.notEqual(current.id,b.id)
+  assert.equal(room.actors.find(a=>a.id===b.id)!.play!.root.ap,ap)
+})
+
+test('Deployment · a spent use and a pass survive repeated returns, other Skills stay available',()=>{
+  const caster=participant('Caster'),friend=participant('Ally'),room=encounter()
+  caster.sheet.skills=['Used','Passed','Ready'].map(name=>({id:crypto.randomUUID(),name,function:'Action',total:50,
+    description:'',buildPoints:50,tags:[tag('effect.recover'),tag('unique.deployment'),tag('range.any')]}))
+  friend.play.root.damage=40
+  const join=()=>applyCommand(room,'seat',{type:'add',sheet:caster,quantity:1})
+  join()
+  applyCommand(room,'gm',{type:'add',sheet:friend,quantity:1})
+  const [a,b]=room.actors
+  const init=order(room,'start')
+  init.entries[0].initiative=30
+  applyCommand(room,'gm',init)
+  for(const actor of [a,b]){
+    assert.equal(room.turn,actor.id)
+    deploy(room)
+    applyCommand(room,'gm',{type:'advance'})
+  }
+  const [used,passed]=skillsFor(a)
+  const pay={type:'combat-pay' as const,id:a.id,skill:used.skill.id,useId:crypto.randomUUID(),targets:[b.id],
+    payment:'deployment',pool:'parent',stunt:fresh(),entry:{raw:35,mode:'Ordinary'},damageId:''}
+  applyCommand(room,'seat',pay)
+  applyCommand(room,'seat',{type:'combat-resolve',id:a.id,skill:pay.skill,useId:pay.useId,
+    input:{target:b.id,fdos:15,bindings:{},mode:'apply'}})
+  applyCommand(room,'seat',{type:'turn-task',id:a.id,revision:a.revision,round:1,action:'pass',key:passed.key})
+  for(let visit=0;visit<2;visit++){
+    applyCommand(room,'seat',{type:'remove',id:a.id})
+    join()
+    applyCommand(room,'gm',order(room,'arrivals'))
+    const actor=room.actors.find(x=>x.id===a.id)!
+    applyCommand(room,'seat',{type:'turn-task',id:a.id,round:1,revision:actor.revision,
+      action:'deploy',choice:{selected:[],pool:'parent'},placement:{zone:2,children:{}}})
+    const rows=skillsFor(actor)
+    assert.ok(rows[0].spent && rows[1].passed && rows[2].available)
+    assert.throws(()=>applyCommand(room,'seat',{...pay,useId:crypto.randomUUID()}),/unavailable/)
+    assert.equal(b.play!.root.damage,25)
+  }
+  assert.ok(skillsFor(caster).every(row=>row.available))
+})
+
+test('Targeting · removal cannot discard a paid roll or duplicate a completed recipient',()=>{
+  const a=participant('Caster'),b=participant('First'),c=participant('Second'),room=encounter(a,b,c)
+  const skill={id:crypto.randomUUID(),name:'Echo',function:'Action' as const,total:50,description:'',buildPoints:50,
+    tags:[tag('effect.attack'),tag('damage.slashing'),tag('unique.n-targets',{N:'2'}),tag('range.any')]}
+  a.sheet.skills=[skill]
+  applyCommand(room,'gm',order(room,'start'))
+  for(const actor of [a,b,c]){
+    assert.equal(room.turn,actor.id)
+    deploy(room)
+    applyCommand(room,'gm',{type:'advance'})
+  }
+  a.play.root.ap=3
+  const use={id:a.id,skill:skill.id,useId:crypto.randomUUID()}
+  applyCommand(room,'gm',{type:'combat-pay',...use,targets:[b.id,c.id],payment:'ap',pool:'parent',
+    stunt:fresh(),entry:{raw:35,mode:'Ordinary'},damageId:skill.tags[1].id,assistedRemove:true,picks:[]})
+  const leave=()=>applyCommand(room,'gm',{type:'remove',id:a.id})
+  const resolve=(target:string)=>applyCommand(room,'gm',{type:'combat-resolve',...use,input:{target,fdos:15,bindings:{},mode:'apply'}})
+  assert.throws(leave,/pending Skill/)
+  resolve(b.id)
+  assert.throws(leave,/pending Skill/)
+  assert.equal(a.play.root.ap,2)
+  resolve(c.id)
+  leave()
+  assert.deepEqual([b.play.root.damage,c.play.root.damage],[15,15])
+})
+
+test('Initiative · if the last holder already acted, its delay precedes the next round’s first turn',()=>{
+  const {room,a,b,use}=delayEncounter(true,false)
+  const sheet=participant('First')
+  room.sources={[b.id]:sheet.id}
+  room.owners[b.id]='seat'
+  applyCommand(room,'gm',{type:'remove',id:a.id})
+  assert.equal(b.review?.round,4)
+  applyCommand(room,'seat',{type:'remove',id:b.id})
+  const saved=structuredClone(room)
+  assert.equal(saved.waitingDelays?.[0].useId,use.useId)
+  applyCommand(saved,'seat',{type:'add',sheet,quantity:1})
+  applyCommand(saved,'gm',order(saved,'start'))
+  const first=saved.actors[0]
+  assert.equal(saved.round,5)
+  assert.equal(first.id,b.id)
+  applyCommand(saved,'seat',{type:'turn-task',action:'deploy',id:first.id,round:5,revision:first.revision,
+    placement:{zone:2,children:{}},choice:{selected:[],pool:'parent'}})
+  assert.equal(first.review?.round,undefined)
+  const [item]=dueFormer(first)
+  assert.equal(item.counted,4)
+  applyCommand(saved,'gm',{type:'turn-task',action:'complete',id:first.id,round:5,revision:first.revision,key:item.key})
+  assert.equal(first.play!.root.effects[0].current,3)
+  assert.equal(first.review?.round,5)
+})

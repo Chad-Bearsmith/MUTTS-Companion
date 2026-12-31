@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+## Returning tokens and Group and Assisting rolls in 0.15.272
+
+Removing and re-adding the same token after it has taken its turn preserves its AP. Its next turn comes in the next round, even if its Initiative changes. Separate tokens for one Actor have separate turns.
+
+If a Skill becomes unavailable while you are choosing it, select a replacement. Your Character and Roll Context stay selected while eligible. **Request Participation** updates when ownership changes. Check any newly eligible Players you want to invite.
+
 ## Combat controls and GM review in 0.15.271
 
 If an unlinked interposer's token disappears before you record Opposition, use **Ask GM to Review** on the Reaction. The GM can record the original Opposition without a second roll or payment. The protected recipient stays protected on a successful [Interpose].

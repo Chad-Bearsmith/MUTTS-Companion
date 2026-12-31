@@ -51,6 +51,8 @@ export type Review = {
   children?: Placement['children']
   closing?: boolean
   passed?: string[]
+  spent?: string[]
+  returnedAfterTurn?: number
   round?: number
   done?: string[]
   initial?: string[]
@@ -131,6 +133,22 @@ function transferDelays(room: Order, a: OrderActor, added: FormerDelay[]) {
   handOffDelays(room,current,room.round,undefined,added)
 }
 
+// Combat Rules · One turn per round and one free use per Deployment Skill.
+// Keep decisions even for an Independent that is currently unsummoned.
+export type ReturnHistory = Pick<Review, 'passed' | 'spent' | 'returnedAfterTurn'>
+const deploymentKey = (owner: string | undefined, skill: string) => JSON.stringify([owner, skill])
+export function returnHistory({play, review}: Pick<OrderActor,'play'|'review'>): ReturnHistory {
+  const spent = new Set(review?.spent)
+  if (play) {
+    for (const owner of [undefined, ...play.independent.map(row => row.id)]) {
+      for (const use of entityPlay(play, owner).skillUses ?? []) {
+        if (use.deploymentSpent) spent.add(deploymentKey(owner, use.id))
+      }
+    }
+  }
+  return { returnedAfterTurn: review?.round ?? review?.returnedAfterTurn, passed: review?.passed, spent: [...spent] }
+}
+
 export function skillsFor(a: Pick<OrderActor,'sheet'|'play'|'review'>, reactions=false) {
   if (!a.sheet || !a.play || a.play.root.recoveryLocked || a.review?.arriving) return []
   return entities(a).flatMap((owner) => {
@@ -140,14 +158,14 @@ export function skillsFor(a: Pick<OrderActor,'sheet'|'play'|'review'>, reactions
     const lost = lostRewards(coreReference, skills, state)
     return skills.flatMap((skill) => {
       const uses = state.skillUses?.filter((u) => u.id === skill.id) ?? []
-      const key = JSON.stringify([owner?.id, skill.id])
+      const key = deploymentKey(owner?.id, skill.id)
       const deploy =
         skill.function === 'Action' &&
         linked(skill).some((t) => t.id === 'unique.deployment') &&
         !lost.has(skill.id) &&
         !state.defeated
       const passed = a.review?.passed?.includes(key)
-      const spent = uses.some((u) => u.deploymentSpent)
+      const spent = uses.some((u) => u.deploymentSpent) || !!a.review?.spent?.includes(key)
       const pending = uses.filter((u) => !u.result)
       if (!deploy && !pending.length && !(reactions && skill.function==='Reaction' && !lost.has(skill.id) && (!state.defeated || ['unique.innate','restriction.automatic'].every(id=>linked(skill).some(t=>t.id===id))))) return []
       const base = skillBase(skill, skillCost(coreReference, skill), a.sheet!, 'display').total

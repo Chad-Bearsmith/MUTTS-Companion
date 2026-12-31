@@ -15,7 +15,16 @@ function chunks(value) {
 }
 
 // Keep credentials out of the sections used for public WebSocket updates.
-export function privatePart({ gmKey, owners, numbers, instance, hostCharacters, sources, departed }) { return { ...(departed && {departed}), ...(sources && {sources}), gmKey, owners, numbers, ...(hostCharacters && { hostCharacters }), ...(instance && { instance }) } }
+export function privatePart({ gmKey, owners, numbers, instance, hostCharacters, sources, departed, waitingDelays }) {
+  return {
+    gmKey, owners, numbers,
+    ...(instance && {instance}),
+    ...(hostCharacters && {hostCharacters}),
+    ...(sources && {sources}),
+    ...(departed && {departed}),
+    ...(waitingDelays && {waitingDelays}),
+  }
+}
 
 export class EncounterStorage {
   constructor(storage) {

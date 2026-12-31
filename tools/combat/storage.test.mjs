@@ -103,3 +103,18 @@ test('combat returns are private to a seat and instance until acknowledged or ex
   assert.deepEqual(resumed.pickup('second','owner',null,due),[])
   assert.equal(resumed.expire(due),null)
 })
+
+test('an empty roster keeps pending delays private across Worker hibernation until the next join',()=>{
+  const db=database()
+  const records=new EncounterStorage(db)
+  const waitingDelays=[{key:'pending',kind:'skill',counted:3,left:1},{key:'scheduled',kind:'effect',counted:3,left:1}]
+  const room={actors:[],turn:null,round:4,revision:8,gmKey:'host',owners:{},numbers:{},waitingDelays}
+  const sections=encounterParts(room)
+  assert.ok(!JSON.stringify([...sections]).includes('pending'))
+  sections.set('private',privatePart(room))
+  records.commit({put:[...sections],remove:[]},1000)
+  assert.deepEqual(new EncounterStorage(db).load(),room)
+  delete room.waitingDelays
+  records.commit({put:[['private',privatePart(room)]],remove:[]},1001)
+  assert.deepEqual(new EncounterStorage(db).load(),room)
+})

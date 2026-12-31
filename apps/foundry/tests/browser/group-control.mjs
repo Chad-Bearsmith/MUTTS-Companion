@@ -176,7 +176,7 @@ test('Group and Assisting offers and Untrained controls follow live combat membe
 // different Character is added to the tracker. Neither can silently retarget.
 test('Join Roll keeps eligible choices and Request Participation cannot submit an empty selection', async t=>{
   const {build}=await import('vite')
-  const {newActor}=await import('../../src/exchange.ts')
+  const {newActor,newItem,readItem,itemSource}=await import('../../src/exchange.ts')
   const output=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
     entry:fileURLToPath(new URL('../../src/group-ui.js',import.meta.url)),name:'group',formats:['iife']}}})
   const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
@@ -184,6 +184,9 @@ test('Join Roll keeps eligible choices and Request Participation cannot submit a
   const page=await browser.newPage()
   await page.setContent('<div id="message"><div class="message-content"></div></div>')
   await page.addScriptTag({content:output[0].output[0].code})
+  const quarry=newActor('character','Quarry')
+  const trail=readItem(newItem('skill','Trail Sense','Expertise')).entry
+  quarry.items.push(itemSource({...trail,buildPoints:80,total:80},0))
   const result=await page.evaluate(actors=>{
     const {document,Event}=globalThis,handlers={}
     globalThis.Hooks={on:(k,fn)=>(handlers[k]??=[]).push(fn),once(){}}
@@ -209,7 +212,9 @@ test('Join Roll keeps eligible choices and Request Participation cannot submit a
     actor.dispatchEvent(new Event('change'))
     context.value='other-target'
     context.dispatchEvent(new Event('change'))
-    const key=select('Contributing Skill').value
+    const skills=select('Contributing Skill')
+    const key=Array.from(skills.options).find(o=>o.text.includes('Trail Sense')).value
+    skills.value=key
     click('Request Participation')
     const panel=document.querySelector('dialog[aria-label="Request Participation"]')
     const send=panel.querySelector('.primary')
@@ -219,21 +224,41 @@ test('Join Roll keeps eligible choices and Request Participation cannot submit a
     notify('createCombatant',member)
     const retained=[picker.open,actor.value,actor.options.length,context.value,select('Contributing Skill').value===key]
     const empty=[send.disabled,panel.querySelectorAll('input').length]
+    actors[1].isOwner=true
+    globalThis.group.createRoll(actors[1])
+    const assist=document.querySelector('dialog[aria-label="Assisting Skill Roll"]')
+    const fixed=assist.querySelector('select[aria-label="Contributing Skill"]')
+    fixed.value=key
+    const item=actors[1].items.pop()
+    notify('deleteItem',item)
+    const removed=[actor.value,context.value,skills.value,skills.selectedOptions[0].text,fixed.selectedOptions[0].text]
+    actors[1].items.push(item)
+    notify('createItem',item)
+    const restored=[skills.value,Array.from(skills.options).some(o=>o.value===key)]
     combat.combatants.pop()
     notify('deleteCombatant',member)
     const available=panel.querySelector('input')
     const rejoined=[send.disabled,available.checked]
     available.click()
     const chosen=send.disabled
+    const original=actors[0].testUserPermission
+    actors[0].testUserPermission=u=>u.isGM
+    notify('updateActor',actors[0])
+    const revoked=[send.disabled,panel.querySelectorAll('input').length]
+    actors[0].testUserPermission=original
+    notify('updateActor',actors[0])
+    const granted=[send.disabled,panel.querySelector('input').checked]
+    panel.querySelector('input').click()
     user.active=false
     notify('userConnected',user,false)
     const disconnected=send.disabled
     member.actor=actors[1]
     combat.combatants.push(member)
     notify('createCombatant',member)
-    const lost=[picker.open,actor.value,select('Contributing Skill').disabled]
-    return {retained,initial,empty,rejoined,chosen,disconnected,lost}
-  },['Rowan','Quarry'].map(name=>newActor('character',name)))
+    const lost=[picker.open,actor.value,select('Contributing Skill').disabled,assist.open]
+    return {retained,initial,empty,rejoined,chosen,disconnected,lost,removed,restored,revoked,granted}
+  },[newActor('character','Rowan'),quarry])
   assert.deepEqual(result,{retained:[true,'Quarry',1,'other-target',true],initial:false,empty:[true,0],
-    rejoined:[true,false],chosen:false,disconnected:true,lost:[true,'',true]})
+    rejoined:[true,false],chosen:false,disconnected:true,lost:[true,'',true,false],
+    removed:['Quarry','other-target','','Choose a replacement…','Choose a replacement…'],restored:['',true],revoked:[true,0],granted:[true,false]})
 })

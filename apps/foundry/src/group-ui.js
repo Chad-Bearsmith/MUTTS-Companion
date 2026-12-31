@@ -13,8 +13,9 @@ function skillPicker(parent,actors,row,choices) {
   parent.dataset.groupAccess=''
   parent.addEventListener('refreshGroup',()=>{
     if(!choices){
-      if(inActiveCombat(actors[0]))parent.close()
-      return
+      // Assisting and Edit have a fixed Character, but its Skills change too.
+      if(!characters(globalThis.game.user).includes(actors[0]))return parent.close()
+      return refresh()
     }
     const prior=actor.value
     actors=choices()
@@ -29,12 +30,13 @@ function skillPicker(parent,actors,row,choices) {
   })
   context.value=row?.context??'ordinary'
   function refresh() {
-    const previous=skill.value || row?.key
+    // Seed an edit once. A cleared selection must stay empty on later updates.
+    const previous=skill.options.length ? skill.value : row?.unavailable ? '' : row?.key
     skill.disabled=!selected()
     const options=selected()?contributions(selected(),context.value):[]
     skill.replaceChildren(...options.map(o=>new Option(o.label+' · '+o.value.total,o.key)))
-    if(options.some(o=>o.key===previous) && !(row?.unavailable && previous===row.key))skill.value=previous
-    else if(previous || row?.unavailable) {
+    if(options.some(o=>o.key===previous))skill.value=previous
+    else if(previous!==undefined || row?.unavailable) {
       skill.prepend(new Option('Choose a replacement…',''))
       skill.value=''
     }
@@ -243,7 +245,9 @@ function groupCard(message,state) {
 export function registerGroupRolls() {
   const {game,Hooks}=globalThis
   registerParticipation()
-  for(const hook of ['createCombatant','updateCombatant','deleteCombatant','createCombat','updateCombat','deleteCombat','userConnected','updateUser','updateChatMessage']){
+  const documents=['Actor','Item','ActiveEffect','Combatant','Combat']
+  const changes=documents.flatMap(type=>['create','update','delete'].map(action=>action+type))
+  for(const hook of [...changes,'userConnected','updateUser','updateChatMessage']){
     Hooks.on(hook,()=>{
       for(const node of document.querySelectorAll('[data-group-access]'))
         node.dispatchEvent(new globalThis.Event('refreshGroup'))

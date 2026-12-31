@@ -12,7 +12,7 @@ import {arrivalPlay,departureAP,resetDeploymentAP,type DepartureAP} from '../dep
 import {reactionMode,committedResponse,requireResponses} from './responses.ts'
 import {place} from './movement.ts'
 import {delayedInterpose,declareDelayedInterpose,interposePreview,receipts,eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
-import {applications,stamina,allies,begin,arrivalFor,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,type Review,type Advance,type TaskCommand} from './turn-review.ts'
+import {applications,stamina,allies,begin,arrivalFor,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,returnHistory,type ReturnHistory,type Review,type Advance,type TaskCommand} from './turn-review.ts'
 import {availableTarget} from '../library/combat-targets.ts'
 import {settleUnavailable} from '../library/pending-resolution.ts'
 import {evaluateRoll,initiativeScore,recordRoll,type RollEntry} from '../library/rolls.ts'
@@ -66,7 +66,8 @@ export interface Encounter {
 export interface View extends Encounter { sources?:Record<string,string>; gm: boolean; owned: string[]; hostCharacterIds?: string[] }
 export interface Room extends Encounter {
   // Private to the Worker. Reuse an encounter identity only for the same seat and library Character.
-  departed?: {source:string; ap?:DepartureAP; owner:string; id:string; revision:number}[]
+  waitingDelays?: Review['former']
+  departed?: {source:string; ap?:DepartureAP; history?:ReturnHistory; owner:string; id:string; revision:number}[]
   sources?:Record<string,string>; gmKey: string; owners: Record<string, string>; numbers: Record<string, number>; hostCharacters?: Record<string, string> }
 export type InitiativeEntry={id:string;initiative:number;surprise:boolean;tie:number;roll?:RollEntry;revision?:number}
 export type OrderCommand={type:'order'; mode:'start'|'edit'|'arrivals'; entries:InitiativeEntry[]}
@@ -141,7 +142,7 @@ function update(actor: Character, change: (p: PlayState) => PlayState) {
 // Combat · Initiative, Deployment and Surprise. Both trackers share the same
 // transition. A removed combatant keeps their place until we find a successor.
 export type OrderActor = Character & { review?:Review; position?:number; initiative: number; tie: number; surprise: boolean; pendingInitiative?: boolean }
-export type Order = { zones?: EnvironmentalZone[]; actors: OrderActor[]; turn: string | null; round: number }
+export type Order = { waitingDelays?: Review['former']; zones?: EnvironmentalZone[]; actors: OrderActor[]; turn: string | null; round: number }
 // Removing the last eligible combatant can leave a running encounter
 // between turns while the GM sets Initiative for the remaining arrivals.
 export function encounterStarted(round:number, turn:boolean, actors: readonly {review?:Review}[]) {
@@ -156,10 +157,13 @@ export function successor(room: Order) {
   if (room.round === 1)
     return list.find(a => a.id !== room.turn && !a.play?.root.recoveryLocked && !a.review?.children)?.id ?? null
   const index = list.findIndex((actor) => actor.id === room.turn)
-  return list.slice(index + 1).find((actor) => !actor.play?.root.recoveryLocked)?.id ?? null
+  return list.slice(index + 1).find(actor => canTakeTurn(room, actor))?.id ?? null
+}
+function canTakeTurn(room: Order, actor: OrderActor) {
+  return !actor.play?.root.recoveryLocked && actor.review?.returnedAfterTurn !== room.round
 }
 export function eligible(room: Order) {
-  return participants(room).filter((actor) => !actor.play?.root.recoveryLocked)
+  return participants(room).filter(actor => canTakeTurn(room, actor))
 }
 function nextRound(room: Order) {
   room.round++
@@ -299,10 +303,13 @@ export function confirmOrder(room: Order, { mode, entries }: OrderCommand) {
     delete actor.pendingInitiative
   }
   if (mode === 'start') {
+    const round = room.round
     room.turn = eligible(room)[0]?.id ?? null
+    // An empty encounter may resume with only combatants who already acted.
+    if (!room.turn && round > 1) nextRound(room)
     // Restore the queue to the incoming turn. Count its crossed slots only
     // after the returning targets have completed placement.
-    handOffDelays(room, undefined, room.round, undefined)
+    handOffDelays(room, undefined, round, undefined)
     begin(room)
   }
 }
@@ -324,6 +331,12 @@ export function removeTurn(room: Order, id: string) {
       (use.triggerId&&!use.combat?.delay&&!use.removal?.delay&&(!use.result||parents.has(use.triggerId)) || use.useId&&committedResponse(room.actors,use.useId)))
     const requested=room.actors.some(a=>a.review?.gmRoll?.command.targets.some(involves))
     check(!linked && !requested && !(task && committedResponse(room.actors,task.id)) && !removed.review?.gmRoll && (!task || task.success!==undefined),'Resolve the pending event before removal.')
+    // Targeting and Selections · paid rolls must survive the initiator's
+    // departure. Delays can carry outstanding recipients in the GM queue.
+    const unresolved = receipts([removed], false).find(({source,use}) =>
+      !use.result && (use.combat || use.removal) && !saved.some(item =>
+        item.kind === 'skill' && item.source === source && item.use.id === use.id && item.useId === use.useId))
+    check(!unresolved, 'Resolve the pending Skill before removing this combatant.')
     releaseControl(room,removed)
   }
   const current = room.turn === id
@@ -456,9 +469,12 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       else if (gm) room.hostCharacters = { ...room.hostCharacters, [id]: record.id }
       room.actors.push({id, sourceRevision:record.revision,sourceUpdated:record.updatedAt,name: record.name + (enemy ? ' ' + number : ''), sheet: record.sheet,
         play: started ? arrivalPlay(initial, room.round>1 && returning ? returning.ap : undefined) : initial, createdAt: now, updatedAt: now, revision: returning ? returning.revision + 1 : 1,
-        ...((room.reactionMode || started) && {review:{reactionMode:room.reactionMode,
+        ...((room.reactionMode || started || returning || room.waitingDelays) && {review:{
+          ...(returning && returning.history), reactionMode:room.reactionMode,
+          ...(room.waitingDelays && {former:room.waitingDelays}),
           ...(started && {arriving:true, returning:!!returning})}}),
         initiative: 0, pendingInitiative:true, surprise: false, tie: room.actors.length, targets: {}})
+      delete room.waitingDelays
       room.sources={...room.sources,[id]:record.id}
       room.owners[id] = key
     }
@@ -489,7 +505,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
     const source = room.sources?.[cmd.id]
     removeTurn(room,cmd.id)
     if (removed && source && !isEnemy(removed.sheet?.sheetType))
-      room.departed = [...room.departed ?? [], {source,owner:room.owners[cmd.id],id:cmd.id,revision:removed.revision,ap:departureAP(removed.play)}]
+      room.departed = [...room.departed ?? [], {source,owner:room.owners[cmd.id],id:cmd.id,revision:removed.revision,ap:departureAP(removed.play),history:returnHistory(removed)}]
     delete room.owners[cmd.id]
     if(room.sources){room.sources={...room.sources};delete room.sources[cmd.id]}
     if(room.transfers)room.transfers=room.transfers.filter(t=>t.status!=='pending'||(t.id!==cmd.id&&t.to!==cmd.id))

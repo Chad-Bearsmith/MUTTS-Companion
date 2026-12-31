@@ -224,7 +224,13 @@ export function handOffDelays(
   added: FormerDelay[] = [],
 ) {
   const next = room.actors.find((a) => a.id === room.turn) ?? room.actors[0]
-  if (!next) return
+  if (!next) {
+    // Shared Combat outlives the last roster row. The next add restores
+    // these receipts before Initiative is set, without advancing the clock.
+    const waiting = [...added, ...previous?.review?.former ?? []]
+    if (waiting.length) room.waitingDelays = waiting
+    return
+  }
   // During an Initiative gap the queue may be on any surviving roster row.
   // Include a departing holder even after it has been removed from the roster.
   const holders = new Set(room.actors)

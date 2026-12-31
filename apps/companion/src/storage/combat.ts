@@ -1,7 +1,7 @@
 import { grantAutonomous } from '../shared/autonomous'
 import { preferredMode } from './reaction-mode'
 import { reactionMode } from '../shared/responses'
-import {complete,type Advance,type TaskCommand,type Review} from '../shared/turn-review'
+import {complete,returnHistory,type ReturnHistory,type Advance,type TaskCommand,type Review} from '../shared/turn-review'
 import {joinOnce,hostedElsewhere, saveReturns} from './combat-return'
 import {reconcileRecipients} from './reconcile-recipients'
 import {arrivalPlay,departureAP,type DepartureAP} from '../deployment'
@@ -26,7 +26,7 @@ export interface CombatParticipant extends Character {
   round?: number
   position?:number
   review?:Review
-  departed?: {source:string; ap?:DepartureAP; id:string; revision:number}[]
+  departed?: {source:string; ap?:DepartureAP; history?:ReturnHistory; id:string; revision:number}[]
   sourceId: string
   sourcePlay?:Character["play"]
   sourceRevision?:number
@@ -81,7 +81,7 @@ function addLocal(source:Character,count:number){
           number++
           const copy: CombatParticipant = { ...template, pendingInitiative:true, id: returning ? returning.id : crypto.randomUUID(), sourceId: template.id, sourcePlay:enemy?undefined:{...template.play??emptyPlay(),notes:''}, sourceRevision:template.revision, sourceUpdated:template.updatedAt, round: existing.result[0]?.round ?? 1,
             ...(enemy && { number, name: template.name + ' ' + number }), revision: returning ? returning.revision+1 : 1, createdAt: now, updatedAt: now,
-            sheet, play, ...(started && {current:false}), review:{...(started && {arriving:true, returning:!!returning}),reactionMode:existing.result.length ? reactionMode(existing.result) : preferredMode()} }
+            sheet, play, ...(started && {current:false}), review:{...(returning && returning.history),...(started && {arriving:true, returning:!!returning}),reactionMode:existing.result.length ? reactionMode(existing.result) : preferredMode()} }
           store.add(copy)
         }
         done()
@@ -189,7 +189,7 @@ export function removeFromCombat(row: CombatParticipant) {
       const holder=survivors[0]
       if(holder && (saved.departed || !isEnemy(saved.sheet?.sheetType))){
         holder.departed=[...holder.departed??[],...saved.departed??[]].filter(d=>d.id!==saved.id)
-        if(!isEnemy(saved.sheet?.sheetType))holder.departed.push({id:saved.id,source:saved.sourceId,revision:saved.revision,ap:departureAP(saved.play)})
+        if(!isEnemy(saved.sheet?.sheetType))holder.departed.push({id:saved.id,source:saved.sourceId,revision:saved.revision,ap:departureAP(saved.play),history:returnHistory(saved)})
         order.actors.find(a=>a.id===holder.id)!.revision++
       }
       writeTurns(store,survivors,order)

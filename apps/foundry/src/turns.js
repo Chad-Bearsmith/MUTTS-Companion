@@ -9,7 +9,7 @@ import {postPrompt,promptData} from './prompt-message.js'
 import {cardRow,receiptLine} from './card-row.js'
 import {pendingRoll,pendingChildren} from './reaction-events.js'
 import {formerSlot,advanceFormer,compareFormer} from './former-turn.js'
-import {navigateSurprise, phaseAt} from './combat-phases.js'
+import {alreadyActed, navigateSurprise, phaseAt, turnIdentity} from './combat-phases.js'
 // Combat Rules → Deployment, Surprise, Turns and Action Point Threshold.
 import { button, el, sheetDialog, showDialog } from './controls.js'
 import { cleanupDialog,documentUpdate,prepareCleanup } from './cleanup.js'
@@ -28,7 +28,7 @@ import { rollProfile } from './chat-card.js'
 import { commitReceipt, stableId } from './card-receipt.js'
 
 function participates(combat,c,round){
-  if(!c?.actor || c.token?.getFlag('mutts','independentItem'))return false
+  if(!c?.actor || c.token?.getFlag('mutts','independentItem') || alreadyActed(combat,c,round))return false
   const phase=phaseAt(combat,round)
   return phase.mode==='normal'||(phase.mode==='surprise' && phase.granted?.includes(c.id))
 }
@@ -731,7 +731,15 @@ async function begin(combat,c,round){
   let count=last.count
   if(last.round<round){
     count++
-    await combat.setFlag('mutts','effectClock.'+c.id,{round,count})
+    // Record a real turn, never an unplaced arrival or a former caster's
+    // delayed slot. Commit the grant and its clock in one GM update.
+    const key=turnIdentity(c)
+    const clock='effectClock.'+c.id
+    if(key)await combat.update({
+      ['flags.mutts.'+clock]:{round,count},
+      ['flags.mutts.tokenTurns.'+key]:{member:c.id,round},
+    })
+    else await combat.setFlag('mutts',clock,{round,count})
   }
   const automatic=last.round<round?await refreshTurn(c,reference(combat,c,round,'start')):[]
   await send(combat,c,round,'start',automatic)

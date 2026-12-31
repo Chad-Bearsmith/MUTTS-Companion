@@ -209,3 +209,25 @@ test('Deployment applies only to participating Actors and their Independent pool
   combat.round=2
   assert.equal(deploying(actor),false)
 })
+
+test('Combat Rules · a recreated token skips only its already granted turn in this encounter',()=>{
+  const member=(id,tokenId=id)=>({id,tokenId,sceneId:'s',actorId:'shared',actor:{}})
+  const turns=[member('current'),member('returned','one'),member('other','two')]
+  const flags={tokenTurns:{s_one_shared:{member:'original',round:3}}}
+  const combat={turns,getFlag:(_,key)=>flags[key],round:3,turn:0,settings:{skipDefeated:true},
+    getTimeDelta:(_r,_i,r,i)=>r*10+i}
+  function move(round){
+    const data={round,turn:1},options={direction:1,worldTime:{delta:1}}
+    navigateSurprise(combat,data,options)
+    return [data.round,data.turn,options.worldTime.delta]
+  }
+  assert.deepEqual(move(3),[3,2,32])
+  turns[2].isDefeated=true
+  assert.deepEqual(move(3),[4,0,40])
+  assert.deepEqual(move(4),[4,1,1])
+  turns[1].sceneId='elsewhere'
+  assert.deepEqual(move(3),[3,1,1])
+  turns[1].sceneId='s'
+  delete flags.tokenTurns
+  assert.deepEqual(move(3),[3,1,1])
+})

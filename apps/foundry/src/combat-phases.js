@@ -62,15 +62,28 @@ async function reviewStart(combat,start) {
   try{return await start()}finally{globalThis.Hooks.off('combatStart',hook)}
 }
 
+// Combat Rules · one turn per combatant per round. Recreating a tracker
+// entry keeps its token identity. Two tokens of one Actor remain distinct.
+export function turnIdentity(c) {
+  return c?.tokenId && c.sceneId ? [c.sceneId,c.tokenId,c.actorId].join('_') : undefined
+}
+export function alreadyActed(combat,c,round) {
+  const key=turnIdentity(c)
+  const grant=key && combat.getFlag('mutts','tokenTurns')?.[key]
+  return grant?.round===round && grant.member!==c.id
+}
+
 export function navigateSurprise(combat,data,options){
   const phase=phaseAt(combat,data.round)
-  if(phase.mode!=='surprise' || data.turn==null)return
+  if(data.turn==null || phase.mode==='deployment')return
+  if(phase.mode!=='surprise' && !alreadyActed(combat,combat.turns[data.turn],data.round))return
   const direction=options.direction
   if(direction!==1 && direction!==-1)return
   let i=data.turn
   for(;i>=0 && i<combat.turns.length;i+=direction){
     const c=combat.turns[i]
-    if(phase.granted?.includes(c.id) && c.actor && !c.token?.getFlag('mutts','independentItem') && !(combat.settings.skipDefeated && c.isDefeated))break
+    if(alreadyActed(combat,c,data.round) || (combat.settings.skipDefeated && c.isDefeated))continue
+    if(phase.mode!=='surprise' || (phase.granted?.includes(c.id) && c.actor && !c.token?.getFlag('mutts','independentItem')))break
   }
   if(i<0 || i>=combat.turns.length){
     data.round+=direction
