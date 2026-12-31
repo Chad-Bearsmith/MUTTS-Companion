@@ -1,6 +1,6 @@
 import {activeTurn} from './turns.js'
 import {combatFor,memberFor,needsDeployment,checkDeployment} from './encounter.js'
-import {mapped,tokenFor,tokenMoves,placement,zoneOf,removed,recoveryRemoved,nearest,at} from './zone-position.js'
+import {mapped,sceneZones,tokenFor,tokenMoves,placement,zoneOf,removed,recoveryRemoved,nearest,at} from './zone-position.js'
 import {combatZones,independentRules} from '@mutts/core/library/combat-zones'
 import { activationPrompt } from './activation.js'
 import { renderSummonPreview, summonOperations, unsummon } from './summoning.js'
@@ -60,14 +60,22 @@ export function summonLock(item){
     return 'This Independent cannot recover until combat ends.'
 }
 
+// Only MUTTS removal makes a token reusable. A GM hiding a token is
+// independent of Summon state and must not enable a second placement.
+function reusable(item,token){
+  return !!token?.flags?.mutts?.removed && token.flags.mutts.independentItem===item.uuid &&
+    !combatFor(item) && !token.flags.mutts.hiddenBeforeRemoval
+}
+
 function updateButton(b,item){
   const action=placementAction(item)
+  const existing=tokenFor(item)
   const combat=combatFor(item)
   const pending=combat && needsDeployment(memberFor(item,undefined,combat),combat)
   const reason=pending ? 'Complete Deployment on the Combat Tracker first.'
     : (action==='Summon' && summonLock(item)) ||
       (action!=='Place Token' && !activeTurn(item.actor) && 'Available on the owner’s turn.') ||
-      (action==='Place Token' && tokenFor(item) && 'Already placed on this scene.')
+      (action==='Place Token' && existing && !reusable(item,existing) && 'Already placed on this scene.')
   b.disabled=!!reason
   b.dataset.placementAction=action
   b.dataset.placementName=item.name
@@ -143,7 +151,8 @@ export async function handlePlacement(data,{user}){
     (data.zone!=null && !combatZones.includes(data.zone)) ||
     (data.action==='Summon' && (typeof data.expected!=='string'||!data.expected)))
     throw new Error('Review the placement and Summon costs.')
-  if(tokenFor(item,scene))throw new Error('This Independent already has a token.')
+  const existing=tokenFor(item,scene)
+  if(existing && !(data.action==='Place Token' && reusable(item,existing)))throw new Error('This Independent already has a token.')
   await placeIndependent(item,canvas,point,data.zone,{action:data.action,expected:data.expected,expectedOwnerZone:data.ownerZone,authorize})
   return true
 }
@@ -160,14 +169,25 @@ export async function placeIndependent(item,board,point,requested,{redeploy=fals
     const existing=tokenFor(item,scene)
     const mode=placementAction(item,scene)
     if(action && action!==mode)throw new Error('Review the current deployment.')
-    if(!redeploy && existing && mode!=='Summon')throw new Error('This Independent already has a token.')
-    const gm=!existing && creationGM()
+    const restore=mode==='Place Token' && reusable(item,existing)
+    if(!redeploy && existing && mode!=='Summon' && !restore)throw new Error('This Independent already has a token.')
+    const gm=restore && !globalThis.game.user.isGM
+      ? globalThis.game.users?.activeGM
+      : !existing && creationGM()
+    if(restore && !globalThis.game.user.isGM && !gm)throw new Error('An active GM is needed to restore this token.')
     if(gm){
       const success=await gm.query(placementQuery,{item:item.uuid,scene:scene.id,combat:globalThis.game.combat?.id,
         action:mode,x:point.x,y:point.y,zone:requested,ownerZone:expectedOwnerZone,expected})
       if(success!==true)throw new Error('The GM could not confirm placement. Review the scene before retrying.')
       if(mode==='Summon' && independentRules(readItem(item).entry).costs.length)activationPrompt(item)
       return true
+    }
+    if(restore){
+      const {x,y}=board.grid.getSnappedPoint(point,{mode:globalThis.CONST.GRID_SNAPPING_MODES.TOP_LEFT_CORNER})
+      authorize?.()
+      return await globalThis.foundry.documents.modifyBatch([{action:'update',documentName:'Token',parent:scene,
+        updates:[{_id:existing.id,x,y,hidden:false,'flags.mutts.removed':false,'flags.mutts.zone':null,'flags.mutts.gap':''}],
+        muttsRelocate:true,animate:false}])
     }
     const token=existing??await tokenAt(item,board,point)
     const entry=readItem(item).entry,rules=independentRules(entry)
@@ -181,6 +201,7 @@ export async function placeIndependent(item,board,point,requested,{redeploy=fals
     if(expectedOwnerZone!=null && ownerZone!==expectedOwnerZone)throw new Error('The owner moved. Review the destination again.')
     const zone=!prior?undefined:!deploying && saved!=null?saved:rules.detached?requested:ownerZone
     if((deploying||prior&&rules.detached||zone!=null) && !combatZones.includes(zone))throw new Error('Choose a Combat Zone.')
+    if(zone!=null && !sceneZones(scene).includes(zone))throw new Error('Choose a mapped Combat Zone.')
     const operations=deploying?await summonOperations(item,scene,zone,redeploy,expected):[]
     verify(item,board)
     if(scene!==board.scene||tokenFor(item,scene)!==existing||placementAction(item,scene)!==mode||
@@ -213,7 +234,7 @@ async function requestPlacement(item,board,point,drop=false){
     if(drop)throw new Error('This Independent already has a token. Drag the token to move it.')
     return unsummon(item,scene)
   }
-  if(existing && action!=='Summon')throw new Error('This Independent already has a token.')
+  if(existing && action!=='Summon' && !reusable(item,existing))throw new Error('This Independent already has a token.')
   if(!existing)creationGM()
   const select=action==='Summon' && rules.detached
   let matches=[]
@@ -246,7 +267,7 @@ async function requestPlacement(item,board,point,drop=false){
   const expected=action==='Summon'?renderSummonPreview(body,item,scene):undefined
   if(select){
     body.append(el('b','Combat Zone'),pad)
-    for(const n of combatZones){
+    for(const n of sceneZones(scene)){
       const b=button(String(n),()=>{zone=n;refresh()})
       b.disabled=matches.length>1 && !matches.includes(n)
       pad.append(b)

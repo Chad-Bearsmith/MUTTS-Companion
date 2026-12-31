@@ -1,3 +1,4 @@
+import { deleteField } from './field-deletion.js'
 import {combatFor,memberFor,memberPlacement} from './encounter.js'
 import { withSummons } from '@mutts/core/library/summon-flaws'
 import { application as compelApplication, fulfillmentControl } from './compel.js'
@@ -870,7 +871,7 @@ export async function applyCondition(doc,data,key,validate,review) {
   function prepare(){
     validate?.()
     const {state,value,previous,preview,prevented}=conditionProjection(doc,data,!!key)
-    const closeSchedule=schedule?{['flags.mutts.delayedEffects.-='+schedule]:null}:{}
+    const closeSchedule=schedule?{['flags.mutts.delayedEffects.'+schedule]:deleteField()}:{}
     if(prevented){
       // [N On Boon] and [N On X] depend on resolution, even at zero.
       // Inactivate prevents the application and its follow-up task only.

@@ -1,3 +1,4 @@
+import { deleteField } from './field-deletion.js'
 import { allowedInZone } from '@mutts/core/domain/environment'
 import { captureSheetState, restoreSheetState } from './sheet-state.js'
 import { IdentityEditor } from './identity.js'
@@ -88,7 +89,7 @@ export function registerEnvironment(){
             if(!source)return
             const next=source.current+Number(b.dataset.step)
             if(!Number.isSafeInteger(next))throw new Error('Magnitude out of range.')
-            await doc.update(next>0?{['system.conditions.'+id+'.current']:next}:{['system.conditions.-='+id]:null})
+            await doc.update(next>0?{['system.conditions.'+id+'.current']:next}:{['system.conditions.'+id]:deleteField()})
           }catch(err){globalThis.ui.notifications.error(err.message)}finally{b.disabled=false}
         }
       }

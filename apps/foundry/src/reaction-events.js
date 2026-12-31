@@ -1,3 +1,4 @@
+import { deleteField } from './field-deletion.js'
 import {inEncounter} from './combat-recipients.js'
 import {currentEncounter,combatFor} from './encounter.js'
 import { departed } from './combat-recipients.js'
@@ -325,7 +326,7 @@ async function relinkTargets(message,roll,parent,source,removed,added,role){
   const links=await reactionTargets(parent,{source},{uuid:roll.roller},added,ids,role)
   const changes={}
   if(role && added.some(t=>t.target===source))changes['flags.mutts.rollCard.reactionRole']=role
-  for(const id of removed)if(!Object.hasOwn(links,id))changes['flags.mutts.rollCard.linkTargets.-='+id]=null
+  for(const id of removed)if(!Object.hasOwn(links,id))changes['flags.mutts.rollCard.linkTargets.'+id]=deleteField()
   for(const [id,value] of Object.entries(links))changes['flags.mutts.rollCard.linkTargets.'+id]=value
   return changes
 }

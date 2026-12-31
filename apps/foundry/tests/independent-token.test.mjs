@@ -375,3 +375,39 @@ test('Detached placement outside combat uses the requested point without Zone, c
   assert.equal(op.documentName,'Token')
   assert.deepEqual([op.data[0].x,op.data[0].y,op.data[0].flags.mutts.zone],[450,150,undefined])
 })
+
+test('Place Token restores a MUTTS-hidden Independent once, outside combat, with no Summon effects',async t=>{
+  const {child,scene,combat,writes}=deployed(t)
+  combat.started=false
+  const token=scene.tokens[0],point={x:410,y:120}
+  token.hidden=true
+  const board={ready:true,scene,grid:{getSnappedPoint:p=>p}}
+  globalThis.game.user.isGM=true
+  await assert.rejects(placeIndependent(child,board,point),/already has a token/)
+  token.flags.mutts.removed=true
+  token.flags.mutts.hiddenBeforeRemoval=true
+  await assert.rejects(placeIndependent(child,board,point),/already has a token/)
+  delete token.flags.mutts.hiddenBeforeRemoval
+  await placeIndependent(child,board,point)
+  assert.equal(writes.length,1)
+  const [op]=writes[0]
+  assert.equal(writes[0].length,1)
+  assert.equal(op.action,'update')
+  assert.deepEqual(op.updates,[{_id:token.id,...point,hidden:false,'flags.mutts.removed':false,'flags.mutts.zone':null,'flags.mutts.gap':''}])
+})
+
+test('Deployment and Detached Summon use mapped Regions before applying the occupied Zone exception',async t=>{
+  const {scene,entry,child,prior}=deployed(t)
+  const {sceneZones}=await import('../src/zone-position.js')
+  const {deployment,checkPlacement}=await import('../../companion/src/deployment.ts')
+  assert.deepEqual(sceneZones(scene),[1,2,3,4,5])
+  scene.regions=[5,2,2,3].map(zone=>({flags:{mutts:{zone}}}))
+  const plan=occupied=>deployment({skills:[entry]},{independent:[]},occupied,1,sceneZones(scene))
+  assert.deepEqual(plan([2]).allowed,[3,5])
+  const full=plan([2,3,5])
+  assert.deepEqual(full.allowed,[2,3,5])
+  assert.equal(full.position,2)
+  assert.throws(()=>checkPlacement(full,{zone:2,children:{[entry.id]:4}}),/deployment/)
+  prior.children[entry.id]=null
+  await assert.rejects(placeIndependent(child,{ready:true,scene},{x:0,y:0},4),/mapped Combat Zone/)
+})

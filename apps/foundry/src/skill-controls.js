@@ -1,3 +1,4 @@
+import { inActiveCombat } from './encounter.js'
 import {delayLabel,delayStatus} from './declarations.js'
 import {skillAvailability} from '@mutts/core/library/skill-availability'
 import {el,button,sheetDialog,showDialog} from './controls.js'
@@ -101,6 +102,8 @@ async function offer(roller,card,start,returning=false){
 export function registerSkillControls(){
   const refresh=message=>{
     const roll=message?.flags?.mutts?.rollCard
+    if(!roll)for(const button of document.querySelectorAll('.mutts-desk [data-assist]'))
+      button.dispatchEvent(new globalThis.Event('refreshSkill'))
     for(const node of document.querySelectorAll('.mutts-desk [data-skill-action]')){
       if(!roll || (node.dataset.roller===roll.roller && node.dataset.skillAction===roll.skillId))
         node.dispatchEvent(new globalThis.Event('refreshSkill'))
@@ -112,6 +115,11 @@ export function registerSkillControls(){
 }
 
 export function bindSkills(root,roller,cards,editable,scope){
+  for(const button of root.querySelectorAll('[data-assist]')){
+    const refresh=()=>{button.hidden=inActiveCombat(roller)}
+    button.addEventListener('refreshSkill',refresh)
+    refresh()
+  }
   if(scope)for(const node of root.querySelectorAll('[data-untrained],[data-roll="stamina"]')){
     const reason=defeatIssue(scope,undefined,node.dataset.roll==='stamina')
     if(reason){node.disabled=true;node.title=reason}

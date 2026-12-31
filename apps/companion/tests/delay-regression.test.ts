@@ -47,7 +47,10 @@ function encounter(numbered = false) {
   function add(seat = 'gm') {
     applyCommand(room, seat, { type: 'add', sheet: target, quantity: 1 })
     const b = room.actors.at(-1)!
+    // These scenarios begin with the target deployed and funded.
     b.pendingInitiative = false
+    b.review = {...b.review, arriving: false, children: {}}
+    b.play!.root.ap = 3
     return b
   }
   const b = add()

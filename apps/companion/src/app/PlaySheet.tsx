@@ -1,4 +1,4 @@
-import { availableTarget } from '../library/combat-targets'
+import { availableTarget, awaitingDeployment } from '../library/combat-targets'
 import { inheritedFlaw, ownerFlaw } from '@mutts/core/library/summon-flaws'
 import { disablePools } from '@mutts/core/library/skill-payment'
 import { spendDisable } from '../library/removal'
@@ -491,7 +491,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
         </>}
         {!temporary && !!groups.length && <button className="secondary-button deploy-boons" type="button" onClick={() => manage()}>Deploy</button>}
       </IdentityEditor>
-      {removed&&<small>Removed from Combat</small>}
+      {removed&&<small>{awaitingDeployment(character) ? 'Awaiting Deployment' : 'Removed from Combat'}</small>}
       {draw(['universal'])}
     </header>
     {receipt && <aside className="activation-receipt" role="status">

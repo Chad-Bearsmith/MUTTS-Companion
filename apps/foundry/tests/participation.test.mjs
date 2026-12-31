@@ -115,3 +115,56 @@ test('Outside combat numeric ranges can be ignored while retaining Self, Others 
   assert.equal(blast.problem(['far','other']),'')
   assert.equal(rules(tag('range.distance-1')).problem(['far','other']),'Too many targets.')
 })
+
+// Interpose · the guard leaves before Record Opposition. Its token remains on
+// the Scene, so availability must depend on the original encounter.
+test('A successful Interpose retains combat membership for absent-target resolution',async t=>{
+  const {registerResponses}=await import('../src/responses.js')
+  const {settleDeparted}=await import('../src/combat-recipients.js')
+  const {selectionId}=await import('../src/card-history.js')
+  const {pendingRoll}=await import('../src/reaction-events.js')
+  const {game,combat,place}=table(t)
+  const {actor}=place('Archer',2,true)
+  const {token:victim}=place('Victim',2,true)
+  const {token:guard}=place('Guard',2,true)
+  guard.actor.testUserPermission=()=>true
+  game.user.isActiveGM=true
+  game.users={activeGM:game.user}
+  const hooks={},done=Promise.withResolvers()
+  const previous={Hooks:globalThis.Hooks,document:globalThis.document}
+  t.after(()=>Object.assign(globalThis,previous))
+  globalThis.Hooks={on:(name,fn)=>hooks[name]=fn,once(){}}
+  globalThis.document={querySelectorAll:()=>[]}
+  const message=id=>({id,visible:true,isContentVisible:true,author:game.user,flags:{mutts:{}},
+    getFlag(_,name){return this.flags.mutts[name]}})
+  const parent=message('attack'),child=message('guard')
+  game.messages.push(parent,child)
+  game.messages.get=id=>game.messages.find(m=>m.id===id)
+  const original=await selectionId(parent,victim.uuid),replacement=await selectionId(parent,guard.uuid)
+  const recipient=await selectionId(child,victim.uuid)
+  const roll=parent.flags.mutts.rollCard={name:'Spark',roller:actor.uuid,fn:'Action',effects:[{action:'damage',label:'Fire'}],
+    eventScope:'fight/3',eventTags:['attack'],declaredTargets:[original],combatMembers:[original],degrees:33}
+  parent.flags.mutts.selectedRecipients={[original]:true}
+  parent.update=changes=>{
+    for(const [key,value] of Object.entries(changes)){
+      const path=key.split('.'),last=path.pop()
+      const row=path.reduce((obj,k)=>obj[k]??={},parent)
+      if(last==='selectedRecipients')Object.assign(row[last],value)
+      else row[last]=value
+    }
+    done.resolve()
+  }
+  child.flags.mutts={rollCard:{triggerMessage:parent.id,roller:guard.actor.uuid,interpose:replacement,
+    eventTags:['defend','x:interpose'],name:'Guard',effects:[{action:'degrees',label:'Defend'}],eventScope:'fight/3',
+    declaredTargets:[recipient],combatMembers:[recipient],linkTargets:{[recipient]:original},degrees:12},
+    selectedRecipients:{[recipient]:true},history:{h:{key:'guard_0',effectOutcome:'success',selectionIds:[recipient],reactionValue:12}}}
+  registerResponses()
+  combat.combatants.pop()
+  hooks.updateChatMessage(child)
+  await done.promise
+  assert.ok(roll.combatMembers.includes(replacement))
+  assert.deepEqual(parent.flags.mutts.selectedRecipients,{[original]:false,[replacement]:true})
+  await settleDeparted(parent,combat,()=>false)
+  assert.equal(pendingRoll(parent),false)
+  assert.equal(Object.values(parent.flags.mutts.history)[0].effectOutcome,'failure')
+})

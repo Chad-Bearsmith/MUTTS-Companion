@@ -7,7 +7,7 @@ import {eventScope} from './reaction-events.js'
 import { combatZones, movementPlan, independentRules } from '@mutts/core/library/combat-zones'
 import { paymentPools } from '@mutts/core/library/skill-payment'
 import { el, button, sheetDialog, showPanel, field, promptActions, isCarouselPortrait } from './controls.js'
-import { at, zoneOf, tokenDoc, relocate, removed, fixed, mapped, placement } from './zone-position.js'
+import { at, zoneOf, tokenDoc, relocate, removed, fixed, mapped, placement, sceneZones } from './zone-position.js'
 import { currentScope, conditionReduction, storedState } from './play.js'
 import { groupsOf } from './effect-panel.js'
 import { ruleOf } from './effect-rules.js'
@@ -151,7 +151,7 @@ function refreshSteps(){
     stepControls(message,row.parentElement,row)
   }
 }
-function movePrompt(t, to, point, choices = combatZones) {
+function movePrompt(t, to, point, choices = sceneZones(t.parent)) {
   const doc = tokenDoc(t)
   const combat = activeCombat()
   const prior=Array.from(document.querySelectorAll('dialog[open][data-move-token]')).find(d=>d.dataset.moveToken===t.uuid)
@@ -265,7 +265,7 @@ function movePrompt(t, to, point, choices = combatZones) {
     box.querySelector('.total')?.remove()
     preview.replaceChildren()
     confirm.disabled = true
-    for (const n of combatZones) {
+    for (const n of sceneZones(t.parent)) {
       const b = button(String(n), () => {
         to = n
         render()

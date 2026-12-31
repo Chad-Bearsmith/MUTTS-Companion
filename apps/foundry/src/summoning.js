@@ -1,3 +1,4 @@
+import { deleteField } from './field-deletion.js'
 // Independent Tags · Summon, X Summon, Revive, Autonomous N. Deployment and
 // removal do not produce a Reaction. Only a new deployment checks When Summon.
 import {summonPlan,independentRules} from '@mutts/core/library/combat-zones'
@@ -76,7 +77,7 @@ export async function summonOperations(item,scene,zone,redeploy,expected){
   if(revive)Object.assign(child,{damage:0,defeated:false})
   const grant=autonomousGrant(item,child,{deployed:true})
   if(revive || grant)operations.push(documentUpdate(item,{'system.portable':JSON.stringify(data),...grant,
-    ...(revive && item.getFlag('mutts','recoveryLock') && {'flags.mutts.recoveryLock':new globalThis.foundry.data.operators.ForcedDeletion()})}))
+    ...(revive && item.getFlag('mutts','recoveryLock') && {'flags.mutts.recoveryLock':deleteField()})}))
 
   const card=el('article')
   card.className='mutts-chat mc-summon'

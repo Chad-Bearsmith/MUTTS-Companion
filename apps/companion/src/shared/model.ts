@@ -8,7 +8,7 @@ import { compareSlots, formerDelays, handOffDelays, dueFormer } from './departed
 import {decideFlaw,receiveCondition,type FlawDecision} from '../library/flaw-events.ts'
 import { isReactionMode, type ReactionMode } from '@mutts/core/library/reaction-modes'
 import {skillCostPlan} from '@mutts/core/library/skill-payment'
-import {resetDeploymentAP} from '../deployment.ts'
+import {arrivalPlay,departureAP,resetDeploymentAP,type DepartureAP} from '../deployment.ts'
 import {reactionMode,committedResponse,requireResponses} from './responses.ts'
 import {place} from './movement.ts'
 import {delayedInterpose,declareDelayedInterpose,interposePreview,receipts,eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
@@ -66,7 +66,7 @@ export interface Encounter {
 export interface View extends Encounter { sources?:Record<string,string>; gm: boolean; owned: string[]; hostCharacterIds?: string[] }
 export interface Room extends Encounter {
   // Private to the Worker. Reuse an encounter identity only for the same seat and library Character.
-  departed?: {source:string; owner:string; id:string; revision:number}[]
+  departed?: {source:string; ap?:DepartureAP; owner:string; id:string; revision:number}[]
   sources?:Record<string,string>; gmKey: string; owners: Record<string, string>; numbers: Record<string, number>; hostCharacters?: Record<string, string> }
 export type InitiativeEntry={id:string;initiative:number;surprise:boolean;tie:number;roll?:RollEntry;revision?:number}
 export type OrderCommand={type:'order'; mode:'start'|'edit'|'arrivals'; entries:InitiativeEntry[]}
@@ -429,7 +429,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
     }
     check(room.actors.length + cmd.quantity <= 60, 'This encounter is full.')
     const copy = combatPlay(record.play, enemy)
-    const play = room.turn && room.round===1 ? resetDeploymentAP(copy) : copy
+    const initial = resolveCorePlay(copy, record.sheet)
     const now = new Date().toISOString()
     for (let n = 0; n < cmd.quantity; n++) {
       const returning = !enemy && room.departed?.find(d => d.source === record.id && d.owner === key)
@@ -439,8 +439,9 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       if (enemy) room.numbers[record.id] = number
       else if (gm) room.hostCharacters = { ...room.hostCharacters, [id]: record.id }
       room.actors.push({id, sourceRevision:record.revision,sourceUpdated:record.updatedAt,name: record.name + (enemy ? ' ' + number : ''), sheet: record.sheet,
-        play: resolveCorePlay(play, record.sheet), createdAt: now, updatedAt: now, revision: returning ? returning.revision + 1 : 1,
-        ...(room.reactionMode && {review:{reactionMode:room.reactionMode}}),
+        play: room.turn ? arrivalPlay(initial, room.round>1 && returning ? returning.ap : undefined) : initial, createdAt: now, updatedAt: now, revision: returning ? returning.revision + 1 : 1,
+        ...((room.reactionMode || room.turn) && {review:{reactionMode:room.reactionMode,
+          ...(room.turn && {arriving:true, returning:!!returning})}}),
         initiative: 0, pendingInitiative:true, surprise: false, tie: room.actors.length, targets: {}})
       room.sources={...room.sources,[id]:record.id}
       room.owners[id] = key
@@ -472,7 +473,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
     const source = room.sources?.[cmd.id]
     removeTurn(room,cmd.id)
     if (removed && source && !isEnemy(removed.sheet?.sheetType))
-      room.departed = [...room.departed ?? [], {source,owner:room.owners[cmd.id],id:cmd.id,revision:removed.revision}]
+      room.departed = [...room.departed ?? [], {source,owner:room.owners[cmd.id],id:cmd.id,revision:removed.revision,ap:departureAP(removed.play)}]
     delete room.owners[cmd.id]
     if(room.sources){room.sources={...room.sources};delete room.sources[cmd.id]}
     if(room.transfers)room.transfers=room.transfers.filter(t=>t.status!=='pending'||(t.id!==cmd.id&&t.to!==cmd.id))
@@ -485,6 +486,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
   } else {
     const actor = room.actors.find(a => a.id === cmd.id)
     check(actor?.sheet && (gm || room.owners[actor.id] === key), 'You can change only your own combatant.')
+    check(!actor.review?.arriving, 'Complete Deployment first.')
     const deploying = room.round===1 && !!room.turn
     if(cmd.type==='flaw-event'){
       check(actor.revision===cmd.revision,'Review the current Flaw event.')

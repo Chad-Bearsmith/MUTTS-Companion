@@ -1,3 +1,4 @@
+import { deleteField } from './field-deletion.js'
 import {settleDebit} from './skill-debit.js'
 // Basics & Dice Rules → Criticals. Specific roll tables provide their own consequences.
 import {gmChoosesCritical} from './roll-status.js'
@@ -89,7 +90,7 @@ export function consumeRollModes(message){
   const doc=globalThis.fromUuidSync(roll.roller)
   if(!doc?.isOwner)return
   const ids=nextModes(doc).ids.filter(id=>roll.usedNextModes?.includes(id))
-  const changes=Object.fromEntries(ids.map(id=>['flags.mutts.nextRollModes.-='+id,null]))
+  const changes=Object.fromEntries(ids.map(id=>['flags.mutts.nextRollModes.'+id,deleteField()]))
   if(roll.apRecipient && roll.critical && roll.degrees<0)changes['flags.mutts.nextRollModes.'+message.id]='disadvantage'
   if(Object.keys(changes).length)return doc.update(changes)
 }
@@ -122,7 +123,7 @@ export async function commitCritical(message,roll,choice,allowed,selected){
     const debit=roll.funding?settleDebit(doc,roll,message.id,choice):null
     if(debit)result['flags.mutts.rollCard.costReceipt']=debit.details
     if(group)result['flags.mutts.rollCard.criticalRecipients']=targets.map(target=>target.name)
-    if(roll.pendingCritical)result['flags.mutts.rollCard.-=pendingCritical']=null
+    if(roll.pendingCritical)result['flags.mutts.rollCard.pendingCritical']=deleteField()
     const changes=debit?.changes??{},operations=[documentUpdate(message,result),...(debit?.operations??[])]
     function update(target,data){
       if(target===doc)Object.assign(changes,data)

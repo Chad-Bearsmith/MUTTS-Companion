@@ -180,7 +180,7 @@ test('A frozen Boon completes its own paid or scheduled receipt once and never s
   const {actor,flags}=combatDoc(t,record)
   const data={definitionId:'condition.boon.regenerate',magnitude:5,source:'Gift',fixed:false}
   const updates=[]
-  globalThis.foundry={utils:{randomID:()=>globalThis.crypto.randomUUID()},documents:{modifyBatch(ops){
+  globalThis.foundry={data:{operators:{ForcedDeletion}},utils:{randomID:()=>globalThis.crypto.randomUUID()},documents:{modifyBatch(ops){
     assert.equal(ops.length,2)
     assert.ok(ops[0].data.every(e=>e.flags.mutts.receiptGuard))
     const [update]=ops[1].updates
@@ -204,7 +204,7 @@ test('A frozen Boon completes its own paid or scheduled receipt once and never s
   actor.effects.pop()
   await applyCondition(actor,{...data,schedule:'due'},'later')
   assert.match(flags.cardReceipts.later.details,/Prevented by Inactivate Regenerate/)
-  assert.equal(updates[1]['flags.mutts.delayedEffects.-=due'],null)
+  assert.ok(updates[1]['flags.mutts.delayedEffects.due'] instanceof ForcedDeletion)
   assert.equal(flags.appliedCards.later,'Prevented')
   assert.ok(!flags.cardReceipts.later.task)
   assert.ok(!flags.cardReceipts.later.incomingFlaws)
@@ -505,6 +505,20 @@ test('Group and Assisting Rolls recheck expended Rewards and attachments before 
     if(!assisting)await participate({id,job:'join',...row})
     await participate({id,job:'join',actor:'B',key:'untrained'})
     const perform=job=>participate({id,job,revision:state.revision})
+    // Edition 48 applies to the initiator, contributors and every recheck.
+    const combat={started:true,active:true,combatants:[{actor}]}
+    globalThis.game.combats=[combat]
+    assert.deepEqual(contributions(actor),[])
+    assert.ok(contributions(other).length)
+    await assert.rejects(participate({job:'create',difficulty:0,...row}),/outside combat/)
+    await assert.rejects(perform('finalize'),/available Skill/)
+    combat.started=false
+    await participate({id,job:'join',...row})
+    await perform('finalize')
+    combat.started=true
+    await assert.rejects(perform('roll'),/available Skill/)
+    combat.started=false
+    await participate({id,job:'join',...row})
     setUses(0)
     assert.ok(!contributions(actor).some(o=>['Wand','Light'].includes(o.label)))
     await assert.rejects(perform('finalize'),/available Skill/)
@@ -567,4 +581,11 @@ test('Edition 48 · each owner has distinct, eligible Expertise names, totals an
   assert.deepEqual(options.map(o=>o.value.total),[50,65,60,40,25])
   assert.equal(new Set(options.map(o=>o.key)).size,5)
   assert.equal(options[3].doc.name,'Glass')
+  const second={...skill('Glass',60,'Independent'),entity:{...emptyIndependentBuild(),skills:[skill('Seek',40)]}}
+  record.sheet.skills=[skill('Untrained',25),pet,second]
+  const duplicate=contributions(combatDoc(t,record).actor)
+  assert.deepEqual(duplicate.map(o=>o.label),['Untrained · Expertise','Glass · Seek · Independent 1','Glass · Seek · Independent 2','Untrained'])
+  assert.equal(new Set(duplicate.map(o=>o.key)).size,4)
 })
+
+class ForcedDeletion {}

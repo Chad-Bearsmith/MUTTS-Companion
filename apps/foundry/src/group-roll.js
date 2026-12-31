@@ -1,3 +1,4 @@
+import { inActiveCombat } from './encounter.js'
 import { bareName } from '@mutts/core/domain/bound-name'
 import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
@@ -16,11 +17,12 @@ import { groupCheck, canManage, canRoll } from './group-check.js'
 
 export const titleOf = state => state.initiator ? 'Assisting Skill Roll' : 'Group Skill Roll'
 const channel = 'mutts.participate'
-export const characters = user => globalThis.game.actors.filter(a => a.type === 'character' && a.testUserPermission(user,'OWNER'))
+export const characters = user => globalThis.game.actors.filter(a => a.type === 'character' && a.testUserPermission(user,'OWNER') && !inActiveCombat(a))
 
 // Calculate on the owner's client for the picker, then independently on the GM
 // for the public card. Only the chosen Skill and its adjusted total are shared.
 export function contributions(actor,context='ordinary') {
+  if (inActiveCombat(actor)) return []
   const {sheet,play} = gameplayBackup(actor).characters[0]
   const options = []
   const lost = lostRewards(reference,sheet.skills,play.root)
@@ -65,12 +67,28 @@ export function contributions(actor,context='ordinary') {
   }
   const value = adjusted(25,{id:'untrained'},play.root.effects,context)
   if (!play.root.defeated) add('untrained','Untrained',{...value,base:25,profile:{tags:[],targetIds:[]}})
+  // Compare the complete labels after adding the built-in fallback and
+  // Independent names. Equal labels can still identify different owners.
+  const byLabel = new Map()
+  for (const option of options) {
+    const name = bareName(option.label).toLowerCase()
+    if (!byLabel.has(name)) byLabel.set(name,[])
+    byLabel.get(name).push(option)
+  }
+  for (const duplicates of byLabel.values()) {
+    if (duplicates.length < 2) continue
+    const owners = [...new Set(duplicates.map(o=>o.doc))]
+    for (const option of duplicates) {
+      if (option.key==='untrained') continue
+      option.label += owners.length > 1 ? ' · Independent ' + (owners.indexOf(option.doc)+1) : ' · Expertise'
+    }
+  }
   return options
 }
 
 function inspect(data,user,existing=false) {
   const actor = user && characters(user).find(a => a.id === data.actor)
-  if (!actor && !existing) throw new Error('Choose a Character you own.')
+  if (!actor && !existing) throw new Error('Choose a Character you own outside combat.')
   const context = data.context === 'other-target' ? 'other-target' : 'ordinary'
   const option = actor && contributions(actor,context).find(o => o.key === data.key)
   if (!option && existing) return {row:{...data,unavailable:true,total:null}}
@@ -228,5 +246,6 @@ export function registerParticipation() {
   }
   for (const type of ['Actor','Item','ActiveEffect']) for(const action of ['create','update','delete'])
     globalThis.Hooks.on(action+type,refresh)
-  globalThis.Hooks.on('ready',()=>refresh())
+  for (const hook of ['ready','createCombatant','deleteCombatant','updateCombatant','updateCombat','deleteCombat'])
+    globalThis.Hooks.on(hook,()=>refresh())
 }

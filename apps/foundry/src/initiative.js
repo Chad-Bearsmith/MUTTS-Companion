@@ -1,3 +1,4 @@
+import { deleteField } from './field-deletion.js'
 import {reviewAdvance} from './turn-boundary.js'
 import { startPending,rememberDefeatedParticipants } from './turns.js'
 import { advanceDeploymentRound } from './deployment.js'
@@ -163,7 +164,7 @@ export function registerInitiative() {
           mode:choice.mode,difficulty:choice.difficulty,stunt:0})
         await markCritical(c.actor,snapshot)
         snapshot.initiative = initiativeScore(snapshot)
-        updates.push({_id:c.id,initiative:snapshot.initiative,'flags.mutts.initiativeRoll':{total,id:crypto.randomUUID()},'flags.mutts.-=tieOrder':null})
+        updates.push({_id:c.id,initiative:snapshot.initiative,'flags.mutts.initiativeRoll':{total,id:crypto.randomUUID()},'flags.mutts.tieOrder':deleteField()})
         const speaker = CONFIG.ChatMessage.documentClass.getSpeaker({actor:c.actor,token:c.token,alias:c.name})
         const data = foundry.utils.mergeObject({...messageOptions},cardData(snapshot,speaker,c.actor),{inplace:false})
         data.flags.core = {...data.flags.core,initiativeRoll:true}

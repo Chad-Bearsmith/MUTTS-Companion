@@ -1,7 +1,7 @@
 import {needsDeployment,currentEncounter,memberPlacement} from './encounter.js'
 import {recordSummon} from './flaw-events.js'
 import {deploying} from './combat-phases.js'
-import {tokenSide,tokenMoves,zoneOf,removed} from './zone-position.js'
+import {tokenSide,tokenMoves,zoneOf,removed,sceneZones} from './zone-position.js'
 import { activate, activationGroups } from '@mutts/core/library/activation'
 import { activationDialog } from '../../companion/src/activation-dialog.ts'
 import { documentUpdate, effectOperations } from './cleanup.js'
@@ -20,7 +20,7 @@ function deploymentFor(member,record){
     const p=placementOf(c)
     return p?[zoneOf(c.token)??p.zone,...Object.values(p.children)]:[]
   })
-  return deployment(record.sheet,record.play,occupied,zoneOf(member.token))
+  return deployment(record.sheet,record.play,occupied,zoneOf(member.token),sceneZones(member.token?.parent ?? member.parent.scene ?? globalThis.canvas?.scene))
 }
 export function activationPrompt(doc,skill,toggle,member){
   if(!doc?.isOwner||removed(doc))return

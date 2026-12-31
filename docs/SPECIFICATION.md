@@ -465,3 +465,14 @@ Owner-approved behavior for Companion v.234 and Foundry 0.15.268 keeps scene set
 - Use the same roster for target selection, automatic expansion, Reaction offers, corrections and GM application. Use the tracked token for linked sheets. Recheck participation and selections before rolling. Retain the existing Manual Reaction setting for optional prompts.
 - Placing an Independent token does not grant combat participation or Autonomous AP. Offer Deployment to late arrivals and keep it accessible in the tracker. Reuse an existing deployment on rejoining the same encounter.
 - Allow transfers between eligible recipients outside combat, or within the same assigned Zone of the same encounter. Check again when the transfer completes so a move or roster change cannot invalidate a paid transfer.
+
+## Late arrivals and combat participation
+
+The owner approved the following behavior for Companion v.235 and Foundry 0.15.269.
+
+- Fresh arrivals start at 0 AP, including Independent pools. Returning to the same encounter preserves earned AP. Companion matches the original seat and library Character, then restores the recorded pools by Independent ID. Foundry retains the existing placement and AP on rejoining.
+- In Companion, a late arrival and their Independents must complete Initiative and Deployment before participating. Exclude them from targets and Reaction offers, including [Automatic], and check again before charging for a Skill.
+- In Foundry, an [Interpose] replacement stays bound to the triggering encounter. If the interposer leaves before Opposition is recorded, check for their return at resolution. A missing recipient fails the outstanding effects.
+- Outside combat, Place Token can reuse a token hidden by Unsummon at the selected location without Summon costs, Flaws or recovery. Respect ownership and GM visibility. Close expired turn prompts when a participant leaves.
+- On mapped scenes, calculate available Deployment Zones and the occupied Zone exception from the mapped Zones. [Detached] can choose any mapped Zone. Unmapped scenes retain five Zones.
+- Group and Assisting rolls are available to nonparticipants. Revalidate at contribution, finalization and rolling. Disambiguate colliding names after combining the Character, Independent and Untrained choices.

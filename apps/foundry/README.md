@@ -1,5 +1,13 @@
 # MUTTS for Foundry VTT
 
+## Combat participation in 0.15.269
+
+On partially mapped scenes, Deployment and Summon offer the Combat Zones assigned to Regions. [Detached] can choose any of those Zones. Outside combat, Place Token also restores a token hidden by Unsummon at your chosen location.
+
+Group and Assisting rolls are for Characters outside combat. If a contributor joins combat before the roll, review the unavailable contribution. The picker distinguishes same-named Independent Skills and the Untrained fallback.
+
+When a combatant leaves, expired turn prompts close. If an interposer leaves before Opposition is recorded and is still absent at resolution, the redirected effects fail against them.
+
 ## Combat participation in 0.15.268
 
 Outside a running encounter, place or drag tokens freely, including [Stationary] Independents. This leaves AP, Flaws, Damage and Summon state alone. You can still roll and choose recipients outside combat. Combat Zone distance only applies in combat.

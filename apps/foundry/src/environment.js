@@ -1,3 +1,4 @@
+import { deleteField } from './field-deletion.js'
 import { allowedInZone } from '@mutts/core/domain/environment'
 import {zoneOf,tokenFor} from './zone-position.js'
 // SRD · Environmental Effects. Occupants read the
@@ -43,6 +44,6 @@ export function reduceZone(zone,selected,amount){
   const source=zoneSources(zone).find(e=>e.id===selected?.first.id && sameCondition(e,selected.first))
   if(!source || !Number.isSafeInteger(amount)||amount<1)throw new Error('Review the Environmental effect and its Magnitude again.')
   const next=Math.max(0,source.current-amount)
-  return {changes:next?{['system.conditions.'+source.id+'.current']:next}:{['system.conditions.-='+source.id]:null},
+  return {changes:next?{['system.conditions.'+source.id+'.current']:next}:{['system.conditions.'+source.id]:deleteField()},
     details:effectDisplayName(source)+' · Magnitude '+source.current+' → '+next+(next?'':' · Removed')}
 }

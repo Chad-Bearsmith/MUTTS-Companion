@@ -45,6 +45,7 @@ export type Review = {
   closedEvents?:string[]
   gmRoll?:{reserved?:true;trigger?:{source:string;recipients:string[]};command:Extract<import('./model.ts').Command,{type:'combat-pay'}>;name:string;options:readonly string[];degrees:number}
   arriving?: boolean
+  returning?: boolean
   lastMove?: {round:number; owner?:string; revision:number}
   side?: 'Character'|'Enemy'
   children?: Placement['children']
@@ -131,7 +132,7 @@ function transferDelays(room: Order, a: OrderActor, added: FormerDelay[]) {
 }
 
 export function skillsFor(a: Pick<OrderActor,'sheet'|'play'|'review'>, reactions=false) {
-  if (!a.sheet || !a.play || a.play.root.recoveryLocked) return []
+  if (!a.sheet || !a.play || a.play.root.recoveryLocked || a.review?.arriving) return []
   return entities(a).flatMap((owner) => {
     const state = entityPlay(a.play!, owner?.id)
     if (state.recoveryLocked) return []
@@ -531,9 +532,9 @@ export function complete(room: Order, cmd: TaskCommand) {
           if (c.revive && children[c.id]) next = editEntity(next, c.id, reviveSummon)
         }
         next=withSummons(next,a.sheet!,children)
-        return room.round === 1 ? resetDeploymentAP(next) : next
+        return room.round === 1 || !a.review?.returning ? resetDeploymentAP(next) : next
       },
-      { ...a.review,arriving:undefined,children },
+      { ...a.review,arriving:undefined,returning:undefined,children },
     )
     a.position = cmd.placement.zone
     return

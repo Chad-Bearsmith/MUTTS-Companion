@@ -1,3 +1,4 @@
+import { deleteField } from './field-deletion.js'
 import {scopedCombat} from './encounter.js'
 import {inEncounter,departed} from './combat-recipients.js'
 import {tableRoll,tableOutcomes} from './transfer-rules.js'
@@ -703,7 +704,7 @@ export function resolutionView(message,roll,scope,open){
       const changes={}
       const absent=unavailableSelections()
       if(fixedTargets&&correction.checked&&globalThis.game.user.isGM)
-        for(const id of absent)changes['flags.mutts.selectedRecipients.-='+id]=null
+        for(const id of absent)changes['flags.mutts.selectedRecipients.'+id]=deleteField()
       const shared=message.isAuthor || globalThis.game.user.isGM
       const zones=new Set(roll.environmentTargets??[])
       const members=new Set(roll.combatMembers??[])
@@ -719,10 +720,10 @@ export function resolutionView(message,roll,scope,open){
           members.add(id)
         // A delayed Skill can have preselected tokens outside the shared checklist.
         const keep=checked || roll.delay?.tokens?.includes(token)
-        changes['flags.mutts.selectedRecipients.'+(keep?id:'-='+id)]=keep?checked:null
+        changes['flags.mutts.selectedRecipients.'+id]=keep?checked:deleteField()
         if(checked)continue
         for(const [key,value] of Object.entries(message.getFlag('mutts','requestedTokens')??{})){
-          if(token===value)changes['flags.mutts.requestedTokens.-='+key]=null
+          if(token===value)changes['flags.mutts.requestedTokens.'+key]=deleteField()
         }
       }
       if(shared && members.size)changes['flags.mutts.rollCard.combatMembers']=[...members]

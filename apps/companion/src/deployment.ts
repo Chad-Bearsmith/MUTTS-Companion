@@ -13,11 +13,30 @@ export function resetDeploymentAP(play: PlayState): PlayState {
   }
 }
 
+// Rejoining this encounter restores only pools recorded on departure. A changed
+// library sheet or a newly added Independent cannot supply extra AP.
+export function departureAP(play?: PlayState) {
+  return {
+    root: play?.root.ap ?? 0,
+    children: Object.fromEntries((play?.independent ?? []).map(row => [row.id, row.state.ap ?? 0])),
+  }
+}
+export type DepartureAP = ReturnType<typeof departureAP>
+export function arrivalPlay(play: PlayState, saved?: DepartureAP): PlayState {
+  if (!saved) return resetDeploymentAP(play)
+  const restore = (state: PlayState['root'], ap: number) => state.ap === null ? state : { ...state, ap }
+  return {
+    ...play,
+    root: restore(play.root, saved.root),
+    independent: play.independent.map(row => ({ ...row, state: restore(row.state, saved.children[row.id] ?? 0) })),
+  }
+}
+
 export type Placement = { zone: number; children: Record<string, number | null> }
 export const zones = [1, 2, 3, 4, 5]
-export function deployment(sheet: CharacterSheet, play: PlayState, occupied: number[], position?: number) {
-  const free = zones.filter((z) => !occupied.includes(z))
-  const allowed = free.length ? free : zones
+export function deployment(sheet: CharacterSheet, play: PlayState, occupied: number[], position?: number, available = zones) {
+  const free = available.filter((z) => !occupied.includes(z))
+  const allowed = free.length ? free : available
   const children = sheet.skills
     .filter((s) => s.function === 'Independent')
     .map((skill) => {
@@ -32,14 +51,14 @@ export function deployment(sheet: CharacterSheet, play: PlayState, occupied: num
         damage: entityPlay(play, skill.id).damage,
       }
     })
-  return { allowed, position: position && allowed.includes(position) ? position : allowed[0], children }
+  return { available, allowed, position: position && allowed.includes(position) ? position : allowed[0], children }
 }
 export type Deployment = ReturnType<typeof deployment>
 export function checkPlacement(plan: Deployment, p: Placement) {
   if (!plan.allowed.includes(p.zone)) throw new Error('Choose an available Combat Zone.')
   const entries = plan.children.map((c) => {
     const z = p.children[c.id]
-    if (c.locked ? z !== null : z === null ? !c.summon : !zones.includes(z) || (!c.detached && z !== p.zone))
+    if (c.locked ? z !== null : z === null ? !c.summon : !plan.available.includes(z) || (!c.detached && z !== p.zone))
       throw new Error('Review deployment for ' + c.name + '.')
     return [c.id, z] as const
   })
@@ -53,12 +72,12 @@ export function placementForm(plan: Deployment, root: HTMLElement, found: boolea
     parent.append(n)
     return n
   }
-  function zone(parent: HTMLElement, label: string, allowed = zones) {
+  function zone(parent: HTMLElement, label: string, allowed = plan.available) {
     const row = add(parent, 'pr-pair')
     add(row, '', label, 'b')
     const field = document.createElement('select')
     field.ariaLabel = label
-    for (const z of zones) {
+    for (const z of plan.available) {
       const option = new Option(String(z) + (allowed.includes(z) ? '' : ' · Occupied'), String(z))
       option.disabled = !allowed.includes(z)
       field.add(option)

@@ -1,3 +1,4 @@
+import { inActiveCombat } from './encounter.js'
 import { registerGroupControl } from './group-control.js'
 import { button, choose, el, field, difficultyField, promptActions, sheetDialog, showDialog } from './controls.js'
 import { characters, contributions, participate, registerParticipation, titleOf } from './group-roll.js'
@@ -31,7 +32,7 @@ function skillPicker(parent,actors,row) {
 
 export function createRoll(actor) {
   const {game}=globalThis
-  if(actor ? !actor.isOwner || actor.type!=='character' : !game.user.isGM)return
+  if(actor ? !actor.isOwner || actor.type!=='character' || inActiveCombat(actor) : !game.user.isGM)return
   const dialog=sheetDialog(actor?'Assisting Skill Roll':'Group Skill Roll',actor?.name??game.user.name)
   const pick=actor && skillPicker(dialog,[actor])
   const text=field(dialog,'Description · Optional','')
@@ -144,7 +145,7 @@ function groupCard(message,state) {
       state.invites.forEach((i,index)=>{
         if(i.pending)lines[state.rows.length+index].append(button('Cancel Request',()=>send('dismiss',{user:i.user})))
       })
-      const players=game.users.filter(u=>u.active && u.id!==user.id &&
+      const players=game.users.filter(u=>u.active && u.id!==user.id && characters(u).length &&
         !state.rows.some(r=>r.user===u.id) && !invitations.some(i=>i.user===u.id))
       if(players.length)action('Request Participation',()=>invite(message,players))
       const lead=check.eligible.length>1 && choose(card,'Choose Roller',check.eligible.map(r=>[r.actor,r.name]))

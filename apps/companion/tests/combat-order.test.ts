@@ -1849,3 +1849,57 @@ test('Recovery removal blocks a direct Reaction from the sheet even if the Zone 
     assert.equal(entityPlay(b.play,child.id).skillUses?.length??0,locked==='neither'?1:0)
   }
 })
+
+test('Late Deployment excludes the arriving Summon from attacks, payments and Automatic offers until deployment',()=>{
+  const {room,a,b,bite}=reactionEncounter('trigger.on-attack','opposition.defend','restriction.automatic','range.any')
+  const sheet=participant('Late')
+  const pet={id:crypto.randomUUID(),name:'Shard',description:'',function:'Independent' as const,
+    total:20,buildPoints:null,entity:emptyIndependentBuild(),tags:[tag('independent.summon'),tag('independent.detached')]}
+  assert.ok(b.sheet.skills[0].function==='Reaction')
+  pet.entity.skills=[structuredClone(b.sheet.skills[0])]
+  sheet.sheet.skills=[pet]
+  sheet.play.root.ap=6
+  a.sheet.skills[0].tags[2]=tag('range.any')
+  applyCommand(room,'gm',{type:'add',sheet,quantity:1})
+  const late=room.actors.at(-1)!, target=late.id+'/'+pet.id
+  assert.equal(late.play!.root.ap,0)
+  applyCommand(room,'gm',bite)
+  const before=a.play.root.ap
+  for(const phase of ['initiative','deployment']){
+    if(phase==='deployment')applyCommand(room,'gm',order(room,'arrivals'))
+    assert.ok(!targetDetails(room.actors).some(row=>row.key===target || row.key===late.id))
+    assert.throws(()=>applyCommand(room,'gm',{...bite,useId:crypto.randomUUID(),targets:[target]}),/eligible/)
+    assert.equal(a.play.root.ap,before)
+    assert.ok(!responses(room.actors,3).some(r=>r.actor.id===late.id))
+    assert.throws(()=>applyCommand(room,'gm',{...bite,id:late.id,owner:pet.id,skill:pet.entity.skills[0].id,
+      triggerId:bite.useId,useId:crypto.randomUUID(),damageId:''}),/Deployment/)
+  }
+  applyCommand(room,'gm',{type:'turn-task',action:'deploy',id:late.id,revision:late.revision,round:3,
+    placement:{zone:2,children:{[pet.id]:2}},choice:{selected:[],pool:'parent'}})
+  assert.ok(targetDetails(room.actors).some(row=>row.key===target))
+  assert.equal(late.play!.root.ap,0)
+  late.play!.root.ap=2
+  assert.ok(responses(room.actors,3).some(r=>r.self===target && r.automatic))
+})
+
+test('Rejoining an active encounter restores earned AP only for the same seat and Character',()=>{
+  const {room}=reactionEncounter('trigger.on-attack','effect.recover','range.any')
+  const sheet=participant('Returning')
+  sheet.play.root.ap=6
+  function join(key:string){
+    applyCommand(room,key,{type:'add',sheet,quantity:1})
+    const actor=room.actors.at(-1)!
+    applyCommand(room,'gm',order(room,'arrivals'))
+    applyCommand(room,'gm',{type:'turn-task',action:'deploy',id:actor.id,revision:actor.revision,round:3,
+      placement:{zone:2,children:{}},choice:{selected:[],pool:'parent'}})
+    return actor
+  }
+  const first=join('guest')
+  assert.equal(first.play!.root.ap,0)
+  first.play!.root.ap=2
+  applyCommand(room,'gm',{type:'remove',id:first.id})
+  assert.equal(join('other').play!.root.ap,0)
+  const returned=join('guest')
+  assert.equal(returned.id,first.id)
+  assert.equal(returned.play!.root.ap,2)
+})

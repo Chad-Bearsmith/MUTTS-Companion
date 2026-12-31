@@ -240,6 +240,7 @@ function reminder(t,dialog,message){
     const active=document.activeElement
     const focused=card.contains(active) && active.matches('input')?active:null
     const inputs=[...card.querySelectorAll('input')]
+    if(dialog && !current(t)){dialog.close();return}
     const next=reminder(t,dialog,message)
     if(message && card.closest('.message-content'))addResolutionButton(message,next)
     card.replaceWith(next)
@@ -427,7 +428,7 @@ export function registerTurns(){
       for(const card of document.querySelectorAll('[data-effect-review],[data-delay-review],[data-turn-review],[data-payment-review],[data-stamina-award]'))card.dispatchEvent(new globalThis.Event('mutts-turn-refresh'))
     })
   }
-  for(const event of ['updateActor','updateItem','createActiveEffect','deleteActiveEffect','updateActiveEffect','updateCombatant','updateCombat','createChatMessage'])Hooks.on(event,refresh)
+  for(const event of ['updateActor','updateItem','createActiveEffect','deleteActiveEffect','updateActiveEffect','updateCombatant','deleteCombatant','createCombatant','updateCombat','deleteCombat','createChatMessage'])Hooks.on(event,refresh)
   for(const event of ['updateChatMessage','deleteChatMessage'])Hooks.on(event,message=>{
     if(message.getFlag('mutts','rollCard')?.delay)return refresh()
     for(const card of document.querySelectorAll('[data-delay-parent]'))
@@ -551,11 +552,15 @@ export function registerTurns(){
       }))
     }
   })
-  Hooks.on('combatTurnChange',async(combat,previous,next)=>{
+  function closeExpiredTurns(){
     for(const dialog of document.querySelectorAll('dialog[data-prompt]')){
       const prompt=promptData(game.messages.get(dialog.dataset.prompt),'turnPrompt')
       if(prompt && !current(prompt))dialog.close()
     }
+  }
+  Hooks.on('deleteCombatant',closeExpiredTurns)
+  Hooks.on('combatTurnChange',async(combat,previous,next)=>{
+    closeExpiredTurns()
     if(!combat.started || !next || (previous && !(next.round>previous.round || (next.round===previous.round && next.turn>previous.turn))))return
     if(phaseAt(combat,next.round).mode==='deployment'){
       if(game.user.isActiveGM){

@@ -236,6 +236,7 @@ export function savePlay(
           const combat=saved as import('./combat.ts').CombatParticipant
           const active=temporary&&combat.current&&combat.round&&combat.round>1&&combat.review?.round===combat.round
           const changed=applyPlayChange(active?resumeCompel(original):original,record.sheet??emptySheet(),update,temporary)
+          if (temporary && combat.review?.arriving) throw new Error('Complete Deployment first.')
           if(temporary && combat.round===1 && combat.current!==undefined){
             for(const [owner,state] of [[undefined,changed.root] as const,...changed.independent.map(i=>[i.id,i.state] as const)]){
               if(state.ap)throw new Error('Action Points stay at 0 during Deployment.')

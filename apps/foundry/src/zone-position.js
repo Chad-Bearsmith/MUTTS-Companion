@@ -7,6 +7,11 @@ import { documentUpdate } from './cleanup.js'
 
 export const regionZone = (r) => Number(r.flags?.mutts?.zone)
 export const mapped = (scene) => Array.from(scene?.regions ?? []).some((r) => combatZones.includes(regionZone(r)))
+export function sceneZones(scene) {
+  const assigned = new Set(Array.from(scene?.regions ?? [], regionZone))
+  const zones = combatZones.filter(zone => assigned.has(zone))
+  return zones.length ? zones : combatZones
+}
 export function zonesAt(scene, point) {
   return [
     ...new Set(
@@ -123,11 +128,13 @@ export function tokenMoves(t, to, point, children) {
     updates = []
   function add(token, n, coords) {
     if (n === null) {
-      updates.push({ _id: token.id, hidden: true, 'flags.mutts.removed': true })
+      updates.push({ _id: token.id, hidden: true, 'flags.mutts.removed': true,
+        ...(!token.flags?.mutts?.removed && token.hidden && {'flags.mutts.hiddenBeforeRemoval': true}) })
       return
     }
     const data = { _id: token.id, 'flags.mutts.zone': n }
-    if (token.flags?.mutts?.removed) Object.assign(data, { hidden: false, 'flags.mutts.removed': false })
+    if (token.flags?.mutts?.removed) Object.assign(data, { hidden: !!token.flags.mutts.hiddenBeforeRemoval, 'flags.mutts.removed': false,
+      ...(token.flags.mutts.hiddenBeforeRemoval && {'flags.mutts.hiddenBeforeRemoval':false}) })
     if (mapped(scene)) {
       const chosen =
         coords ??

@@ -1,3 +1,4 @@
+import { deleteField } from './field-deletion.js'
 import { universalAdvancement, universalRow } from '@mutts/core/library/universal-improvement'
 // Build 370 commits the Actor, embedded Items, effects and result card in one database batch.
 import { effectDisplayName } from '@mutts/core/domain/bound-name'
@@ -135,9 +136,9 @@ export function prepareCleanup(actor,session=false){
     const source=actorSource(next)
     const update={'system.portable':source.system.portable,'flags.mutts.cleanupRevision':nextRevision}
     const combat=globalThis.game.combat
-    if(combat && actor.getFlag('mutts','placements')?.[combat.id])update['flags.mutts.placements.-='+combat.id]=null
-    if(actor.getFlag('mutts','flawExclusions'))update['flags.mutts.-=flawExclusions']=null
-    if(actor.getFlag('mutts','delayedEffects'))update['flags.mutts.-=delayedEffects']=null
+    if(combat && actor.getFlag('mutts','placements')?.[combat.id])update['flags.mutts.placements.'+combat.id]=deleteField()
+    if(actor.getFlag('mutts','flawExclusions'))update['flags.mutts.flawExclusions']=deleteField()
+    if(actor.getFlag('mutts','delayedEffects'))update['flags.mutts.delayedEffects']=deleteField()
     const clearStatus=enemy?globalThis.CONFIG.specialStatusEffects.DEFEATED:undefined
     operations.push(documentUpdate(actor,update),...effectOperations(actor,next.play.root.effects,clearStatus))
     appendSkillUpdates(operations,actor,source)
@@ -240,7 +241,7 @@ function appendSkillUpdates(operations,actor,source){
     const delayed=item.getFlag?.('mutts','delayedEffects')
     const grant=item.getFlag?.('mutts','autonomousTurn')
     if(item.system.portable!==s.system.portable || delayed || grant)operations.push({action:'update',documentName:'Item',parent:actor,updates:[{_id:item.id,'system.portable':s.system.portable,
-      ...(grant && {'flags.mutts.-=autonomousTurn':null}),...(delayed && {'flags.mutts.-=delayedEffects':null})}]})
+      ...(grant && {'flags.mutts.autonomousTurn':deleteField()}),...(delayed && {'flags.mutts.delayedEffects':deleteField()})}]})
     operations.push(...effectOperations(item,readEffects([],s.effects)))
   }
 }

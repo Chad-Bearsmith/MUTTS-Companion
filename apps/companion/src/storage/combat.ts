@@ -4,7 +4,7 @@ import { reactionMode } from '../shared/responses'
 import {complete,type Advance,type TaskCommand,type Review} from '../shared/turn-review'
 import {joinOnce,hostedElsewhere, saveReturns} from './combat-return'
 import {reconcileRecipients} from './reconcile-recipients'
-import {resetDeploymentAP} from '../deployment'
+import {arrivalPlay,departureAP,type DepartureAP} from '../deployment'
 import {advanceTurn,removeTurn,confirmOrder,type OrderCommand} from '../shared/model'
 import {cleanupPlay} from '../library/session-improvement'
 import {emptyPlay} from '@mutts/core/domain/play'
@@ -26,7 +26,7 @@ export interface CombatParticipant extends Character {
   round?: number
   position?:number
   review?:Review
-  departed?: {source:string; id:string; revision:number}[]
+  departed?: {source:string; ap?:DepartureAP; id:string; revision:number}[]
   sourceId: string
   sourcePlay?:Character["play"]
   sourceRevision?:number
@@ -71,8 +71,8 @@ function addLocal(source:Character,count:number){
         const sheet = template.sheet ?? emptySheet()
         const original = resolveCorePlay(combatPlay(template.play, enemy), sheet)
         const started = existing.result.some(row=>row.current)
-        const play = started && existing.result[0]?.round===1 ? resetDeploymentAP(original) : original
         const returning = !enemy && (existing.result as CombatParticipant[]).flatMap(r=>r.departed ?? []).find(d=>d.source===template.id)
+        const play = started ? arrivalPlay(original, existing.result[0]?.round>1 && returning ? returning.ap : undefined) : original
         if (returning) {
           const holder = (existing.result as CombatParticipant[]).find(r=>r.departed?.includes(returning))!
           store.put({...holder, departed:holder.departed!.filter(d=>d!==returning), revision:holder.revision+1})
@@ -81,7 +81,7 @@ function addLocal(source:Character,count:number){
           number++
           const copy: CombatParticipant = { ...template, pendingInitiative:true, id: returning ? returning.id : crypto.randomUUID(), sourceId: template.id, sourcePlay:enemy?undefined:{...template.play??emptyPlay(),notes:''}, sourceRevision:template.revision, sourceUpdated:template.updatedAt, round: existing.result[0]?.round ?? 1,
             ...(enemy && { number, name: template.name + ' ' + number }), revision: returning ? returning.revision+1 : 1, createdAt: now, updatedAt: now,
-            sheet, play, ...(started && {current:false}), review:{reactionMode:existing.result.length ? reactionMode(existing.result) : preferredMode()} }
+            sheet, play, ...(started && {current:false}), review:{...(started && {arriving:true, returning:!!returning}),reactionMode:existing.result.length ? reactionMode(existing.result) : preferredMode()} }
           store.add(copy)
         }
         done()
@@ -189,7 +189,7 @@ export function removeFromCombat(row: CombatParticipant) {
       const holder=survivors[0]
       if(holder && (saved.departed || !isEnemy(saved.sheet?.sheetType))){
         holder.departed=[...holder.departed??[],...saved.departed??[]].filter(d=>d.id!==saved.id)
-        if(!isEnemy(saved.sheet?.sheetType))holder.departed.push({id:saved.id,source:saved.sourceId,revision:saved.revision})
+        if(!isEnemy(saved.sheet?.sheetType))holder.departed.push({id:saved.id,source:saved.sourceId,revision:saved.revision,ap:departureAP(saved.play)})
         order.actors.find(a=>a.id===holder.id)!.revision++
       }
       writeTurns(store,survivors,order)

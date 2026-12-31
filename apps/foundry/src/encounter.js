@@ -43,6 +43,13 @@ export function combatFor(doc,token=doc?.token) {
   return c && memberFor(doc,token,c) ? c : undefined
 }
 
+// Group and Assisting rolls are world-wide. The GM and participant may
+// be viewing different scenes when a contribution is checked.
+export function inActiveCombat(actor) {
+  return !!combatFor(actor) || !!globalThis.game?.combats?.some?.(combat =>
+    combat.started && combat.active !== false && memberFor(actor,undefined,combat))
+}
+
 export function scopedCombat(roll) {
   const c=currentEncounter()
   const key=roll?.delay?.combat ?? roll?.eventScope?.split('/')[0]

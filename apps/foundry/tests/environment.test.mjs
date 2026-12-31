@@ -34,7 +34,7 @@ test('only Remove Skills see interactable zones, and linked copies share a recip
 test('Remove reduces the selected zone source, deletes it at zero and rechecks Interactable',()=>{
   const a=zone('first'),selected={first:zoneSources(a)[0]}
   assert.deepEqual(reduceZone(a,selected,2).changes,{'system.conditions.fatigue.current':3})
-  assert.deepEqual(reduceZone(a,selected,5).changes,{'system.conditions.-=fatigue':null})
+  assert.deepEqual(reduceZone(a,selected,5).changes,{'system.conditions.fatigue':new ForcedDeletion()})
   a.system.interactible=false
   assert.throws(()=>reduceZone(a,selected,2),/Interactable/)
 })
@@ -73,3 +73,6 @@ test('Position is authoritative even when old member flags disagree',()=>{
  assert.deepEqual(occupantEffects(actor,[area],{tokens:[]}),[])
  assert.deepEqual(occupantEffects(actor,[area],{tokens:[{actor:{uuid:actor},flags:{mutts:{zone:2}}}]}),[])
 })
+
+class ForcedDeletion {}
+globalThis.foundry={data:{operators:{ForcedDeletion}}}

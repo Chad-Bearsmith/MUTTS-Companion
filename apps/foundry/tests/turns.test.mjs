@@ -129,7 +129,13 @@ test('Defeated participant flags are written by a GM after a player removes a co
   const saved={game:globalThis.game,Hooks:globalThis.Hooks,CONFIG:globalThis.CONFIG,fromUuidSync:globalThis.fromUuidSync}
   t.after(()=>Object.assign(globalThis,saved))
   const gm={id:'gm',isGM:true,isActiveGM:true}, player={id:'player'}, game={actors:[],scenes:[],user:player,users:new Map([['gm',gm],['player',player]])}
-  const hooks={},writes=[]
+  const hooks={},writes=[],closed=[]
+  const previous={document:globalThis.document,requestAnimationFrame:globalThis.requestAnimationFrame}
+  t.after(()=>Object.assign(globalThis,previous))
+  globalThis.requestAnimationFrame=()=>1
+  globalThis.document={querySelectorAll:()=>[{dataset:{prompt:'start'},close:()=>closed.push('start')}]}
+  game.messages=new Map([['start',{getFlag:(_,key)=>key==='turnPrompt'?{combat:'test',combatant:'guard',actor:'Actor.guard'}:undefined}]])
+  game.combats=new Map([['test',{started:true,combatants:new Map()}]])
   // The same Controlled By scan runs at turn start. An Environmental Zone
   // on the Scene has no portable character sheet and must not abort the scan.
   const zone={uuid:'Actor.heat',type:'environment',system:{},items:[],effects:[]}
@@ -138,12 +144,16 @@ test('Defeated participant flags are written by a GM after a player removes a co
   const actor={uuid:'Actor.guard'}
   const member={parent:combat,id:'guard',isDefeated:true,actor}
   const CONFIG={Combat:{documentClass:class {}},Combatant:{documentClass:class {static _preDeleteOperation(){}}}}
-  Object.assign(globalThis,{game,Hooks:{on:(key,fn)=>hooks[key]=fn},CONFIG,fromUuidSync:()=>actor})
+  Object.assign(globalThis,{game,Hooks:{on:(key,fn)=>{
+    const previous=hooks[key]
+    hooks[key]=async(...args)=>{await previous?.(...args);await fn(...args)}
+  }},CONFIG,fromUuidSync:()=>actor})
   registerInitiative()
   registerTurns()
   const before=user=>CONFIG.Combatant.documentClass._preDeleteOperation([member],{parent:combat},user)
   await before(player)
   await hooks.deleteCombatant(member,{},player.id)
+  assert.deepEqual(closed,['start'])
   assert.deepEqual(writes,[])
   game.user=gm
   await hooks.deleteCombatant(member,{},player.id)

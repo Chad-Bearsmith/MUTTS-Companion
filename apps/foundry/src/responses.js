@@ -1,5 +1,5 @@
 import {effectIndex} from './flaw-triggers.js'
-import {inEncounter,settleDeparted} from './combat-recipients.js'
+import {settleDeparted} from './combat-recipients.js'
 import {openCardPrompt} from './card-prompt.js'
 import {groupKey,removalId,removalOptions} from './removal.js'
 import {trackerSettings} from './combat-settings.js'
@@ -611,7 +611,9 @@ async function applyInterpose(child, roll) {
     const to=roll.interpose
     const update={'flags.mutts.selectedRecipients':{...changed,[to]:true},
       ['flags.mutts.redirects.'+child.id]:{from,to}}
-    if(globalThis.game.combat?.started && inEncounter(globalThis.game.combat,roller,token))
+    // Interpose inherits the original combat scope even when the guard left
+    // between the roll and Record Opposition. Settle absence at resolution.
+    if(flags.rollCard.eventScope && flags.rollCard.eventScope!=='table')
       update['flags.mutts.rollCard.combatMembers']=[...new Set([...(flags.rollCard.combatMembers??[]),to])]
     if(flags.rollCard.triggerMessage && flags.rollCard.linkTargets)
       Object.assign(update,await interposeLinks(parent,from,token.uuid))

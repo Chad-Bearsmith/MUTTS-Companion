@@ -1,3 +1,4 @@
+import { deleteField } from './field-deletion.js'
 import {combatFor,currentEncounter,memberFor,needsDeployment} from './encounter.js'
 // Wealth & Rewards → Transferable / Attached To X. Recheck both tokens before paying.
 import { counterText, prepareDestination, transferPlan } from '@mutts/core/library/rewards'
@@ -173,7 +174,7 @@ export function transferPlacement(child,copy,to,combats,leaving,arriving) {
     if (locked) activeLocks.push(combat.id)
     if (!prior || !Object.hasOwn(prior.children ?? {},id)) continue
     const key='flags.mutts.placements.'+combat.id+'.children.'
-    leaving[key+id]=new globalThis.foundry.data.operators.ForcedDeletion()
+    leaving[key+id]=deleteField()
     arriving[key+id]=prior.children[id]
   }
   // A recovery lock is versioned against its owner's scene cleanup.

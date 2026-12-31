@@ -1,3 +1,4 @@
+import { deleteField } from './field-deletion.js'
 import { sampleCoverage } from './zone-preview.js'
 import { combatZones } from '@mutts/core/library/combat-zones'
 import { button, el, choose, promptActions, sheetDialog, showDialog } from './controls.js'
@@ -132,7 +133,7 @@ export function zoneSetup() {
           const n = mode.value === 'existing' ? Number(assignments[i].value) : 0
           return n === (regionZone(reg) || 0)
             ? []
-            : [documentUpdate(reg, n ? { 'flags.mutts.zone': n } : { 'flags.mutts.-=zone': null })]
+            : [documentUpdate(reg, n ? { 'flags.mutts.zone': n } : { 'flags.mutts.zone':deleteField() })]
         })
         if (mode.value !== 'existing')
           ops.push({ action: 'create', documentName: 'Region', parent: scene, data: generated })

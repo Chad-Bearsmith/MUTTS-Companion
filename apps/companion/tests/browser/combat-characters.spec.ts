@@ -1,3 +1,4 @@
+import { initiative, deploy } from './deploy'
 import { classifyTextFiles } from './sheet-actions'
 import { expect, test } from '@playwright/test'
 
@@ -118,4 +119,50 @@ test('A local Character rejoins the same encounter identity through reloads and 
     expect(await join()).toEqual(id)
     await expect(ada.getByLabel('Damage Value',{exact:true})).toHaveValue(damage)
   }
+})
+
+test('offline late Deployment clears library AP and preserves only earned AP on re-entry',async({page,context})=>{
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  const link=(name:string)=>page.getByRole('link',{name,exact:true})
+  await page.goto('/')
+  await expect(page.locator('.offline-status')).toHaveAttribute('data-state','ready')
+  await context.setOffline(true)
+  await page.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles(['Ada','Zed'].map(name=>({
+    name:name+'.txt',mimeType:'text/plain',buffer:Buffer.from(name+'\n50 Health\n50 Stamina'),
+  })))
+  await classifyTextFiles(page,['character','character'])
+  await button('Import 2 Sheets').click()
+  await link('Characters').click()
+  await link('Zed').click()
+  const library=page.getByLabel('Action Points',{exact:true})
+  await library.fill('5')
+  await library.blur()
+  await link('Combat Tracker').click()
+  async function add(){
+    await button('Add Characters').click()
+    await button('Add to Combat').click()
+  }
+  await add()
+  await initiative(page,['Ada'])
+  await deploy(page)
+  await button('End Turn').click()
+  await page.locator('dialog').getByLabel('D100',{exact:true}).fill('31')
+  await button('Add Action Points').click()
+  const ap=page.getByRole('article',{name:'Zed',exact:true}).getByLabel('Action Points',{exact:true})
+  async function arrive(points:string){
+    await add()
+    await page.getByRole('combobox',{name:'Entry',exact:true}).selectOption('manual')
+    await page.locator('.shared-order-row').filter({hasText:'Zed'}).getByLabel('Initiative',{exact:true}).fill('15')
+    await button('Save Initiative').click()
+    await deploy(page)
+    await expect(ap).toHaveValue(points)
+  }
+  await arrive('0')
+  await ap.fill('2')
+  await ap.blur()
+  await button('Remove Zed').click()
+  await button('Remove').click()
+  await expect(ap).toHaveCount(0)
+  await page.reload()
+  await arrive('2')
 })

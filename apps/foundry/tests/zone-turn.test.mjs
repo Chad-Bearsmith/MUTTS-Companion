@@ -281,7 +281,7 @@ test('GM correction replaces only pending Reaction links and supports initiator 
   const scene=[{token:'s',doc:{uuid:'Actor.source'}}]
   const update=await correctionLinks(child,roll,['old'],[{target:'other'},{target:'s'}],scene)
   const path='flags.mutts.rollCard.linkTargets.'
-  assert.deepEqual(update,{[path+'-=old']:null,[path+await selectionId(child,'other')]:await selectionId(parent,'other'),[path+await selectionId(child,'s')]:'all'})
+  assert.deepEqual(update,{[path+'old']:new ForcedDeletion(),[path+await selectionId(child,'other')]:await selectionId(parent,'other'),[path+await selectionId(child,'s')]:'all'})
 })
 
 test('SRD 42 · a visible linked Zone qualifies once using the selected token and observable conditions',async t=>{
@@ -606,7 +606,7 @@ test('Edition 46 · intercepting a Reaction relinks the replacement to the origi
     const roll={triggerMessage:attack.id,roller:'rowan',eventTags:[kind,'x:recipient only'],effects:[],linkTargets:{[removed]:old}}
     reaction.flags.mutts={rollCard:roll}
     const changes=await interposeLinks(reaction,[removed],'guard',scene)
-    assert.deepEqual(changes,{['flags.mutts.rollCard.linkTargets.-='+removed]:null,['flags.mutts.rollCard.linkTargets.'+added]:to})
+    assert.deepEqual(changes,{['flags.mutts.rollCard.linkTargets.'+removed]:new ForcedDeletion(),['flags.mutts.rollCard.linkTargets.'+added]:to})
     roll.linkTargets={[added]:changes['flags.mutts.rollCard.linkTargets.'+added]}
     reaction.flags.mutts.history={ok:{selectionIds:[added],effectOutcome:'success',reactionValue:20-5}}
     const links=linkedRolls(attack)
@@ -646,3 +646,6 @@ test('Edition 46 · a second unrelated Trigger Tag cannot widen the eligible rec
     assert.deepEqual(targetOffer(offer,facts.at(-1),facts,event,facts.map(f=>f.key)).value,[condition==='success'?'first':'second'])
   }
 })
+
+class ForcedDeletion {}
+globalThis.foundry={data:{operators:{ForcedDeletion}}}
