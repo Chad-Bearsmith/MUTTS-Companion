@@ -25,6 +25,7 @@ for (const effect of ['Support', 'Defend', 'Oppose'])
     await page.getByRole('button', { name: 'Import 1 Sheet', exact: true }).click()
     await page.getByRole('link', { name: 'Probe', exact: true }).click()
     await page.getByRole('link', { name: 'Combat', exact: true }).click()
+    await page.getByRole('button',{name:'Start Manual Combat'}).click()
     const ap = page.getByLabel('Action Points', { exact: true })
     await ap.fill('2')
     const card = page.locator('.skill-card').filter({ hasText: 'Echo' })
@@ -61,6 +62,7 @@ test('An old paid delayed Boon can be recorded once after offline restore', asyn
   }
   const sheet = { ...emptySheet(), skills: [s] },
     start = emptyPlay()
+  start.manualCombat = true
   start.root.ap = 2
   const prepared = prepareCombatUse(s, fresh(), '', 60, [id])
   const play = paySkill(
@@ -115,6 +117,7 @@ test('Reaction Skills · display Support separately from the amplified Boon befo
   const s: Skill = { id:crypto.randomUUID(), function:'Reaction', name:'Echo', description:'', buildPoints:null,
     total:60, tags:[tag('trigger.on-all'),tag('effect.support'),tag('effect.bolster'),tag('boon.regenerate'),tag('range.self-only')] }
   const play = emptyPlay(), sheet = {...emptySheet(),skills:[s]}
+  play.manualCombat = true
   play.root.ap = 2
   play.root.effects = [{...skillEffectOptions({...s,tags:[tag('boon.amplify-boon')]})[0],id:crypto.randomUUID(),current:10}]
   const backup = createBackup([{id,name:'Mara',createdAt:now,updatedAt:now,revision:1,sheet,play}])

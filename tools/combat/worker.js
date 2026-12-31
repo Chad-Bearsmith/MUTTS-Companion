@@ -2,7 +2,7 @@ import { refreshOfficialRules } from '../../packages/core/src/library/official-p
 import { isEnemy } from '../../packages/core/src/domain/sheet-type.ts'
 import { encounterCode, codeHint } from '../../apps/companion/src/shared/encounter-code.ts'
 import { DurableObject } from 'cloudflare:workers'
-import { applyCommand, membership, publicView } from '../../apps/companion/src/shared/model.ts'
+import { applyCommand, encounterStarted, membership, publicView } from '../../apps/companion/src/shared/model.ts'
 
 import { differences, encounterParts } from '../../apps/companion/src/shared/parts.ts'
 import { EncounterStorage, privatePart } from './storage.js'
@@ -43,20 +43,26 @@ export class CombatRoom extends DurableObject {
   webSocketMessage(socket) { socket.close(1008, 'Submit commands through the encounter API.') }
   webSocketClose(socket) { socket.close(1000); this.presence(socket) }
   webSocketError(socket) { socket.close(1011); this.presence(socket) }
-  deliveries(room, actors) {
+  deliveries(room, actors, departure) {
     return actors.flatMap(actor=>{
       const sourceId=room.sources?.[actor.id]
       if(!sourceId || isEnemy(actor.sheet?.sheetType))return []
       const {id,name,revision,createdAt,updatedAt,sheet,play,sourceRevision,sourceUpdated}=actor
       return [{instance:room.instance??'',seat:room.owners[id],
-        record:{id:crypto.randomUUID(),combatId:id,name,revision,createdAt,updatedAt,sheet,play,sourceId,sourceRevision,sourceUpdated}}]
+        record:{...(departure && {departure}),id:crypto.randomUUID(),combatId:id,name,revision,createdAt,updatedAt,sheet,play,sourceId,sourceRevision,sourceUpdated}}]
     })
   }
-  pickup(instance,key,ack){
-    return Response.json(this.records.pickup(instance??'',key,ack,Date.now()))
+  pickup(instance,key,ack,includeState=false){
+    const records=this.records.pickup(instance??'',key,ack,Date.now())
+    if(!includeState)return Response.json(records)
+    const waiting=!!this.room?.departed?.some(row=>row.owner===key && row.history)
+    return Response.json({records,waiting})
   }
   finish() {
-    this.records.clear(this.deliveries(this.room,this.room.actors))
+    const room=this.room
+    const departed=(room.departed??[]).filter(row=>row.history).map(row=>({instance:room.instance??'',seat:row.owner,
+      record:{cleanupOnly:true,id:crypto.randomUUID(),combatId:row.id,sourceId:row.source}}))
+    this.records.clear([...this.deliveries(room,room.actors),...departed])
     this.room = null
     for (const socket of this.ctx.getWebSockets()) {
       try { socket.close(4004, 'Encounter ended') } catch { /* already disconnected */ }
@@ -94,7 +100,7 @@ export class CombatRoom extends DurableObject {
     if (expected !== previous.revision) return reject('The encounter changed. Review the current state and try again.', 409)
     // Commands replace play state and mutate actor metadata, ownership, numbering and target selections.
     // Stage those changes independently so a rejected command cannot leak into the next request.
-    const room = {...previous, owners:{...previous.owners}, numbers:{...previous.numbers},
+    const room = {...previous, departed:structuredClone(previous.departed), owners:{...previous.owners}, numbers:{...previous.numbers},
       actors:previous.actors.map(a => ({...a, targets:{...a.targets}}))}
     let changes
     const membershipChanged = command?.type === 'add' || command?.type === 'remove'
@@ -112,8 +118,10 @@ export class CombatRoom extends DurableObject {
       room.revision++
       changes.put = changes.put.filter(([k]) => k !== 'turn')
       changes.put.push(['turn', {round:room.round, turn:room.turn, revision:room.revision}])
-      const put = membershipChanged ? [...changes.put, ['private', privatePart(room)]] : changes.put
-      const deliveries=command.type==='remove'?this.deliveries(previous,previous.actors.filter(a=>a.id===command.id)):[]
+      const privateChanged=membershipChanged || JSON.stringify(previous.departed)!==JSON.stringify(room.departed)
+      const put = privateChanged ? [...changes.put, ['private', privatePart(room)]] : changes.put
+      const deliveries=command.type==='remove'?this.deliveries(previous,previous.actors.filter(a=>a.id===command.id),
+        encounterStarted(previous.round,!!previous.turn,previous.actors)?'active':'staging'):[]
       this.records.commit({put,remove:changes.remove}, Date.now(),deliveries)
       this.room = room
     } catch (e) { return reject(e.message || 'Invalid encounter change.') }
@@ -166,7 +174,7 @@ async function route(request, env) {
   }
   if (url.searchParams.has('returns')) {
     const ack=url.searchParams.get('ack')
-    if (request.method==='GET' && !ack)return room.pickup(instance,key,null)
+    if (request.method==='GET' && !ack)return room.pickup(instance,key,null,url.searchParams.has('state'))
     if (request.method==='POST' && uuid.test(ack??''))return room.pickup(instance,key,ack)
     return reject('Invalid return request.')
   }

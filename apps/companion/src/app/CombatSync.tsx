@@ -37,7 +37,8 @@ export function endSeat(room: string) {
 async function collect(room: string) {
   localStorage.setItem(pickup + room, 'pending')
   try {
-    const rows = await fetchReturns(room)
+    const response = await fetchReturns(room)
+    const rows = Array.isArray(response)?response:response.records
     if (!Array.isArray(rows)) return
     if (rows.length) {
       const records = await receiveCombat(rows)
@@ -53,7 +54,10 @@ async function collect(room: string) {
       }
       await Promise.all(rows.map((row) => confirmReturn(room, row.id)))
     }
-    localStorage.removeItem(pickup + room)
+    // Former Players no longer have a room subscription. Keep the private
+    // return channel until their cleanup arrives, even across a reload.
+    if(!Array.isArray(response) && response.waiting)localStorage.setItem(pickup+room,'departed')
+    else localStorage.removeItem(pickup + room)
   } catch {
     playNotice('Combat progress is waiting to sync. Reconnect and reopen Companion to retry.')
   }
@@ -69,7 +73,14 @@ export function CombatSync({ hash }: { hash: string }) {
     }
     retry()
     window.addEventListener('online', retry)
-    return () => window.removeEventListener('online', retry)
+    const check=()=>{if(!document.hidden)retry()}
+    const timer=window.setInterval(check,30000)
+    document.addEventListener('visibilitychange',check)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange',check)
+      window.removeEventListener('online', retry)
+    }
   }, [])
   // Stay subscribed while reading the rulebook or library, too.
   useEffect(() => {
@@ -113,8 +124,20 @@ export function useCombatRoute(id: string, hash: string) {
       window.location.replace(path + suffix.split('/build')[0])
     }
     void open()
+    // Follow the Character when another tab stages it. Leave any open Build
+    // draft alone. Submission still checks membership inside the write.
+    if (hash.includes('/build')) return () => { active = false }
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('mutts-combat') : null
+    const refresh = () => { void open() }
+    const storage = (event: StorageEvent) => { if (event.key?.startsWith(links)) refresh() }
+    channel?.addEventListener('message', refresh)
+    window.addEventListener('storage', storage)
+    window.addEventListener('focus', refresh)
     return () => {
       active = false
+      channel?.close()
+      window.removeEventListener('storage', storage)
+      window.removeEventListener('focus', refresh)
     }
   }, [hash, id])
 }

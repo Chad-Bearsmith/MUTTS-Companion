@@ -89,6 +89,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await expect(flawSummaries.nth(1)).toHaveAccessibleName('Sluggish [Flaw] – Magnitude 5 [Hinder Initiative]')
   await waitForBuildSave(page)
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
+  await page.getByRole('button',{name:'Start Manual Combat',exact:true}).click()
   await expect(page.getByRole('region', { name: 'Play trackers', exact: true })).toHaveCSS('border-top-width', '0px')
   const resources = page.getByRole('region', { name: 'Resources', exact: true })
   await expect(resources.locator('.number-heading svg')).toHaveCount(3)
@@ -310,7 +311,7 @@ test('portrait Play derives Static sources and linked counters, with checkbox-on
   await expect(current).toHaveValue('6')
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
 
-  await expect(ap).toHaveValue('0')
+  await expect(ap).toHaveCount(0)
   await page.getByRole('spinbutton', { name: 'Wealth', exact: true }).fill('20')
   const passiveMark = page.getByRole('checkbox', { name: 'Mark Training for Improvement', exact: true })
   await expect(passiveMark).toHaveCount(0)

@@ -1,7 +1,7 @@
 import { inActiveCombat } from './encounter.js'
 import { registerGroupControl } from './group-control.js'
 import { button, choose, el, field, difficultyField, promptActions, sheetDialog, showDialog } from './controls.js'
-import { characters, contributions, participate, registerParticipation, titleOf } from './group-roll.js'
+import { characters, contributions, contributionTerms, participate, registerParticipation, titleOf } from './group-roll.js'
 import { canManage, canRoll, groupCheck } from './group-check.js'
 import { openCardPrompt } from './card-prompt.js'
 
@@ -226,7 +226,13 @@ function groupCard(message,state) {
     if(manager)action('Reopen',()=>send('reopen'))
     if(canRoll(state,user)){
       const mode=choose(card,'Roll Mode',[['ordinary','Ordinary'],['advantage','Advantage'],['disadvantage','Disadvantage']])
-      action('Roll D100',()=>send('roll',{mode:mode.value}),true)
+      const actor=globalThis.game.actors.get(check.roller.actor)
+      const option=actor?.isOwner && contributions(actor).find(o=>o.key===check.roller.key)
+      const terms=option && contributionTerms(option)
+      if(terms?.costs.length)card.append(el('small',terms.costs.join(' · ')))
+      const timing=terms?.flexible && choose(card,'Resolve',[['now','Immediately'],['later','Delay']])
+      if(terms?.turns)card.append(el('small','Delayed '+terms.turns+' · No turn clock outside combat'))
+      action('Roll D100',()=>send('roll',{mode:mode.value,...(timing && {timing:timing.value})}),true)
       card.dataset.resolutionPending=''
     }else card.append(el('small','Waiting for '+check.roller.name+' to roll.'))
   }

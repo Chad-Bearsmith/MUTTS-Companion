@@ -225,26 +225,24 @@ export async function finishReactionWindow(combat) {
     await combat.setFlag('mutts', 'closedEvents', [...new Set([...ids, ...closed])])
   }
 }
-async function passFor(actors, message, key) {
-  const other = actors.filter((a) => globalThis.game.user.isGM && playerOwners(a).length)
-  const scene = reactionScene(),
-    event = await reactionEvent(message, scene)
-  if (!event || key !== message.id + '/' + (event.outcomes ? 'After Resolution' : 'Before Resolution'))
+// Save a pass on the responding document, never on behalf of the whole
+// Character. A Player and GM can own different offers for the same event.
+export async function passFor(actors,message,key,shown){
+  const other=actors.filter(a=>globalThis.game.user.isGM && playerOwners(a).length)
+  if(other.length&&!globalThis.confirm('Pass for '+other.map(a=>a.name).join(', ')+'?'))return
+  const scene=reactionScene(),event=await reactionEvent(message,scene)
+  if(!event || key!==message.id+'/'+(event.outcomes?'After Resolution':'Before Resolution'))
     throw new Error('Review the trigger again.')
-  const live = reactionOptions(message, event, scene)
-  const available=live.filter(r=>!r.unavailable && actors.includes(r.actor))
-  const controlled=await controlledResponses(message,available)
-  // Pass is actor-wide. Never pass a returned player's visible offers.
-  if(controlled.length!==available.length)throw new Error('Reaction ownership changed. Review the pending Reactions.')
-  for (const actor of actors) {
-    const rows = live.filter((r) => r.actor === actor)
-    if (!rows.length || rows.some((r) => r.automatic && !r.unavailable))
-      throw new Error('Review the pending Reactions.')
-  }
-  if (other.length && !globalThis.confirm('Pass for ' + other.map((a) => a.name).join(', ') + '?')) return
-  for (const actor of actors) {
-    const prev = actor.getFlag('mutts', 'reactionPasses') ?? []
-    await actor.setFlag('mutts', 'reactionPasses', [...prev.slice(-99), key])
+  const live=reactionOptions(message,event,scene).filter(r=>actors.includes(r.actor)&&!r.unavailable&&!r.automatic)
+  const owned=await controlledResponses(message,live)
+  const requested=(shown??owned).filter(r=>actors.includes(r.actor)&&!r.automatic&&!r.unavailable)
+  if(!requested.length || requested.some(row=>!owned.some(r=>r.doc.uuid===row.doc.uuid && r.entry.id===row.entry.id)))
+    throw new Error('Reaction ownership changed. Review the pending Reactions.')
+  for(const doc of new Set(requested.map(r=>r.doc))){
+    const rows=requested.filter(r=>r.doc===doc)
+    const prev=doc.getFlag('mutts','reactionPasses')??[]
+    const stamps=rows.map(r=>key+'/'+doc.uuid+'/'+r.entry.id)
+    await doc.setFlag('mutts','reactionPasses',[...prev.filter(p=>!stamps.includes(p)).slice(-99),...stamps])
   }
   return true
 }
@@ -353,7 +351,7 @@ function control(r){
 // Scene. Ask their client which offers it can actually display. Only send
 // the chat ID, never the GM's list of participants, capabilities, or names.
 const offerId=(message,r)=>stableId(JSON.stringify([message.id,r.doc.uuid,r.entry.id]))
-async function visibleOffers({id},{user}){
+export async function visibleOffers({id},{user}){
   if(!user?.isActiveGM)return []
   const m=globalThis.game.messages.get(id)
   if(!m)return []
@@ -445,7 +443,7 @@ async function sync(version){
   const pass=async actors=>{
     if(active?.dialog!==dialog)return
     dialog.inert=true
-    try{await passFor(actors,message,message.id+'/'+stage)}
+    try{await passFor(actors,message,message.id+'/'+stage,rows)}
     finally{dialog.inert=false;schedule()}
   }
   for(const actor of new Set(rows.map(r=>r.actor))){
@@ -550,8 +548,8 @@ export function registerResponses() {
   }
   Hooks.on('preDeleteChatMessage',message=>{
     const {movement,rollCard:roll}=message.flags?.mutts??{}
-    if((movement??roll)?.eventScope!==eventScope())return
-    if(movement?.pending || roll && !rollExpired(roll) && (roll.triggerMessage || roll.eventTags) && pendingRoll(message) ||
+    if((movement??roll)?.eventScope!==eventScope() || roll && rollExpired(roll))return
+    if(movement?.pending || roll && (roll.triggerMessage || roll.eventTags) && pendingRoll(message) ||
       pendingChildren(message).length){
       globalThis.ui.notifications.warn('Resolve the pending event first.')
       return false

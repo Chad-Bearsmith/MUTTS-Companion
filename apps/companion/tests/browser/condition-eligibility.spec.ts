@@ -10,7 +10,7 @@ test('Disable and Inactivate on an offline phone · spend once and resume withou
   const id=crypto.randomUUID()
   a.sheet.skills=[{id,name:'Jab',description:'',total:75,buildPoints:null,function:'Action',
     tags:[tag('effect.attack'),tag('damage.fire'),tag('range.any')]}]
-  a.play=emptyPlay()
+  a.play={...emptyPlay(),manualCombat:true}
   a.play.root.ap=3
   a.play.root.effects=[
     environmentalEffect('condition.bane.disable-x',1,'Jab','skill:'+id),
@@ -56,7 +56,7 @@ test('Disable · an offline Independent can spend parent AP and choose its own p
     tags:[tag('effect.attack'),tag('damage.fire'),tag('range.any')]}]
   a.sheet.skills=[{id,name:'Ashwing',description:'',total:50,buildPoints:null,function:'Independent',entity,
     tags:[tag('independent.autonomous-n',{N:'2'})]}]
-  a.play=emptyPlay()
+  a.play={...emptyPlay(),manualCombat:true}
   a.play.root.ap=5
   a.play.independent=[{id,state:{...emptyEntityPlay(0),effects:[
     {...environmentalEffect('condition.bane.disable-x',3,'Jab','skill:'+jab),source:'Hex'},
@@ -98,7 +98,7 @@ test('Ignore · a Reaction needs an explicit omission before payment and shows i
   const a=example()
   a.sheet.skills=[{id:crypto.randomUUID(),name:'Echo',description:'',total:80,buildPoints:null,function:'Reaction',
     tags:['trigger.on-all','opposition.defend','range.self-only','restriction.if-wounded','unique.ignore'].map(id=>tag(id))}]
-  a.play=emptyPlay()
+  a.play={...emptyPlay(),manualCombat:true}
   a.play.root.ap=2
   await page.goto('/')
   await page.getByLabel('Import Sheets & Library',{exact:true}).setInputFiles({

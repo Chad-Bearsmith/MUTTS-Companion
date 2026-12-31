@@ -12,7 +12,7 @@ import { applyCommand, type Room } from '../src/shared/model.ts'
 
 // SRD 40–41 · Selections, Multiple Targets (or Selections), Delay and Automatic.
 function encounter(extra: string[]) {
-  const room: Room = { revision: 1, round: 1, turn: null, actors: [], gmKey: 'gm', owners: {}, numbers: {} }
+  const room: Room = { revision: 1, round: 3, turn: null, actors: [], gmKey: 'gm', owners: {}, numbers: {} }
   const sheet = emptySheet(),
     play = emptyPlay()
   const skill: Skill = {
@@ -53,6 +53,7 @@ function encounter(extra: string[]) {
     tie: 0,
   }
   room.actors.push(actor)
+  room.turn=actor.id
   const id = actor.id
   const picks = play.root.effects.map((e) => ({ target: id, group: conditionKey(e) }))
   const pay = {
@@ -101,6 +102,10 @@ test('Ordinary Remove permits at most one. Automatic selects every eligible cond
   applyCommand(one.room, 'gm', { ...one.pay, picks: [] })
   assert.ok(one.use().result)
   const auto = encounter(['restriction.automatic'])
+  // A table declaration has no tracked trigger or AP pool.
+  auto.room.turn=null
+  auto.room.round=1
+  auto.actor.play.root.ap=0
   applyCommand(auto.room, 'gm', { ...auto.pay, picks: [] })
   assert.equal(auto.use().removal?.pending?.length, 2)
 })
@@ -121,6 +126,8 @@ test('Delayed declarations lock on use or once at release, including after a rel
       targets: pay.targets,
       picks: [pay.picks[1]],
     }
+    assert.throws(()=>applyCommand(room,'gm',release),/timing/)
+    use().turnsLeft=0
     applyCommand(room, 'gm', release)
     assert.throws(() => applyCommand(room, 'gm', release))
     assert.equal(use().removal?.pending?.[0].group, pay.picks[deferred ? 1 : 0].group)
@@ -184,13 +191,13 @@ test('Cooldown and Charges block separately until explicitly ignored for this us
   const id = (key:string) => skill.tags.find(tag => tag.reference?.definitionId === key)!.id
   const cooldown=id('restriction.cooldown-2'), charges=id('restriction.charges')
   use()
-  assert.throws(() => use(), /Cooldown until Round 3/)
+  assert.throws(() => use(), /Cooldown until Round 5/)
   use(cooldown)
   assert.throws(() => use(cooldown))
   assert.throws(() => use(charges), /Cooldown/)
   use(cooldown, charges)
   assert.equal(actor.play.root.trackers.find(t => t.skillId === skill.id)?.count, 0)
-  room.round = 3
+  room.round = 5
   assert.throws(() => use())
   use(charges)
   assert.equal(actor.play.root.ap, 1)
@@ -246,6 +253,7 @@ test('Delay · deferred Remove restores each secondary effect after the last sel
   for(const effect of ['effect.move','effect.support','opposition.oppose','opposition.defend']){
     const {room,actor,pay,resolve,use}=encounter(['restriction.delayed-n',effect])
     applyCommand(room,'gm',{...pay,targets:[],picks:[],timing:{when:'2',deferred:true}})
+    use().turnsLeft=0
     applyCommand(room,'gm',{type:'release-removal',id:pay.id,skill:pay.skill,targets:pay.targets,picks:[pay.picks[0]]})
     applyCommand(room,'gm',resolve)
     assert.equal(use().result,undefined,effect)

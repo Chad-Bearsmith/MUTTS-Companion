@@ -147,7 +147,7 @@ export function prepareCleanup(actor,session=false){
   return {record,apply}
 }
 
-export function cleanupDialog(actor,session,recipient=actor.name){
+export function cleanupDialog(actor,session,recipient=actor.name,ending){
   if(session && actor.type==='enemy')return
   if(!actor.isOwner)throw new Error('An owner or GM must confirm cleanup.')
   const {record,apply}=prepareCleanup(actor,session)
@@ -164,6 +164,7 @@ export function cleanupDialog(actor,session,recipient=actor.name){
     other.append(el('summary','Other Scene Changes'));dialog.append(summary,other)
   }
   if (!session) {
+    if(hasPendingUses(actor,ending))dialog.append(el('p','Unresolved Skills and effects will be lost.'))
     const sources=cleanupSources(record,false,enemy)
     other.append(el('p','Reset Action Points and scene counters for '+actor.name+' and its Independent Skills. Independents with Reset also clear Damage Value and Defeated.'),
       sourceReview('Temporary Sources Removed',sources.removed),sourceReview('Static Sources Restored',sources.restored))

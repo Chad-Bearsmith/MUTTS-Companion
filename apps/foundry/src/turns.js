@@ -1,4 +1,5 @@
-import {combatFor,currentEncounter,needsDeployment} from './encounter.js'
+import {hasPendingUses} from './skill-controls.js'
+import {combatFor,currentEncounter,needsDeployment,memberFor} from './encounter.js'
 import { history, registerCompel } from './compel.js'
 import {inEncounter} from './combat-recipients.js'
 import {removed,tokenMoves} from './zone-position.js'
@@ -62,6 +63,9 @@ export function cleanupParticipants(combat) {
   const { game } = globalThis
   const actors = new Map()
   function include(actor) {
+    if(!actor || inOtherCombat(actor,combat))return
+    const entry=actor.getFlag?.('mutts','combatEntry')
+    if(entry?.id && (entry.id!==combat.id || entry.revision!==(actor.getFlag('mutts','cleanupRevision')??'initial')))return
     if (actor?.isOwner && assignee(actor)?.id === game.user.id) actors.set(actor.uuid, actor)
   }
   for (const member of combat.combatants) {
@@ -74,6 +78,7 @@ export function cleanupParticipants(combat) {
   }
   // Older encounters recorded automatic Enemy removals on the Actor.
   for(const actor of [...(game.actors??[]),...[...(combat.scene?.tokens??[])].map(token=>token.actor)]){
+    if(combat.id && actor?.getFlag?.('mutts','combatEntry')?.id===combat.id)include(actor)
     const lock=actor?.getFlag?.('mutts','recoveryLock')
     if(actor?.type==='enemy' && lock?.recipient===actor.uuid && lock.combats?.includes(combat.id)) include(actor)
   }
@@ -104,7 +109,7 @@ function reviewCombatEnd(combat) {
           other.token?.parent?.id === token.parent?.id && other.token?.x === token.x && other.token?.y === token.y)) label += ' · ' + token.id
     }
     const review = button(label, () => {
-      const confirmation = cleanupDialog(actor, false, label)
+      const confirmation = cleanupDialog(actor, false, label,combat.id)
       confirmation.addEventListener('close', () => {
         if (confirmation.returnValue === 'confirmed') {
           remaining.delete(actor)
@@ -125,7 +130,7 @@ function reviewCombatEnd(combat) {
     try{
       for(const [actor,{review,label}] of remaining){
         try{
-          if(!actor.isOwner || assignee(actor)?.id!==game.user.id || globalThis.fromUuidSync(actor.uuid)!==actor)
+          if(!cleanupParticipants(combat).includes(actor) || globalThis.fromUuidSync(actor.uuid)!==actor)
             throw new Error('The participant or its owner changed.')
           await prepareCleanup(actor).apply()
           remaining.delete(actor)
@@ -139,6 +144,7 @@ function reviewCombatEnd(combat) {
   all.className='primary'
   const actions=el('div');actions.className='actions'
   actions.append(button('Later',()=>dialog.close()),all)
+  if(actors.some(actor=>hasPendingUses(actor,combat.id)))dialog.append(el('p','Unresolved Skills and effects will be lost.'))
   dialog.append(list,status,actions)
   showDialog(dialog)
 }
@@ -412,15 +418,29 @@ function showTurn(t,message){
 // Deployment Round · publish readiness only after the GM's AP batch. On
 // the owning client, wait for its own Actor and Item updates as well.
 // Deployment Round · late additions use the same AP reset as combat start.
-export async function resetDeploymentPools(actors){
+function inOtherCombat(actor,combat){
+  return globalThis.game?.combats?.some?.(c=>c.id!==combat.id && c.started && memberFor(actor,undefined,c))
+}
+
+export async function resetDeploymentPools(actors,combat,clearAP=true){
   const resets=[]
   for(const actor of new Set(actors)){
     for(const member of entities(actor)){
       const data=JSON.parse(member.system.portable)
       const state=storedState(member,data)
-      if(!state?.ap)continue
-      state.ap=0
-      resets.push(documentUpdate(member,{'system.portable':JSON.stringify(data)}))
+      const patch={}
+      if(clearAP && state?.ap){
+        state.ap=0
+        patch['system.portable']=JSON.stringify(data)
+      }
+      if(combat?.id && actor.getFlag?.('mutts','combatEntry')?.id!==combat.id){
+        if(member===actor)patch['flags.mutts.combatEntry']={id:combat.id,revision:actor.getFlag?.('mutts','cleanupRevision')??'initial'}
+        const schedules=member.getFlag?.('mutts','delayedEffects')
+        for(const [key,row] of Object.entries(schedules??{})){
+          if(row.combat!==combat.id)patch['flags.mutts.delayedEffects.-='+key]=null
+        }
+      }
+      if(Object.keys(patch).length)resets.push(documentUpdate(member,patch))
     }
   }
   if(resets.length)await globalThis.foundry.documents.modifyBatch(resets)
@@ -433,10 +453,10 @@ export async function reconcileEntry(member){
   if(!combat?.started || !actor?.system?.portable || actor.type==='environment' ||
     member.token?.flags?.mutts?.independentItem)return
   const prior=placementOf(member)
-  if(!prior){
-    if(combat.round===1 || needsDeployment(member))await resetDeploymentPools([actor])
-    return
-  }
+  // An actual removal clears AP separately. Merely reopening a previously
+  // placed token or reconnecting the GM must not erase earned AP.
+  if(!prior && (combat.round===1 || needsDeployment(member)))await resetDeploymentPools([actor],combat)
+  if(!prior)return
   const scene=member.token?.parent ?? combat.scene
   if(!scene?.tokens)return
   const updates=[]
@@ -463,16 +483,20 @@ function poolsCleared(member) {
 export async function resetPendingEntries() {
   const {game}=globalThis
   if(!game.user.isActiveGM)return
-  const roots=[]
+  // Upgrade existing sheets and resume after a missed departure hook.
+  const outside=Array.from(game.actors??[]).filter(a=>a.type!=='environment' && a.system?.portable &&
+    !Array.from(game.combats).some(c=>c.started && memberFor(a,undefined,c)))
+  await resetDeploymentPools(outside)
   for(const combat of game.combats){
+    const roots=[]
     if(!combat.started || combat.active===false)continue
     for(const member of combat.combatants){
       if(member.flags?.mutts?.lateDeployment && !placementOf(member) &&
         !member.token?.flags?.mutts?.independentItem && member.actor?.system?.portable &&
         member.actor.type!=='environment')roots.push(member.actor)
     }
+    await resetDeploymentPools(roots,combat)
   }
-  await resetDeploymentPools(roots)
 }
 
 export function deploymentReady(combat, member) {
@@ -519,7 +543,14 @@ export function registerTurns(){
   }
   for(const event of ['ready','userConnected','updateActor','updateItem','updateToken','updateActorDelta','deleteActor','deleteItem','deleteToken','updateChatMessage','deleteChatMessage'])
     Hooks.on(event,resume)
-  Hooks.on('deleteCombat', reviewCombatEnd)
+  Hooks.on('deleteCombat',combat=>{
+    if(!combat.started)return
+    if(game.user.isActiveGM){
+      const roots=[...new Set(combat.combatants.map(c=>c.actor).filter(a=>a?.system?.portable && a.type!=='environment' && !inOtherCombat(a,combat)))]
+      void resetDeploymentPools(roots)
+    }
+    reviewCombatEnd(combat)
+  })
   Hooks.on('updateChatMessage',(message,changes)=>{
     if(!changes.flags?.mutts?.rollCard?.delay?.dueNow)return
     const roll=message.getFlag('mutts','rollCard')
@@ -528,6 +559,8 @@ export function registerTurns(){
   })
   Hooks.on('deleteCombatant',async (c,_options,userId)=>{
     if(game.user.isActiveGM && c.parent?.started){
+      if(c.actor?.system?.portable && c.actor.type!=='environment' && !c.token?.getFlag('mutts','independentItem') &&
+          !memberFor(c.actor,undefined,c.parent) && !inOtherCombat(c.actor,c.parent))await resetDeploymentPools([c.actor],c.parent)
       if(c.parent.turns && !c.token?.getFlag('mutts','independentItem')){
         const removed=formerSlot(c)
         await queueClock(c.parent,async()=>{
@@ -569,6 +602,28 @@ export function registerTurns(){
   }
   for(const event of ['updateActor','updateItem','updateActorDelta','updateToken','deleteCombatant','deleteCombat'])
     Hooks.on(event,()=>{for(const member of [...waitingForReset])offerLate(member)})
+  // New and imported sheets may carry a pool from another session.
+  // Never use the currently viewed map to decide if a pool should be lost.
+  function normalizeAP(doc,change){
+    if(!change.system?.portable || doc.type==='environment' || doc.pack || !game.combats)return
+    const data=JSON.parse(change.system.portable)
+    const pool=doc.documentName==='Actor'?data.play?.root:data.session?.state
+    if(!pool?.ap || game.combats.some(c=>c.started && memberFor(doc,undefined,c)))return
+    pool.ap=0
+    change.system.portable=JSON.stringify(data)
+  }
+  for(const type of ['Actor','Item']){
+    Hooks.on('preUpdate'+type,normalizeAP)
+    Hooks.on('preCreate'+type,(doc)=>{
+      const patch={system:{portable:doc.system?.portable}}
+      normalizeAP(doc,patch)
+      if(patch.system.portable!==doc.system?.portable)doc.updateSource(patch)
+    })
+  }
+  Hooks.on('createActor',actor=>{
+    if(game.user.isActiveGM && game.combats && actor.type!=='environment' && !actor.pack && actor.system?.portable &&
+        !game.combats.some(c=>c.started && memberFor(actor,undefined,c)))return resetDeploymentPools([actor])
+  })
   Hooks.on('ready',resetPendingEntries)
   Hooks.on('userConnected',user=>{if(user.isGM)return resetPendingEntries()})
   Hooks.on('createCombatant',async member=>{
@@ -599,6 +654,13 @@ export function registerTurns(){
     if(assignee(member.actor)?.id===game.user.id)activationPrompt(member.actor,undefined,undefined,member)
   }
   Hooks.on('updateCombat',(combat,changes)=>{
+    if(game.user.isActiveGM && combat.started && changes.round>1){
+      const missing=combat.combatants.map(m=>m.actor).filter(a=>a?.system?.portable && a.type!=='environment' &&
+        a.getFlag('mutts','combatEntry')?.id!==combat.id && !inOtherCombat(a,combat))
+      // A restored world can already be past Deployment. Register its
+      // participants without touching the AP earned on their current turn.
+      if(missing.length)void resetDeploymentPools(missing,combat,false)
+    }
     const id=changes.flags?.mutts?.deploymentReady
     const member=combat.combatant
     if(!id || member?.id!==id || !member.actor?.isOwner || member.token?.getFlag('mutts','independentItem'))return
@@ -649,7 +711,7 @@ export function registerTurns(){
         // A participant waiting for placement must not retain precombat AP.
         const roots=combat.combatants.filter(c=>!c.token?.getFlag('mutts','independentItem'))
           .map(c=>c.actor).filter(a=>a?.system?.portable && a.type!=='environment')
-        await resetDeploymentPools(roots)
+        await resetDeploymentPools(roots,combat)
         if(combat.started && combat.round===next.round && combat.combatant?.id===next.combatantId)
           await combat.setFlag('mutts','deploymentReady',next.combatantId)
       }

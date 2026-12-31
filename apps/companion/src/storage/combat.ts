@@ -1,10 +1,10 @@
 import { grantAutonomous } from '../shared/autonomous'
 import { preferredMode } from './reaction-mode'
 import { reactionMode } from '../shared/responses'
-import {complete,returnHistory,type ReturnHistory,type Advance,type TaskCommand,type Review} from '../shared/turn-review'
+import {complete,restoreChecks,returnHistory,type ReturnHistory,type Advance,type TaskCommand,type Review} from '../shared/turn-review'
 import {joinOnce,hostedElsewhere, saveReturns} from './combat-return'
 import {reconcileRecipients} from './reconcile-recipients'
-import {arrivalPlay,departureAP,type DepartureAP} from '../deployment'
+
 import {advanceTurn,removeTurn,encounterStarted,confirmOrder,type OrderCommand} from '../shared/model'
 import {cleanupPlay} from '../library/session-improvement'
 import {emptyPlay} from '@mutts/core/domain/play'
@@ -26,7 +26,7 @@ export interface CombatParticipant extends Character {
   round?: number
   position?:number
   review?:Review
-  departed?: {source:string; ap?:DepartureAP; history?:ReturnHistory; id:string; revision:number}[]
+  departed?: {source:string; history?:ReturnHistory; id:string; revision:number}[]
   sourceId: string
   sourcePlay?:Character["play"]
   sourceRevision?:number
@@ -69,10 +69,9 @@ function addLocal(source:Character,count:number){
         let number = matches.reduce((max, row) => Math.max(max, row.number ?? 0), 0)
         const now = new Date().toISOString()
         const sheet = template.sheet ?? emptySheet()
-        const original = resolveCorePlay(combatPlay(template.play, enemy), sheet)
         const started = encounterStarted(existing.result[0]?.round ?? 1, existing.result.some(row=>row.current), existing.result)
         const returning = !enemy && (existing.result as CombatParticipant[]).flatMap(r=>r.departed ?? []).find(d=>d.source===template.id)
-        const play = started ? arrivalPlay(original, existing.result[0]?.round>1 && returning ? returning.ap : undefined) : original
+        const play = restoreChecks(resolveCorePlay(combatPlay(template.play,enemy,!started),sheet),sheet,returning ? returning.history : undefined)
         if (returning) {
           const holder = (existing.result as CombatParticipant[]).find(r=>r.departed?.includes(returning))!
           store.put({...holder, departed:holder.departed!.filter(d=>d!==returning), revision:holder.revision+1})
@@ -98,6 +97,7 @@ export function localOrder(rows: CombatParticipant[], zones: EnvironmentalZone[]
   const turn = rows.find((a) => a.current)?.id ?? null
   return {
     round: rows[0]?.round ?? 1,
+    departed:rows.flatMap(a=>a.departed??[]),
     turn,
     zones,
     actors: sorted.map((a, i) => ({
@@ -115,9 +115,11 @@ function writeTurns(store: IDBObjectStore, rows: CombatParticipant[], order: Ret
   for (const row of rows) {
     const current = order.turn === row.id
     const actor = order.actors.find((a) => a.id === row.id)!
-    if (actor.revision !== row.revision || Boolean(row.current) !== current || row.round !== order.round) {
+    const ledgerChanged=JSON.stringify(actor.departed)!==JSON.stringify(row.departed)
+    if (ledgerChanged || actor.revision !== row.revision || Boolean(row.current) !== current || row.round !== order.round) {
       const next = {
         ...row,
+        ...(ledgerChanged && {departed:actor.departed}),
         current: order.turn ? current : undefined,
         round: order.round,
         revision: row.revision + 1,
@@ -180,6 +182,7 @@ export function removeFromCombat(row: CombatParticipant) {
         return
       }
       const order=localOrder(rows,zones.result)
+      const active=encounterStarted(order.round,!!order.turn,rows)
       try { removeTurn(order,row.id) } catch (error) {
         abort(error instanceof Error ? error : new Error(String(error)))
         return
@@ -189,13 +192,18 @@ export function removeFromCombat(row: CombatParticipant) {
       const holder=survivors[0]
       if(holder && (saved.departed || !isEnemy(saved.sheet?.sheetType))){
         holder.departed=[...holder.departed??[],...saved.departed??[]].filter(d=>d.id!==saved.id)
-        if(!isEnemy(saved.sheet?.sheetType))holder.departed.push({id:saved.id,source:saved.sourceId,revision:saved.revision,ap:departureAP(saved.play),history:returnHistory(saved)})
-        order.actors.find(a=>a.id===holder.id)!.revision++
+        if(!isEnemy(saved.sheet?.sheetType))holder.departed.push({id:saved.id,source:saved.sourceId,revision:saved.revision,history:active?returnHistory(saved):undefined})
+        const anchor=order.actors.find(a=>a.id===holder.id)!
+        anchor.departed=holder.departed
+        anchor.revision++
       }
       writeTurns(store,survivors,order)
       store.delete(row.id)
       reconcileRecipients(tx)
-      saveReturns(tx,isEnemy(saved.sheet?.sheetType)?[]:[saved],done,abort)
+      const returns:Parameters<typeof saveReturns>[1]=isEnemy(saved.sheet?.sheetType)?[]:[
+        {...saved,departure:!active?'staging':holder?'active':undefined}]
+      if(!holder && active)returns.push(...(saved.departed??[]).map(cleanupDeparture))
+      saveReturns(tx,returns,done,abort)
     }
   })
 }
@@ -222,6 +230,10 @@ export function cleanupParticipants(expected:CombatParticipant[]){
   })
 }
 
+function cleanupDeparture(d:{id:string;source:string}){
+  return {cleanupOnly:true as const,combatId:d.id,sourceId:d.source,id:crypto.randomUUID()}
+}
+
 export function endCombat(expected: CombatParticipant[], zones:EnvironmentalZone[]=[]) {
   return transactStores<Character[]>([combatStore,zoneStore,characterStore,transferStore], 'readwrite', (tx, done, abort) => {
     const store=tx.objectStore(combatStore), saved=tx.objectStore(zoneStore)
@@ -239,7 +251,8 @@ export function endCombat(expected: CombatParticipant[], zones:EnvironmentalZone
         return
       }
       const characters=(read.result as CombatParticipant[]).filter(row=>!isEnemy(row.sheet?.sheetType))
-      saveReturns(tx,characters,records=>{store.clear();done(records)},abort)
+      const departed=(read.result as CombatParticipant[]).flatMap(r=>r.departed??[]).map(cleanupDeparture)
+      saveReturns(tx,[...characters,...departed],records=>{store.clear();done(records)},abort)
     }
   })
 }

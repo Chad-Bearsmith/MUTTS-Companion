@@ -1,3 +1,4 @@
+import {hasUnresolved} from '../library/combat-copy'
 import { useFlawNotices } from './FlawEvents'
 import {Reactions} from './Reactions'
 import {TrackedTurn} from './TrackedTurn'
@@ -204,7 +205,7 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
       {view.gm && <AddParticipants library={library} present={view.hostCharacterIds ?? []}
         panel={panel} select={next => setPanel(next ?? '')} busy={busy} add={add}>
         <button className="secondary-button" disabled={busy} onClick={async () => {
-          if (await confirmAction('End Shared Encounter','End combat for everyone? Character progress returns to each owner’s library after cleanup.')) void send({type:'end'}).catch(() => {})
+          if (await confirmAction('End Shared Encounter','End combat for everyone? Character progress returns to each owner’s library after cleanup.'+(view.actors.some(a=>hasUnresolved(a.play)||a.review?.former?.length)?' Unresolved Skills and effects will be lost.':''))) void send({type:'end'}).catch(() => {})
         }}>End Shared Encounter</button>
       </AddParticipants>}
     </>}

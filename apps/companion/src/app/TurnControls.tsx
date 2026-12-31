@@ -98,7 +98,7 @@ export function TurnControls({
       </section>
       {current && send && current.review?.former?.map(item=>item.kind==='skill' && item.indefinite &&
         <details key={item.key} className="panel sheet-fields skill-use">
-          <summary>{item.label} · Delayed Indefinitely</summary>
+          <summary>{item.label} · Delayed</summary>
           <FormerSkillReview room={{actors,round,turn,zones:areas}} actor={current} item={item} busy={busy} send={send}/>
         </details>)}
       {moving && <div className="panel zo-line">

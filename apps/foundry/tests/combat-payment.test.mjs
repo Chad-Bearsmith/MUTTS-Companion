@@ -128,7 +128,7 @@ test('Skill Rules · receipts gate every cost and cleanup closes a previously pa
   assert.equal(outstanding(message,roll),false)
   revision='next'
   assert.equal(rollExpired(roll),true)
-  assert.throws(()=>checkRoll(message,'abc_0'),/ended/)
+  assert.throws(()=>checkRoll(message,'abc_0'),/expired/)
 })
 
 test('Paying Skill Costs · AP and Damage are prepared together, including both Critical payment choices', async()=>{
@@ -180,12 +180,15 @@ test('Reaction Skills · an unresolved grandchild suspends its ancestors and hid
   }finally{globalThis.game=original}
 })
 
-test('A reserved Critical settles once at zero AP and never charges Damage again',async()=>{
+test('A reserved Critical settles once at zero AP and never charges Damage again',async t=>{
   const {newActor}=await import('../src/exchange.ts')
   const {prepareDebit,settleDebit}=await import('../src/skill-debit.js')
   const paid={}
   const actor={...newActor('character','Scout'),uuid:'Actor.scout',isOwner:true,documentName:'Actor',effects:[],
     getFlag:(_,key)=>key==='appliedCards'?paid:undefined}
+  const priorGame=globalThis.game
+  t.after(()=>{globalThis.game=priorGame})
+  globalThis.game={combat:{started:true,round:2,combatants:[{actor}]}}
   const data=JSON.parse(actor.system.portable)
   data.play.root.ap=2
   actor.system.portable=JSON.stringify(data)

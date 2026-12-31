@@ -135,18 +135,34 @@ function transferDelays(room: Order, a: OrderActor, added: FormerDelay[]) {
 
 // Combat Rules · One turn per round and one free use per Deployment Skill.
 // Keep decisions even for an Independent that is currently unsummoned.
-export type ReturnHistory = Pick<Review, 'passed' | 'spent' | 'returnedAfterTurn'>
+type Checks = NonNullable<PlayState['root']['flawEvents']>
+export type ReturnHistory = Pick<Review, 'passed' | 'spent' | 'returnedAfterTurn'> & {checks?:[string, Checks][]}
+
+// Keep only the waiting checks with the encounter. The paid roll itself
+// stays in the former-caster queue and must never be copied back twice.
+export function restoreChecks(play:PlayState, sheet: NonNullable<Character['sheet']>, history?:ReturnHistory) {
+  if(!history?.checks?.length)return play
+  const original=play
+  for (const [owner,events] of history?.checks??[]) {
+    if(owner && !play.independent.some(i=>i.id===owner))continue
+    play=editEntity(play,owner||undefined,s=>({...s,flawEvents:[...s.flawEvents??[],...events]}))
+  }
+  return applyPlayChange(original,sheet,()=>play,true)
+}
 const deploymentKey = (owner: string | undefined, skill: string) => JSON.stringify([owner, skill])
 export function returnHistory({play, review}: Pick<OrderActor,'play'|'review'>): ReturnHistory {
+  const checks:[string,Checks][]=[]
   const spent = new Set(review?.spent)
   if (play) {
     for (const owner of [undefined, ...play.independent.map(row => row.id)]) {
+      const waiting=entityPlay(play,owner).flawEvents?.filter(e=>e.waitFor)
+      if(waiting?.length)checks.push([owner??'',waiting])
       for (const use of entityPlay(play, owner).skillUses ?? []) {
         if (use.deploymentSpent) spent.add(deploymentKey(owner, use.id))
       }
     }
   }
-  return { returnedAfterTurn: review?.round ?? review?.returnedAfterTurn, passed: review?.passed, spent: [...spent] }
+  return { ...(checks.length && {checks}), returnedAfterTurn: review?.round ?? review?.returnedAfterTurn, passed: review?.passed, spent: [...spent] }
 }
 
 export function skillsFor(a: Pick<OrderActor,'sheet'|'play'|'review'>, reactions=false) {
@@ -609,6 +625,24 @@ export function complete(room: Order, cmd: TaskCommand) {
           }])
           if(links.length)use.combat={...use.combat,resolved:[...use.combat.resolved??[],...links]}
         }
+        const [id,owner]=item.source.split('/')
+        const caster=room.actors.find(actor=>actor.id===id)
+        const outcome=outcomes.success.length ? outcomes.failure.length?'mixed':'success':'failure'
+        if(caster?.play && entityPlay(caster.play,owner).flawEvents?.some(e=>e.waitFor===use.useId)){
+          save(caster,p=>editEntity(p,owner,s=>settleRollFlaws(s,use.useId!,outcome)))
+        }
+        // If the GM resolves before the caster returns, keep only the
+        // matching occurrence. Rejoining applies it once on the live sheet.
+        const history=room.departed?.find(row=>row.id===id)?.history
+        if(history?.checks)history.checks=history.checks.map(([child,events])=>[child,
+          events.flatMap(e=>{
+            if(e.waitFor!==use.useId)return [e]
+            if(e.outcome!==outcome)return []
+            const next={...e}
+            delete next.waitFor
+            delete next.outcome
+            return [next]
+          })])
         formerEvents=[...formerEvents??[],{...item,use,outcomes,effects}]
       }
     }

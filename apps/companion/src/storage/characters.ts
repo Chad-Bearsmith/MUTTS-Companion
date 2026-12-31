@@ -1,3 +1,4 @@
+import {resetDeploymentAP} from '../deployment.ts'
 import { grantAutonomous } from '../shared/autonomous.ts'
 import { trackCompel, resumeCompel } from '../library/priority.ts'
 import {place,type Positioned} from '../shared/movement.ts'
@@ -18,22 +19,26 @@ import { skillCost } from '@mutts/core/library/build-cost'
 import { effectiveThresholds, modifiedTotal, sheetUniversalTotal, skillBase } from '@mutts/core/library/skill-totals'
 import type {EnvironmentalZone} from '../library/environment.ts'
 import {combatProjection} from '../library/environment.ts'
-import { characterStore, combatStore, zoneStore, transact, transactStores } from './database.ts'
+import { characterStore, combatStore, zoneStore, transferStore, transact, transactStores } from './database.ts'
 
 export class SheetValidationError extends Error {}
 export class CharacterChangedError extends Error {}
 
+function libraryRecord(record:Character) {
+  const current=refreshOfficialRules(record)
+  return current.play && !current.play.manualCombat ? {...current,play:resetDeploymentAP(current.play)} : current
+}
 export function getCharacter(id: string): Promise<Character | undefined> {
   return transact<Character | undefined>(characterStore, 'readonly', (store, done) => {
     const request = store.get(id)
-    request.onsuccess = () => done(request.result && refreshOfficialRules(request.result))
+    request.onsuccess = () => done(request.result && libraryRecord(request.result))
   })
 }
 
 export function listCharacters(): Promise<Character[]> {
   return transact<Character[]>(characterStore, 'readonly', (store, done) => {
     const request = store.getAll()
-    request.onsuccess = () => done((request.result as Character[]).map(refreshOfficialRules))
+    request.onsuccess = () => done((request.result as Character[]).map(libraryRecord))
   })
 }
 
@@ -203,7 +208,7 @@ export type CombatPlayChange = { id:string; relocateOnly:true;destination:number
   change: (play: PlayState) => PlayState
 }
 
-export type ChangePlay = (change: (play: PlayState) => PlayState, revision?: number, recipient?: CombatPlayChange) => Promise<void>
+export type ChangePlay = (change: (play: PlayState) => PlayState, revision?: number, recipient?: CombatPlayChange, sceneEnded?: boolean) => Promise<void>
 
 export function savePlay(
   id: string,
@@ -212,12 +217,21 @@ export function savePlay(
   expectedRevision?: number,
   storeName: typeof characterStore | typeof combatStore = characterStore,
   recipient?: CombatPlayChange,
+  sceneEnded=false,
 ): Promise<Character> {
   if(recipient && storeName!==combatStore)throw new Error('Open the combat sheet to affect encounter participants.')
-  const stores:string[] = [storeName]
+  const stores:string[] = storeName===characterStore?[characterStore,combatStore]:[storeName]
+  if(sceneEnded&&storeName===characterStore)stores.push(transferStore)
   const withZones=storeName===combatStore||!!recipient
   if(withZones)stores.push(zoneStore)
   return transactStores(stores, 'readwrite', (tx, done, abort) => {
+    if(storeName===characterStore){
+      const roster=tx.objectStore(combatStore).getAll()
+      roster.onsuccess=()=>{
+        if(roster.result.some(row=>row.sourceId===id && !isEnemy(row.sheet?.sheetType)))
+          abort(new CharacterChangedError('Use this Character from the Combat Tracker.'))
+      }
+    }
     const zones=withZones?tx.objectStore(zoneStore).getAll():null
     function write(store: IDBObjectStore, key: string, entity: string | undefined, revision: number | undefined,
       update: (play: PlayState) => PlayState, next: (saved: Character) => void) {
@@ -232,10 +246,12 @@ export function savePlay(
         try {
           const record = refreshOfficialRules(saved)
           const temporary=store.name===combatStore
-          const original=temporary?combatProjection(saved as Positioned,zones!.result):record.play??emptyPlay()
+          const original=temporary?combatProjection(saved as Positioned,zones!.result):record.play?.manualCombat?record.play:resetDeploymentAP(record.play??emptyPlay())
           const combat=saved as import('./combat.ts').CombatParticipant
           const active=temporary&&combat.current&&combat.round&&combat.round>1&&combat.review?.round===combat.round
           const changed=applyPlayChange(active?resumeCompel(original):original,record.sheet??emptySheet(),update,temporary)
+          if((temporary?combat.current===undefined:!changed.manualCombat) && (changed.root.ap || changed.independent.some(i=>i.state.ap)))
+            throw new Error('Action Points are available only in combat.')
           if (temporary && combat.review?.arriving) throw new Error('Complete Deployment first.')
           if(temporary && combat.round===1 && combat.current!==undefined){
             for(const [owner,state] of [[undefined,changed.root] as const,...changed.independent.map(i=>[i.id,i.state] as const)]){
@@ -249,6 +265,7 @@ export function savePlay(
           const updated = { ...record, play, revision: record.revision + 1, updatedAt: new Date().toISOString() }
           if(active)grantAutonomous(updated,combat.round!)
           if(temporary&&recipient?.id===saved.id&&'destination' in recipient&&recipient.destination)place(updated,recipient.owner,recipient.destination)
+          if(sceneEnded && !temporary)tx.objectStore(transferStore).delete('departed/'+id)
           store.put(updated)
           next(updated)
         } catch (error) {

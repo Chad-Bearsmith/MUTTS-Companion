@@ -93,3 +93,17 @@ export function navigateSurprise(combat,data,options){
   data.turn=i
   options.worldTime.delta=combat.getTimeDelta(combat.round,combat.turn,data.round,i)
 }
+
+// Combat Rules · Action Points. The Manual Reaction setting still uses
+// tracker membership. A map token by itself never enables an AP pool.
+export function canHoldAP(doc){
+  const c=combatFor(doc)
+  if(!c || deploying(doc))return false
+  const m=memberFor(doc,doc?.token,c)
+  if(m?.isDefeated && !doc.actor)return false
+  if(doc.actor && doc.system?.portable){
+    const id=JSON.parse(doc.system.portable).entry?.id
+    if(doc.actor.getFlag('mutts','placements')?.[c.id]?.children?.[id]===null)return false
+  }
+  return true
+}

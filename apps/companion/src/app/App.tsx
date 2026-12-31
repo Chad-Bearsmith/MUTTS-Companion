@@ -1,3 +1,4 @@
+import {hostedElsewhere,joinOnce} from '../storage/combat-return'
 import {isEnemy} from '@mutts/core/domain/sheet-type'
 import {CombatSync,useCombatRoute} from './CombatSync'
 import {PlayNotice} from './PlayNotice'
@@ -402,8 +403,11 @@ export function App() {
                 updateLibrary(await changeLibrary(()=>saveTransfer(active,characters.find(c=>c.id===offer.to)!,offer,false)))
               }}} enemyAction={enemyAction} key={sheetPath} independent={independent} path={sheetPath} screen={isIndependentRoute ? independentMode : route} character={active}
                 onIdentity={async (original, draft) => { await editIdentity(original, draft) }}
-                onChange={async (change: (state: PlayState) => PlayState, expectedRevision, recipient) => {
-                  updateLibrary([await changeLibrary(() => savePlay(active.id, independent?.id, change, expectedRevision, undefined, recipient))])
+                onChange={async (change: (state: PlayState) => PlayState, expectedRevision, recipient, sceneEnded) => {
+                  updateLibrary([await changeLibrary(() => joinOnce(active.id,async()=>{
+                    if(hostedElsewhere(active.id))throw new CharacterChangedError('Use this Character from the Combat Tracker.')
+                    return savePlay(active.id, independent?.id, change, expectedRevision, undefined, recipient, sceneEnded)
+                  }))])
                   if (recipient) notifyCombat()
                 }}
               />

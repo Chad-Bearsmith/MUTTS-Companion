@@ -28,10 +28,10 @@ export function availability(roller,entry,state,history){
   return skillAvailability(entry,state,combat?.round,last)
 }
 
-export function unresolved(history){
+export function unresolved(history,ending){
   const rows=[]
   for(const [index,{message,roll}] of history.entries()){
-    if(!message.visible || !message.isContentVisible || message.getFlag('mutts','groupRoll'))continue
+    if(!message.visible || !message.isContentVisible || rollExpired(roll,ending) || (message.getFlag('mutts','groupRoll') && !roll.delay))continue
     // Read the same receipts as Transfer Skill, without rendering chat history.
     const flags=message.flags.mutts, reviewed=reviewedCritical(message,roll)
     if(outstanding(message,reviewed) || pendingEffects(message.id,reviewed,flags.selectedRecipients,Object.values(flags.history??{}),flags.removals))
@@ -41,14 +41,14 @@ export function unresolved(history){
 }
 
 // Cleanup expires the same visible, unresolved cards as the pending-use picker.
-export function hasPendingUses(actor) {
+export function hasPendingUses(actor,ending) {
   const docs = [actor, ...actor.items]
   if (docs.some(doc => Object.keys(doc.getFlag('mutts', 'delayedEffects') ?? {}).length)) return true
   const rollers = new Set(docs.map(doc => doc.uuid))
   return globalThis.game.messages.some(message => {
     const roll = message.flags?.mutts?.rollCard
-    return roll?.sceneRevision !== undefined && rollers.has(roll.roller) && !rollExpired(roll) &&
-      unresolved([{ message, roll }]).length > 0
+    return roll?.sceneRevision !== undefined && rollers.has(roll.roller) &&
+      unresolved([{ message, roll }],ending).length > 0
   })
 }
 

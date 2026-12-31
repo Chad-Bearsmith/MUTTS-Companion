@@ -1,3 +1,4 @@
+import {hasUnresolved} from '../library/combat-copy'
 import {TrackedTurn} from './TrackedTurn'
 import {ResourceRoll,type ResourceProps} from './RollFields'
 import {SheetDialog} from './SheetDialog'
@@ -46,6 +47,7 @@ export function PlayControls({ roll,state, play, independent, pools, thresholds,
   edit: EditEntity
   editParent: EditEntity
 }) {
+  const inCombat=!!useContext(TrackedTurn)?.turn || play.manualCombat
   const damageLocked = !!state.recoveryLocked || enemy && play.enemyDamageLocked === true
   const block = recoveryBlock(state.damage, thresholds.defeat, damageLocked)
   const recovery = state.defeated && (block
@@ -67,7 +69,7 @@ export function PlayControls({ roll,state, play, independent, pools, thresholds,
       {recovery}
       {enemy && state.defeated && !damageLocked && <small>Recovery at GM discretion.</small>}
     </div>,
-    ap: (label) => <>{pools.parent && <ActionPoints label="Parent Action Points" state={play.root} edit={editParent}/>}
+    ap: (label) => !inCombat ? null : <>{pools.parent && <ActionPoints label="Parent Action Points" state={play.root} edit={editParent}/>}
       {pools.own && <ActionPoints trigger={<ResourceRoll {...roll} kind="ap"/>} label={label ?? (independent ? 'Autonomous AP' : 'Action Points')} state={state} edit={edit}/>}</>,
     apThreshold: (label) => !independent && <p className="threshold-line">{label ?? 'Action Point Threshold'} <strong
       title={state.apThreshold !== null ? 'Override' : undefined}>{thresholds.ap ?? '—'}</strong>{state.apThreshold !== null && ' · saved override'}</p>,
@@ -143,8 +145,7 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
   const review = improvements.map(entry => reviewRoll(entry, rolls[entry.key] ?? ''))
   const awards = review.flatMap(row => row.award ? [row.award] : [])
   const canConfirm = !busy && !insufficient && (!universal || !!chosen) && awards.length === review.length
-  const unresolved = session && reviewRevision !== null && [play.root, ...play.independent.map(row => row.state)]
-    .some(state => state.skillUses?.some(use => !use.result))
+  const unresolved = reviewRevision !== null && hasUnresolved(play)
   const resetting = !session && reviewRevision !== null ? [{id:'', state:play.root}, ...play.independent].flatMap(({id,state}) => {
     const owner = sheet.skills.find(s => s.id === id)
     const frozen = frozenBoons([...sheet.skills,...(owner?.function === 'Independent' ? owner.entity?.skills ?? [] : [])],state)
@@ -243,7 +244,7 @@ export function CleanupButton({ action, play, sheet, revision, beforeReview, onA
               <output aria-label={'BP gain for ' + entry.label}>{award ? '+' + award.bp + ' BP' : '—'}</output>
             </div>
           })}</>}
-        {unresolved && <p role="alert">Ending the session will clear unresolved Skill uses.</p>}
+        {unresolved && <p role="alert">{session?'Ending the session will clear unresolved Skill uses.':'Unresolved Skills and effects will be lost.'}</p>}
         {!session && <details open><summary>Cleanup</summary><ul className="cleanup-summary">
           <li>Reset Action Points and scene counters for this sheet and its Independents.</li>
           <li>Remove {expired} temporary {expired === 1 ? 'condition' : 'conditions'} and restore {restored} Static {restored === 1 ? 'Magnitude' : 'Magnitudes'}.</li>

@@ -168,8 +168,10 @@ test('Group and Assisting offers and Untrained controls follow live combat membe
     result.push(status())
     return result
   },newItem('skill','Shard','Independent'))
-  assert.deepEqual(states,[[2,false,false,false,0],[0,true,true,true,1],[0,true,false,true,2],
-    [0,true,false,false,2],[0,true,false,true,2],[2,false,false,false,4]])
+  // The AP rail stays locked both outside combat and during late placement.
+  // Render once on gaining AP access and once on losing it.
+  assert.deepEqual(states,[[2,false,false,false,0],[0,true,true,true,0],[0,true,false,true,1],
+    [0,true,false,false,1],[0,true,false,true,1],[2,false,false,false,2]])
 })
 
 // A GM can have both a contribution and an invitation picker open while a

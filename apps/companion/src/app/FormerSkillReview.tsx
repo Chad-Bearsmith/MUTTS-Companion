@@ -1,3 +1,5 @@
+import {taskOutcome} from '@mutts/core/library/reactions'
+import {reactionLinks} from '../shared/targets'
 import { useState } from 'react'
 import { needsCompulsion } from '@mutts/core/library/compulsion'
 import {
@@ -78,7 +80,7 @@ export function FormerSkillReview({
     <div className="pr-box pr-stack">
       <b>{item.label}</b>
       <small>
-        Former Combatant · {item.indefinite ? 'Delayed Indefinitely' : 'Initiative ' + item.initiative}
+        Former Combatant · {item.indefinite ? 'Delayed' : 'Initiative ' + item.initiative}
       </small>
       <span>
         {[
@@ -99,6 +101,9 @@ export function FormerSkillReview({
           {roll.receipt && ' · ' + roll.receipt}
         </span>
       )}
+      {use.expertise && roll && !held && !delay && <strong>
+        {taskOutcome(roll,reactionLinks(room.actors,use,current.source),current.source).degrees} Final DoS
+      </strong>}
       {!!(combat?.history.length || removal?.history.length) && (
         <details>
           <summary>Already Resolved</summary>

@@ -75,8 +75,9 @@ export async function summonOperations(item,scene,zone,redeploy,expected){
   operations.push(documentUpdate(owner,changes))
   const data=JSON.parse(item.system.portable),child=storedState(item,data)
   if(revive)Object.assign(child,{damage:0,defeated:false})
+  if(redeploy && child.ap)child.ap=0
   const grant=autonomousGrant(item,child,{deployed:true})
-  if(revive || grant)operations.push(documentUpdate(item,{'system.portable':JSON.stringify(data),...grant,
+  if(revive || grant || redeploy)operations.push(documentUpdate(item,{'system.portable':JSON.stringify(data),...grant,
     ...(revive && item.getFlag('mutts','recoveryLock') && {'flags.mutts.recoveryLock':deleteField()})}))
 
   const card=el('article')
@@ -103,5 +104,12 @@ export async function unsummon(item,scene){
   const token=tokenFor(item,scene)
   if(!token||removed(item))throw new Error('Review the current deployment.')
   const key='flags.mutts.placements.'+turn.combat+'.children.'+readItem(item).entry.id
-  await globalThis.foundry.documents.modifyBatch([documentUpdate(item.actor,{[key]:null}),tokenMoves(token,null)])
+  const ops=[documentUpdate(item.actor,{[key]:null}),tokenMoves(token,null)]
+  const data=JSON.parse(item.system.portable),child=storedState(item,data)
+  // Preserve autonomousTurn so redeployment never grants a second pool.
+  if(child?.ap){
+    child.ap=0
+    ops.push(documentUpdate(item,{'system.portable':JSON.stringify(data)}))
+  }
+  await globalThis.foundry.documents.modifyBatch(ops)
 }

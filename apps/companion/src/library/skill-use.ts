@@ -105,11 +105,11 @@ export function skillRange(skill: Skill) {
   return self ? 'self' : others ? 'others' : 'any'
 }
 
-export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string,interpose=false, compulsion?:string,reactionRole?:PaidSkillUse['reactionRole']) {
+export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string,interpose=false, compulsion?:string,reactionRole?:PaidSkillUse['reactionRole'], outsideCombat=false) {
   const state = entityPlay(play, owner?.id)
   // Both immediate and delayed table tasks pay non-AP costs at use.
   const outside=skill.function==='Expertise' && !round
-  const plan = skillCostPlan(skill, play, owner, payment, pool, outside, roll && (() => defeatLimit(roll.sheet, state, owner)))
+  const plan = skillCostPlan(skill, play, owner, payment, pool, outside && !play.manualCombat, roll && (() => defeatLimit(roll.sheet, state, owner)), outsideCombat)
   if (plan.restriction) throw new Error(plan.restriction)
   const prior = state.skillUses?.find(use => use.id === skill.id)
   const status = skillAvailability(skill,state,round,currentCooldown(state, skill.id))
@@ -178,7 +178,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     if((r.crit&&!choice)||(payment==='critical')!==(choice==='No Effort'&&payment!=='deployment'))throw new Error('Review the Critical outcome and payment.')
     const extra=choice==='Overextended Effort'
     if(extra)use.paymentReceipt+=' · Overextended Effort −1 AP'
-    if(extra)spent=editEntity(spent,plan.poolId,s=>({...s,ap:Math.max(0,(s.ap??0)-1)}))
+    if(extra && !outsideCombat)spent=editEntity(spent,plan.poolId,s=>({...s,ap:Math.max(0,(s.ap??0)-1)}))
     const nextMode=choice==='Flair'?'Advantage':choice==='Fail Miserably'?'Disadvantage':undefined
     // No pending use, trigger or delayed outcome Flaw for an immediate table task.
     if(outside && !combat?.delay)return recordRoll(spent,roll.sheet,r,skill,owner,nextMode).play
@@ -200,10 +200,10 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
 // Critical, or live AP change affects available funding.
 export function paymentOptions(skill:Skill,play:PlayState,owner:IndependentSkill|undefined,method:string,preferred:string,tracked:boolean) {
   const pools=paymentPools(owner)
-  if(!tracked && skill.function==='Expertise'){
+  if(!tracked && !play.manualCombat){
     const payment=method==='critical'?'critical':'ap'
     const pool=pools.includes(preferred)?preferred:pools[0]??''
-    return {methods:[payment],payment,pool,plan:skillCostPlan(skill,play,owner,payment,pool,true),pools:[]}
+    return {methods:[payment],payment,pool,plan:skillCostPlan(skill,play,owner,payment,pool,false,undefined,true),pools:[]}
   }
   const plans=(kind:string)=>{
     const direct=pools.map(pool=>({pool,plan:skillCostPlan(skill,play,owner,kind,pool)}))

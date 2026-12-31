@@ -8,11 +8,11 @@ import { compareSlots, formerDelays, handOffDelays, dueFormer } from './departed
 import {decideFlaw,receiveCondition,type FlawDecision} from '../library/flaw-events.ts'
 import { isReactionMode, type ReactionMode } from '@mutts/core/library/reaction-modes'
 import {skillCostPlan} from '@mutts/core/library/skill-payment'
-import {arrivalPlay,departureAP,resetDeploymentAP,type DepartureAP} from '../deployment.ts'
+
 import {reactionMode,committedResponse,requireResponses} from './responses.ts'
 import {place} from './movement.ts'
 import {delayedInterpose,declareDelayedInterpose,interposePreview,receipts,eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
-import {applications,stamina,allies,begin,arrivalFor,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,returnHistory,type ReturnHistory,type Review,type Advance,type TaskCommand} from './turn-review.ts'
+import {applications,stamina,allies,begin,arrivalFor,complete,due,finish,restoreChecks,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,returnHistory,type ReturnHistory,type Review,type Advance,type TaskCommand} from './turn-review.ts'
 import {availableTarget} from '../library/combat-targets.ts'
 import {resolveExpertise,settleUnavailable} from '../library/pending-resolution.ts'
 import {evaluateRoll,initiativeScore,recordRoll,type RollEntry} from '../library/rolls.ts'
@@ -67,7 +67,7 @@ export interface View extends Encounter { sources?:Record<string,string>; gm: bo
 export interface Room extends Encounter {
   // Private to the Worker. Reuse an encounter identity only for the same seat and library Character.
   waitingDelays?: Review['former']
-  departed?: {source:string; ap?:DepartureAP; history?:ReturnHistory; owner:string; id:string; revision:number}[]
+  departed?: {source:string; history?:ReturnHistory; owner:string; id:string; revision:number}[]
   sources?:Record<string,string>; gmKey: string; owners: Record<string, string>; numbers: Record<string, number>; hostCharacters?: Record<string, string> }
 export type InitiativeEntry={id:string;initiative:number;surprise:boolean;tie:number;roll?:RollEntry;revision?:number}
 export type OrderCommand={type:'order'; mode:'start'|'edit'|'arrivals'; entries:InitiativeEntry[]}
@@ -142,7 +142,7 @@ function update(actor: Character, change: (p: PlayState) => PlayState) {
 // Combat · Initiative, Deployment and Surprise. Both trackers share the same
 // transition. A removed combatant keeps their place until we find a successor.
 export type OrderActor = Character & { review?:Review; position?:number; initiative: number; tie: number; surprise: boolean; pendingInitiative?: boolean }
-export type Order = { waitingDelays?: Review['former']; zones?: EnvironmentalZone[]; actors: OrderActor[]; turn: string | null; round: number }
+export type Order = { departed?:{id:string;history?:ReturnHistory}[]; waitingDelays?: Review['former']; zones?: EnvironmentalZone[]; actors: OrderActor[]; turn: string | null; round: number }
 // Removing the last eligible combatant can leave a running encounter
 // between turns while the GM sets Initiative for the remaining arrivals.
 export function encounterStarted(round:number, turn:boolean, actors: readonly {review?:Review}[]) {
@@ -269,6 +269,7 @@ export function confirmOrder(room: Order, { mode, entries }: OrderCommand) {
   check((mode === 'start') === !room.turn, 'Review the current turn.')
   const rows = initiativeRows(room.actors, mode)
   check(rows.length && Array.isArray(entries) && entries.length === rows.length, 'Review the current Initiative order.')
+  const starting=mode==='start' && !encounterStarted(room.round,!!room.turn,room.actors)
   const edits = rows.map((actor) => {
     const entry = entries.find((e) => e?.id === actor.id)
     check(entry && entry.revision === actor.revision, 'Review the current combatants.')
@@ -291,9 +292,13 @@ export function confirmOrder(room: Order, { mode, entries }: OrderCommand) {
     const revision = actor.revision
     // A position saved by an older pre-combat dropdown is not a declaration.
     if (mode === 'start' && !actor.review?.children) delete actor.position
+    if(starting){
+      if(actor.review)actor.review={side:actor.review.side,reactionMode:actor.review.reactionMode}
+      if('targets' in actor)actor.targets={}
+    }
     if (mode !== 'start' && actor.pendingInitiative) actor.review = {...actor.review, arriving:true}
     Object.assign(actor, {
-      play: mode==='start' && room.round===1 && next.play ? resetDeploymentAP(next.play) : next.play,
+      play: starting && next.play ? {...combatPlay(next.play,false),notes:next.play.notes} : next.play,
       initiative,
       tie,
       surprise,
@@ -317,8 +322,9 @@ export function confirmOrder(room: Order, { mode, entries }: OrderCommand) {
 export function removeTurn(room: Order, id: string) {
   const removed=room.actors.find(a=>a.id===id)
   const round=room.round
-  const saved=removed ? formerDelays(room, removed, stamina(removed)) : []
-  if(removed){
+  const staging=!encounterStarted(room.round,!!room.turn,room.actors)
+  const saved=removed && !staging ? formerDelays(room, removed, stamina(removed)) : []
+  if(removed && !staging){
     check(!applications(removed).some(r=>r.event.success===undefined||committedResponse(room.actors,r.event.id)),'Resolve the pending application first.')
     const task=removed.review?.reactionTask
     const involves=(target:string)=>target.split('/')[0]===id
@@ -372,7 +378,8 @@ export function applyCommand(room: Room, key: string, cmd: Command) {
   // Reserve the original payment through GM review, including parent pools,
   // tracked uses and Boons. Stage indirect edits (transfers or incoming
   // effects) in an isolated room, then publish that exact result once.
-  const held=room.actors.filter(a=>a.review?.gmRoll &&
+  const entering=cmd.type==='order' && cmd.mode==='start' && !encounterStarted(room.round,!!room.turn,room.actors)
+  const held=room.actors.filter(a=>!entering && a.review?.gmRoll &&
     !(cmd.type==='gm-critical' && cmd.id===a.id) &&
     // A legacy request may already lack funds. The GM can restore the
     // original resources without altering the stored die or declaration.
@@ -456,9 +463,8 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       else check(!room.actors.some(a => room.owners[a.id] === key && !isEnemy(a.sheet?.sheetType)), 'Each player joins with one Character.')
     }
     check(room.actors.length + cmd.quantity <= 60, 'This encounter is full.')
-    const copy = combatPlay(record.play, enemy)
-    const initial = resolveCorePlay(copy, record.sheet)
     const started = encounterStarted(room.round, !!room.turn, room.actors)
+    const initial = resolveCorePlay(combatPlay(record.play,enemy,!started),record.sheet)
     const now = new Date().toISOString()
     for (let n = 0; n < cmd.quantity; n++) {
       const returning = !enemy && room.departed?.find(d => d.source === record.id && d.owner === key)
@@ -468,7 +474,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       if (enemy) room.numbers[record.id] = number
       else if (gm) room.hostCharacters = { ...room.hostCharacters, [id]: record.id }
       room.actors.push({id, sourceRevision:record.revision,sourceUpdated:record.updatedAt,name: record.name + (enemy ? ' ' + number : ''), sheet: record.sheet,
-        play: started ? arrivalPlay(initial, room.round>1 && returning ? returning.ap : undefined) : initial, createdAt: now, updatedAt: now, revision: returning ? returning.revision + 1 : 1,
+        play: restoreChecks(initial,record.sheet,returning ? returning.history : undefined), createdAt: now, updatedAt: now, revision: returning ? returning.revision + 1 : 1,
         ...((room.reactionMode || started || returning || room.waitingDelays) && {review:{
           ...(returning && returning.history), reactionMode:room.reactionMode,
           ...(room.waitingDelays && {former:room.waitingDelays}),
@@ -503,9 +509,10 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
     check(gm || room.owners[cmd.id] === key, 'You can only remove your own combatant.')
     const removed = room.actors.find(a => a.id === cmd.id)
     const source = room.sources?.[cmd.id]
+    const active=encounterStarted(room.round,!!room.turn,room.actors)
     removeTurn(room,cmd.id)
     if (removed && source && !isEnemy(removed.sheet?.sheetType))
-      room.departed = [...room.departed ?? [], {source,owner:room.owners[cmd.id],id:cmd.id,revision:removed.revision,ap:departureAP(removed.play),history:returnHistory(removed)}]
+      room.departed = [...room.departed ?? [], {source,owner:room.owners[cmd.id],id:cmd.id,revision:removed.revision,history:active?returnHistory(removed):undefined}]
     delete room.owners[cmd.id]
     if(room.sources){room.sources={...room.sources};delete room.sources[cmd.id]}
     if(room.transfers)room.transfers=room.transfers.filter(t=>t.status!=='pending'||(t.id!==cmd.id&&t.to!==cmd.id))
@@ -519,7 +526,8 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
     const actor = room.actors.find(a => a.id === cmd.id)
     check(actor?.sheet && (gm || room.owners[actor.id] === key), 'You can change only your own combatant.')
     check(!actor.review?.arriving, 'Complete Deployment first.')
-    const deploying = room.round===1 && !!room.turn
+    const deployed=encounterStarted(room.round,!!room.turn,room.actors)
+    const deploying = room.round===1 && deployed
     if(cmd.type==='flaw-event'){
       check(actor.revision===cmd.revision,'Review the current Flaw event.')
       check(!cmd.owner || actor.sheet.skills.some(s=>s.id===cmd.owner && s.function==='Independent'),'Independent Skill is unavailable.')
@@ -532,7 +540,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       update(actor,p=>activate(actor.sheet!,p,owner?.function === 'Independent' ? owner : undefined,cmd.choice))
     } else if (cmd.type === 'play') {
       check(isPlayState(cmd.play, actor.sheet), 'Invalid combat sheet update.')
-      check(!deploying || (!cmd.play.root.ap && !cmd.play.independent.some(i=>i.state.ap)),
+      check((deployed && !deploying) || (!cmd.play.root.ap && !cmd.play.independent.some(i=>i.state.ap)),
         'Action Points stay at 0 during Deployment.')
       const play = resolveCorePlay(actor.play ?? emptyPlay(), actor.sheet)
       for (const entity of [undefined,...actor.sheet.skills.filter(s=>s.function==='Independent')]) {
@@ -573,7 +581,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       if(cmd.type==='release-delay'||cmd.type==='release-removal'){
         const paid=pendingUse(entityPlay(actor.play??emptyPlay(),cmd.owner),cmd.skill,cmd.useId)
         const delay=cmd.type==='release-delay'?paid?.combat?.delay:paid?.removal?.delay
-        check(paid&&delay&&(!room.turn||!waitingForDelay(paid,room.round,actor.surprise,room.turn===actor.id)),'Review the declared timing.')
+        check(paid&&delay&&(!deployed ? !/^start of your turn after/i.test(delay.when) : !waitingForDelay(paid,room.round,actor.surprise,room.turn===actor.id)),'Review the declared timing.')
         const source=actor.id+(cmd.owner?'/'+cmd.owner:'')
         let failed=false
         let selected=expertise && paid.roll && paid.useId ? {...paid,expertise:true as const,declared:undefined} : paid
@@ -680,7 +688,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
           const rolled=evaluateRoll(roll.entry,roll.base,entityPlay(resolveCorePlay(actor.play??emptyPlay(),actor.sheet),cmd.owner),skill,roll.ignored)
           if(rolled.crit){
             if(!cmd.timing?.deferred)declareCompulsion(skillEffectOptions(skill,[]),cmd.compulsion)
-            check(skillCostPlan(skill,actor.play!,independent,cmd.payment,cmd.pool).available,'Review the current resources.')
+            check(skillCostPlan(skill,actor.play!,independent,cmd.payment,cmd.pool,false,undefined,!deployed).available,'Review the current resources.')
             check(!cmd.entry?.choice&&cmd.payment!=='critical','Only the GM may choose this Critical outcome.')
             actor.review={...actor.review,gmRoll:{reserved:true,command:structuredClone({...cmd,reactionRole:role,interpose:redirect}),...(trigger&&{trigger:{source:trigger.source,recipients:trigger.recipients}}),name:skill.name,options:rolled.options,degrees:rolled.deg}}
             actor.revision++
@@ -688,7 +696,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
           }
         }
         update(actor, p => paySkill(p, skill, independent, cmd.payment, cmd.pool,prepared?.combat,removal,cmd.useId,
-          room.round,cmd.type==='combat-pay'?cmd.rollMode:undefined,roll,cmd.targets,trigger,triggerId,redirect,cmd.type==='combat-pay'?cmd.compulsion:undefined,role))
+          room.round,cmd.type==='combat-pay'?cmd.rollMode:undefined,roll,cmd.targets,trigger,triggerId,redirect,cmd.type==='combat-pay'?cmd.compulsion:undefined,role,!deployed))
         const pending = entityPlay(actor.play!, cmd.owner).skillUses?.find(u => u.id === skill.id && u.useId===cmd.useId)
         const self = actor.id + (cmd.owner ? '/' + cmd.owner : '')
         check(cmd.targets.every(t => pending?.range === 'self' ? t === self : pending?.range !== 'others' || t !== self), 'Check the Skill range.')

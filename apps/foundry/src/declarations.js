@@ -1,3 +1,4 @@
+import {participate} from './group-roll.js'
 import {combatFor,currentEncounter} from './encounter.js'
 import {trackedSelections} from './combat-recipients.js'
 import {declareCompulsion,needsCompulsion} from '@mutts/core/library/compulsion'
@@ -61,7 +62,7 @@ export function rollTiming(parent,entry,roller){
     const last=c && Array.from(globalThis.game.messages).map(m=>m.getFlag('mutts','rollCard')).filter(r=>r?.roller===roller.uuid && r.skillId===entry.id && r.cooldown?.combat===c.id && !rollExpired(r)).at(-1)
     section.append(el('p',last?'Last used in Round '+last.cooldown.round+' · Available in Round '+(last.cooldown.round+cooldown):'Cooldown '+cooldown+' · No recorded use in this encounter'))
   }
-  const mode=flexible && !delayed && choose(section,'Resolve',[['now','Immediately'],['later','Delay Indefinitely']])
+  const mode=flexible && !delayed && choose(section,'Resolve',[['now','Immediately'],['later','Delay']])
   const targets=entry?.function!=='Expertise' && (delayed||flexible) && choose(section,'Targets & Selections',[['now','On Use'],['later','On Resolution']])
   const n=delayed && Number(tagVariableValue(delayed,'N'))
   if(delayed)section.append(el('p','Resolve at the start of your turn after '+n+' turn(s).'))
@@ -101,11 +102,11 @@ export function waitingForTurn(combat,delay){
 }
 
 export function delayLabel(delay){
-  return Number.isSafeInteger(delay.due) || /^Beginning of your turn after \d+ turn/i.test(delay.when) ? delay.when : 'Indefinitely'
+  return Number.isSafeInteger(delay.due) || /^Beginning of your turn after \d+ turn/i.test(delay.when) ? delay.when : 'Delayed'
 }
 
 export function delayStatus(combat,delay){
-  if(!Number.isSafeInteger(delay.due))return delayLabel(delay)==='Indefinitely'?'Ready':'Delayed'
+  if(!Number.isSafeInteger(delay.due))return delayLabel(delay)==='Delayed'?'Ready':'Delayed'
   if(!waitingForTurn(combat,delay))return 'Ready'
   const remaining=delay.due-(combat.getFlag('mutts','effectClock')?.[delay.caster]?.count??0)
   return remaining+' Turn'+(remaining===1?'':'s')+' Left'
@@ -139,7 +140,13 @@ export function delayControl(message,roll){
     section.append(el('small',(former?'Waiting for the caster’s former initiative position':'Waiting for the caster’s turn')+' · '+remaining+' Turn'+(remaining===1?'':'s')+' Remaining'))
     return section
   }
-  if(message.isAuthor || globalThis.game.user.isGM){
+  if(!combat && /^Beginning of your turn after/.test(roll.delay.when)){
+    section.append(el('small','No turn clock outside combat.'))
+    return section
+  }
+  const group=message.getFlag?.('mutts','groupRoll')
+  const delegated=group?.rows.some(r=>r.actor===group.chosen && r.user===globalThis.game.user.id)
+  if(message.isAuthor || globalThis.game.user.isGM || delegated || (roll.fn==='Expertise' && globalThis.fromUuidSync(roll.roller)?.isOwner)){
     const doc=globalThis.fromUuidSync(roll.roller)
     const deferred=roll.fn!=='Expertise'&&roll.deferredTags&&roll.delay.targets!=='now'
     if(deferred&&!doc?.isOwner&&!globalThis.game.user.isGM){
@@ -183,6 +190,12 @@ export function delayControl(message,roll){
     }
     release=button('Release Skill',async()=>{
       if(rollExpired(roll)||message.flags?.mutts?.rollCard?.delay?.released)throw new Error('This delay has ended.')
+      if(group){
+        const gm=globalThis.game.users.activeGM
+        if(!gm)throw new Error('A GM must be online to release this roll.')
+        if(globalThis.game.user.isActiveGM)return participate({job:'release',id:message.id})
+        return gm.query('mutts.participate',{job:'release',id:message.id})
+      }
       const delay=roll.delay,c=releaseCombat(roll,doc)
       if(waitingForTurn(c,delay))throw new Error('The declared turn has not begun.')
       if(c?.started && currentEncounter()!==c)throw new Error('Open the original encounter to release this Skill.')
@@ -234,6 +247,7 @@ export function delayControl(message,roll){
         changes['flags.mutts.rollCard.declaredTargets']=ids
         changes['flags.mutts.selectedRecipients']=Object.fromEntries(ids.map(id=>[id,true]))
       }
+      if(rollExpired(roll))throw new Error('This delay has ended.')
       await message.update(changes)
     })
     if(targets){

@@ -1,5 +1,5 @@
 // Render the same ChatMessage again so inline and floating controls use the same receipts.
-import {gmChoosesCritical,rollExpired} from './roll-status.js'
+import {gmChoosesCritical,rollExpired,rollEncounter} from './roll-status.js'
 import {button,el,sheetDialog} from './controls.js'
 import {icon} from './icons.js'
 import {captureCardPosition,preserveMessageReplacement,trackCardAction} from './card-scroll.js'
@@ -130,17 +130,22 @@ export function registerCardPrompts(){
   })
   // On cleanup, replace only rendered cards for this actor. Do not edit the
   // original messages (including messages owned by other players).
-  Hooks.on('updateActor',async(actor,changes)=>{
-    if(!changes.flags?.mutts?.cleanupRevision)return
+  async function retireCards(actor,ended){
     for(const message of game.messages){
       const roll=message.getFlag('mutts','rollCard')
-      if(!roll?.sceneRevision || (roll.roller!==actor.uuid && !roll.roller?.startsWith(actor.uuid+'.Item.')) || !rollExpired(roll))continue
+      if(ended && rollEncounter(roll)!==ended)continue
+      if(!roll?.roller || actor && (roll.roller!==actor.uuid && !roll.roller?.startsWith(actor.uuid+'.Item.')) || !rollExpired(roll))continue
       panels.get(message.id)?.dialog.close()
       const rows=document.querySelectorAll('.message[data-message-id="'+globalThis.CSS.escape(message.id)+'"] .message-content')
       if(!rows.length || !message.visible || !message.isContentVisible)continue
       const body=(await message.renderHTML()).querySelector('.message-content')
       if(body)for(const row of rows)row.replaceChildren(...Array.from(body.childNodes,n=>n.cloneNode(true)))
     }
+  }
+  Hooks.on('updateActor',(actor,changes)=>{
+    if(changes.flags?.mutts?.cleanupRevision || changes.flags?.mutts?.combatEntry)void retireCards(actor)
   })
+  Hooks.on('deleteActor',actor=>retireCards(actor))
+  Hooks.on('deleteCombat',combat=>retireCards(undefined,combat.id))
   Hooks.on('deleteChatMessage',message=>panels.get(message.id)?.dialog.close())
 }

@@ -167,6 +167,7 @@ export interface EntityPlay {
 }
 
 export interface PlayState {
+  manualCombat?: boolean
   enemyDamageLocked?: boolean
   startedAt: string | null
   root: EntityPlay

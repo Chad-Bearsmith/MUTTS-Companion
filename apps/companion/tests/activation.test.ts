@@ -72,6 +72,7 @@ test('hosted combat validates ownership, revision, deployment and direct play ed
   const cmd = {type:'activation' as const,id,revision:1,choice}
   assert.throws(()=>applyCommand(room,'other',cmd))
   const forged = structuredClone(actor.play)
+  forged.root.ap = 0
   forged.root.effects[2].active = true
   assert.throws(()=>applyCommand(room,'seat',{type:'play',id,play:forged}),/Activated/)
   applyCommand(room,'seat',cmd)

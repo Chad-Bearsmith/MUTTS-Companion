@@ -1,3 +1,5 @@
+import {resetDeploymentAP} from '../deployment.ts'
+import {combatPlay} from '../library/combat-copy.ts'
 import type { Character } from '@mutts/core/domain/character'
 import { emptyPlay } from '@mutts/core/domain/play'
 import { isPlayState } from '@mutts/core/domain/play-validation'
@@ -9,7 +11,10 @@ import { refreshOfficialRules } from '../library/current-rules.ts'
 import { applyPlayChange } from './characters.ts'
 import { combatStore, characterStore, transferStore, transactStores } from './database.ts'
 
+export type DepartureCleanup = { cleanupOnly:true; id:string; combatId:string; sourceId:string }
 export interface CombatReturn extends Character {
+  departure?: 'staging'|'active'
+  cleanupOnly?: false
   // A hosted Character may leave more than once. The delivery ID is unique per departure.
   combatId?: string
   sourcePlay?: Character['play']
@@ -68,8 +73,8 @@ function merge(base: unknown, library: unknown, progress: unknown): unknown {
   )
 }
 
-// Keep the library build, private notes and placement. Only scene-cleaned play
-// can return. A stale, missing or pre-upgrade source gets a separate recovery copy.
+// Preserve scene resources on departure. Only a true scene end runs cleanup.
+// A stale, missing or pre-upgrade source gets a separate recovery copy.
 export function returnedCharacter(row: CombatReturn, current?: Character): Character {
   if (
     !row.sheet ||
@@ -109,7 +114,9 @@ export function returnedCharacter(row: CombatReturn, current?: Character): Chara
     if (!combat.independent.some((s) => s.id === item.id) && sheet.skills.some((s) => s.id === item.id))
       combat.independent = [...combat.independent, item]
   }
-  const cleaned = cleanupPlay({ ...combat, notes: previous.notes }, sheet, false)
+  const cleaned = row.departure
+    ? {...(row.departure==='staging' ? resetDeploymentAP(combat) : combatPlay(combat,false)),notes:previous.notes}
+    : cleanupPlay({ ...combat, notes: previous.notes }, sheet, false)
   const play = applyPlayChange(previous, sheet, () => cleaned)
   if (!isPlayState(play, sheet))
     throw new Error('Could not verify combat progress. The saved Character was left untouched.')
@@ -127,7 +134,7 @@ export function returnedCharacter(row: CombatReturn, current?: Character): Chara
 
 export function saveReturns(
   tx: IDBTransaction,
-  rows: CombatReturn[],
+  rows: (CombatReturn | DepartureCleanup)[],
   done: (records: Character[]) => void,
   abort: (reason: Error) => void,
 ) {
@@ -139,6 +146,25 @@ export function saveReturns(
     if (!row) return done(saved)
     const marker = 'returned/' + row.id
     const prior = receipts.get(marker)
+    const ownership='departed/'+row.sourceId
+    if(row.cleanupOnly){
+      const claim=receipts.get(ownership)
+      const roster=tx.objectStore(combatStore).getAll()
+      const source=library.get(row.sourceId)
+      source.onsuccess=()=>{
+        const current=source.result as Character|undefined
+        if(!prior.result && claim.result===row.combatId && current?.sheet && current.play && !current.play.manualCombat &&
+            !roster.result.some(r=>r.sourceId===row.sourceId) && !hostedElsewhere(row.sourceId)){
+          const play=applyPlayChange(current.play,current.sheet,p=>cleanupPlay(p,current.sheet!,false))
+          const next={...current,play,revision:current.revision+1,updatedAt:new Date().toISOString()}
+          library.put(next)
+          saved.push(next)
+        }
+        if(claim.result===row.combatId)receipts.delete(ownership)
+        write(index+1)
+      }
+      return
+    }
     const baseline = receipts.get('transfer/' + (row.combatId ?? row.id))
     const startKey = key(row.sourceId, row.sourceRevision)
     const start = receipts.get(startKey)
@@ -149,7 +175,9 @@ export function saveReturns(
         const record = returnedCharacter({ sourcePlay: start.result, ...row, ...baseline.result }, read.result)
         receipts.delete(startKey)
         library.put(record)
-        if (!tx.objectStoreNames.contains(combatStore)) receipts.put(true, marker)
+        if(row.departure==='active' && record.id===row.sourceId)receipts.put(row.combatId??row.id,ownership)
+        else if(!row.departure)receipts.delete(ownership)
+        if (row.combatId) receipts.put(true, marker)
         receipts.delete('transfer/' + (row.combatId ?? row.id))
         saved.push(record)
         write(index + 1)
@@ -161,8 +189,8 @@ export function saveReturns(
   write(0)
 }
 
-export function receiveCombat(rows: CombatReturn[]) {
-  return transactStores<Character[]>([characterStore, transferStore], 'readwrite', (tx, done, abort) =>
-    saveReturns(tx, rows, done, abort),
+export function receiveCombat(rows: (CombatReturn | DepartureCleanup)[]) {
+  return transactStores<Character[]>([characterStore, transferStore, combatStore], 'readwrite', (tx, done, abort) =>
+    saveReturns(tx, [...rows].sort((a,b)=>Number(!!a.cleanupOnly)-Number(!!b.cleanupOnly)), done, abort),
   )
 }

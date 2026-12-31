@@ -1,3 +1,4 @@
+import {initiative,deploy} from './deploy'
 import { waitForBuildSave } from './sheet-actions'
 import { test, expect, type Page } from '@playwright/test'
 
@@ -31,6 +32,7 @@ test('D100 resource rolls preview, cancel, persist and consume next-roll mode of
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const die = page.getByRole('dialog').getByLabel('D100', { exact: true })
+  await page.getByRole('button',{name:'Start Manual Combat',exact:true}).click()
   const ap = page.getByRole('spinbutton', { name: 'Action Points', exact: true })
   await button('Roll for Action Points').click()
   await die.fill('101')
@@ -189,7 +191,11 @@ test('Expertise in combat is targetless and pays its AP and Overextended Effort 
   await page.getByRole('link', { name: 'Enemies', exact: true }).click()
   await page.getByRole('link', { name: 'Mara Vale', exact: true }).click()
   await page.getByRole('button', { name: 'Add to Combat', exact: true }).click()
-  await page.getByRole('link', { name: 'Mara Vale 1', exact: true }).click()
+  await initiative(page,['Mara Vale 1'])
+  await deploy(page)
+  await page.getByRole('button',{name:'End Turn',exact:true}).click()
+  await page.getByRole('button',{name:'Later',exact:true}).click()
+  await page.getByRole('article',{name:'Mara Vale 1'}).getByRole('link').click()
   await page.getByRole('link', { name: 'Expertise', exact: true }).click()
   const ap = page.getByLabel('Action Points', { exact: true })
   await ap.fill('3')
@@ -229,8 +235,7 @@ test('Deployment separates Pass and Use, then resumes a deferred start prompt', 
   await button('Add Characters').click()
   await button('Add to Combat').click()
   const ap = page.locator('.combat-row').getByLabel('Action Points', {exact:true})
-  await ap.fill('9')
-  await ap.blur()
+  await expect(ap).toBeDisabled()
   await button('Start Combat').click()
   await page.getByLabel('D100 Rowan', { exact: true }).fill('40')
   await button('Confirm & Start Combat').click()

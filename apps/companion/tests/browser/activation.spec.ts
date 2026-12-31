@@ -25,6 +25,8 @@ test('Activated · offline phone, Effects, grouped payment, deployment and movem
     expect(control.x).toBeGreaterThanOrEqual(stat.x+stat.width-1)
     expect(control.width).toBe(44)
   }
+  await button('Start Manual Combat').click()
+  await page.getByLabel('Action Points',{exact:true}).fill('3')
   await page.getByRole('button',{name:/Boons · Battle Trance/}).click()
   for (const box of await dialog.getByRole('checkbox').all()) await box.check()
   await button('Spend 2 AP & Activate').click()

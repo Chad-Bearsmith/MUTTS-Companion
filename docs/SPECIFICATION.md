@@ -289,7 +289,7 @@ In Build, right-align the BP steppers for standard Health and Stamina and omit *
 
 ### SRD Edition 43 · Companion 209 and Foundry 0.15.235
 
-- A Skill with [Delay] offers **Immediately** or **Delay Indefinitely**. A delayed use records **On Use** or **On Resolution** for targets and selections. Pay and roll once, resolve Critical effects immediately and allow Reactions at release. **Release Skill** is free even outside the user's turn. Existing voluntary delays lose their deadlines. [Delayed N] still waits for the caster's turn count.
+- A Skill with [Delay] offers **Immediately** or **Delay**. A delayed use records **On Use** or **On Resolution** for targets and selections. Pay and roll once, resolve Critical effects immediately and allow Reactions at release. **Release Skill** is free even outside the user's turn. Existing voluntary delays lose their deadlines. [Delayed N] still waits for the caster's turn count.
 - Choose one compulsion for [Compel] at the declared selection time. All recipients share it, including substitutes through [Interpose]. [Compel X] keeps its specified compulsion.
 - Keep the declared recipient and selections through a delay. At resolution or application, fail only the effects for recipients still absent. Count a removed caster's turns at their former Initiative position.
 - Companion tracks temporary [N Free] uses by combatant and Skill. Spending the allowance survives a new stunt or round until that combatant starts another turn.
@@ -297,7 +297,7 @@ In Build, right-align the BP steppers for standard Health and Stamina and omit *
 ### Delayed Skill resolution · Companion 210 and Foundry 0.15.236
 
 - Both apps apply Blind on deferred rolls only when the effective range allows another target. A sole [Self] or a binding [Self Only] excludes that penalty.
-- Companion keeps a removed caster's paid [Delay] in the Combat Tracker under **Delayed Indefinitely**. The GM can release it without spending AP or advancing the turn. [Delayed N] keeps its former Initiative slot. The GM sees the original roll and compulsion or chooses deferred targets, conditions and compulsion before Reactions. Record each recipient's outcome with the GM after Reactions.
+- Companion keeps a removed caster's paid [Delay] in the Combat Tracker under **Delayed**. The GM can release it without spending AP or advancing the turn. [Delayed N] keeps its former Initiative slot. The GM sees the original roll and compulsion or chooses deferred targets, conditions and compulsion before Reactions. Record each recipient's outcome with the GM after Reactions.
 - Rejoining with the same Character in the same encounter restores its targeting identity. Hosted play requires the original seat. Each departure syncs separately. Numbered Enemy copies stay distinct.
 - The effective Tags at payment determine target limits and Environmental Zone eligibility. Each paid roll keeps its own Reaction window, including earlier uses resolved out of order. Only the linked [Unreducible] Tag grants immunity to reduction.
 
@@ -408,7 +408,7 @@ Owner-approved corrections in Companion v.225 and Foundry 0.15.257 follow Reacti
 - Preserve [Recipient Only] scope when [Interpose] redirects [Support] to the original initiator. This prevents a recipient adjustment from spreading to the entire event.
 - Resolve Opposition and [Support] separately when combined on one Reaction. In Foundry each uses its own successful receipt. Companion applies both from the same adjusted roll. One roll still has one cost.
 - When an older Foundry roll proves that a custom and an official Restriction shared the old Source spelling, keep both matches for [On X] and [When X].
-- At the owner's turn start, expire unspent [Autonomous N] AP even for removed Summons. Grant N once on the first eligible turn start, deployment or recovery during that turn. Keep this record in the encounter or Foundry Item flags so recall, repeated recovery and reloads cannot refill AP. Deployment Round grants none.
+- Clear a departing Summon's own AP immediately, including on redeployment. Leave the owner's pool and the record of this turn's grant intact. Expire unspent [Autonomous N] AP at the owner's turn start. Grant N once on the first eligible turn start, deployment or recovery during that turn. Keep this record in the encounter or Foundry Item flags so recall, repeated recovery and reloads cannot refill AP. Deployment Round grants none.
 
 ### Edition 46 · Independent placement, Summon and movement
 
@@ -470,7 +470,8 @@ Owner-approved behavior for Companion v.234 and Foundry 0.15.268 keeps scene set
 
 The owner approved the following behavior for Companion v.235 and Foundry 0.15.269.
 
-- Fresh arrivals start at 0 AP, including Independent pools. Returning to the same encounter preserves earned AP. Companion matches the original seat and library Character, then restores the recorded pools by Independent ID. Foundry retains the existing placement and AP on rejoining.
+- Action Points are available only during combat. Companion offers **Start Manual Combat** to track a fight at the table. Foundry requires participation in a running encounter. Outside combat, omit AP costs, prevent awards and refunds and retain the other applicable costs.
+- Fresh and returning participants start at zero AP, including their Independents. Clear AP on departure and at combat end. Keep identity, placement and resources when reconnecting to an ongoing turn. A token change alone does not end participation.
 - In Companion, a late arrival and their Independents must complete Initiative and Deployment before participating. Exclude them from targets and Reaction offers, including [Automatic], and check again before charging for a Skill.
 - In Foundry, an [Interpose] replacement stays bound to the triggering encounter. If the interposer leaves before Opposition is recorded, check for their return at resolution. A missing recipient fails the outstanding effects.
 - Outside combat, Place Token can reuse a token hidden by Unsummon at the selected location without Summon costs, Flaws or recovery. Respect ownership and GM visibility. Close expired turn prompts when a participant leaves.
@@ -512,6 +513,10 @@ The owner approved the following behavior for Companion v.235 and Foundry 0.15.2
 ### Expertise costs, results and Reaction ownership
 
 - Outside combat, [Expertise] costs no AP, including with [Exhausting N]. Apply Charges, Uses, Boon costs and Draining once when the Skill is used, whether immediate or delayed. Show adjusted Final DoS for completed tasks, including [Weak] and [Minimal]. Keep the initial roll available.
-- Carry a Character's paid [Expertise] delay into combat within the same scene. Preserve the die, Critical choice, cost and pending Flaws. The tracked copy owns release. Check participation at release for a roll made outside combat. Only then offer Reactions and determine the outcome. Keep delays that already belong to an encounter in that encounter. End-of-combat and scene cleanup still apply.
+- Preserve paid uses while staging and when undoing a staged addition. At combat start or first late entry, expire the participant's earlier unresolved Skills, effects, applications, Critical choices, Reactions and dependent Flaw checks. Include Independents, imported sheets, [Expertise] and older records. Keep applied conditions, current Magnitudes and all paid costs including spent Charges. Entry does not end the scene.
+- A participant leaving a running encounter keeps their identity and costs. The encounter retains paid delays, related Flaw checks and scheduled applications once, counting former turns in Initiative Order. Show the original roll and adjusted Final DoS before recording a former caster's targetless outcome. Apply the matching Flaw once.
+- At combat or scene end, include former participants in cleanup unless already cleaned up or now in another encounter. Warn in the existing confirmation when unresolved work will be lost. An expired use cannot be released or applied. Keep Foundry chat history readable and allow expired or orphaned cards to be deleted.
+- For Foundry Group and Assisting rolls, show the roller's non-AP costs privately. Only the designated roller's Skill sets timing. Roll and pay once, resolve Critical effects immediately and check outcome Flaws on release. [Delayed N] has no turn clock outside combat.
+- Foundry Pass and Pass All apply only to the optional offers controlled by the user at submission. Keep separately controlled Independent offers available, including through GM handoff.
 - Foundry checks eligibility for Group and Assisting contributions on selection, refresh and confirmation. Apply the actual roller's non-AP costs in the same transaction as the result. Contributors who only supply a total and the built-in Untrained fallback spend no Skill costs.
 - If a Player reconnects during an optional Reaction, recheck the GM's fallback when the Player can see the prompt and before the GM acts. Keep GM control for genuinely hidden offers and [Automatic] Reactions.

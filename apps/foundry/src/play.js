@@ -1,3 +1,4 @@
+import {canHoldAP} from './combat-phases.js'
 import { deleteField } from './field-deletion.js'
 import {combatFor,memberFor,memberPlacement} from './encounter.js'
 import { withSummons } from '@mutts/core/library/summon-flaws'
@@ -184,6 +185,7 @@ export async function applyResource(doc, resource, delta, cardId, receiptValue=t
     validate?.()
     const { state, limits } = currentScope(doc)
     if(resource==='ap' && delta>0 && deploying(doc))throw new Error('Action Points stay at 0 during Deployment.')
+    if(resource==='ap' && !canHoldAP(doc))throw new Error('Action Points are available only in combat.')
     if (state[resource] === null || (resource === 'ap' && state.defeated && delta > 0)) throw new Error('AP is unavailable for this recipient.')
     if (resource === 'damage' && delta < 0 && locked(doc)) throw new Error('Damage Recovery is locked.')
     const next = Math.max(0, state[resource] + delta)
@@ -676,8 +678,8 @@ export function registerCards() {
     if (r && typeof rolled === 'string') {
       const identity=visibleIdentity(r,message)
       const card = rollView(r,identity)
-      if(rollExpired(r) && (r.payment || r.costs?.length || r.effects?.length || r.delay || r.apRecipient || r.criticalChoiceRequired)){
-        card.append(el('small','Scene Ended · Resolution Closed'))
+      if(rollExpired(r)){
+        card.append(el('small','Resolution Closed'))
         for(const entry of Object.values(message.getFlag('mutts','history')??{}))
           card.append(el('div','✓ '+[entry.label??'Resolved',entry.name,entry.details].filter(Boolean).join(' · ')))
         content.replaceChildren(card)

@@ -22,7 +22,9 @@ export function cleanupPlay(play: PlayState, sheet: CharacterSheet, endingSessio
     return deactivateRestricted([...sheet.skills,...(owner?.function === 'Independent' ? owner.entity?.skills ?? [] : [])],
       endingSession ? endSession(state,reset,frozen) : endScene(state,reset,false,frozen))
   }
-  return { ...play, root: clean(play.root, false),
+  const next = {...play}
+  delete next.manualCombat
+  return { ...next, root: clean(play.root, false),
     independent: play.independent.map(({ id, state }) => ({ id, state: clean(state, resetIds.has(id),id) })),
     ...(play.enemyDamageLocked && { enemyDamageLocked: false }), startedAt: endingSession ? null : play.startedAt }
 }

@@ -503,7 +503,9 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if(verifyOffer)await verifyOffer()
     if(!dialog.open&&!automatic)return
     const {roll,snapshot} = await evaluateSkillRoll(inputs)
-    if(stamina && (turn || (!offeredTurn && !activeTurn(actor)))){
+    if(encounter)snapshot.encounterId=encounter.id
+    else snapshot.previousEncounter=(roller.actor??roller).getFlag('mutts','combatEntry')?.id??null
+    if(stamina && encounter && (turn || (!offeredTurn && !activeTurn(actor)))){
       snapshot.apRecipient=actor.uuid
       snapshot.staminaEligible=true
     }else if(stamina)snapshot.skipAP=true

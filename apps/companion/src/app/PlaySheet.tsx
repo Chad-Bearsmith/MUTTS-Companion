@@ -1,3 +1,4 @@
+import {combatPlay,hasUnresolved} from '../library/combat-copy'
 import { availableTarget, awaitingDeployment } from '../library/combat-targets'
 import { inheritedFlaw, ownerFlaw } from '@mutts/core/library/summon-flaws'
 import { disablePools } from '@mutts/core/library/skill-payment'
@@ -486,8 +487,14 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
           <p>{enemy
             ? `${sheet.enemyProfile?.tier ?? 'Basic'} ${sheet.enemyProfile?.threat ?? 'Foe'}`
             : sheet.creationPackage}</p>
+          {!enemy && !temporary && (play.manualCombat ? <small>Manual Combat</small> :
+            <button type="button" className="secondary-button" onClick={async()=>{
+              if(hasUnresolved(play) && !window.confirm('Start manual combat? Unresolved Skills and effects will be lost.'))return
+              try{await onChange(p=>({...combatPlay(p,false),notes:p.notes,manualCombat:true}),character.revision)}
+              catch(e){setError((e as Error).message)}
+            }}>Start Manual Combat</button>)}
           {enemy || temporary ? enemyAction : <CleanupButton key={tab} action="scene" beforeReview={beforeReview} play={play} sheet={sheet} revision={character.revision}
-            onApply={onEndScene ?? ((change, revision) => onChange(current => change(sheet, current).play, revision))} />}
+            onApply={onEndScene ?? ((change, revision) => onChange(current => change(sheet, current).play, revision, undefined, true))} />}
         </>}
         {!temporary && !!groups.length && <button className="secondary-button deploy-boons" type="button" onClick={() => manage()}>Deploy</button>}
       </IdentityEditor>

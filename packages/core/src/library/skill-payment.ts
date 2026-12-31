@@ -37,7 +37,7 @@ export function boonMagnitude(sources: readonly Effect[], cost = 0) {
 }
 
 // Action Points, Independent Skills, Unique Tags and Restriction Tags (docs/RULES.md).
-export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentSkill | undefined, payment: string, pool: string, activation = false, threshold?: () => number | null) {
+export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentSkill | undefined, payment: string, pool: string, activation = false, threshold?: () => number | null, outsideCombat = false) {
   const tags = linked(skill)
   const state = entityPlay(play, owner?.id)
   const has = (key: string) => tags.some(({ id }) => id === key)
@@ -95,7 +95,7 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
   }
   // An Expertise task outside combat has no AP cost, including Exhausting.
   // Activated Passives still pay their own activation cost.
-  if (innate || payment === 'free' || payment === 'deployment' || (activation && skill.function==='Expertise')) points = 0
+  if (outsideCombat || innate || payment === 'free' || payment === 'deployment' || (activation && skill.function==='Expertise')) points = 0
   const exception = (state.defeated || play.root.defeated) && canActWhileDefeated(skill, coreReference)
   const canAct = !state.defeated || exception
   const parentAvailable = !owner || !play.root.defeated || pool === 'own' || exception
@@ -110,7 +110,7 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
     tags.filter(t => t.id === 'unique.n-free').every(({tag}) =>
       temporary && tag === temporary.tag ? remaining > 0 : state.trackers.some(t => t.automatic && t.id === 'auto:' + skill.id + '/' + tag.id && t.count > 0))
   const restriction = skillRestriction(skill, state, coreReference, threshold)
-  const available = !restriction && valid && Number.isSafeInteger(state.damage + damage) && canAct && ((activation && !points) || (parentAvailable && (!!funded || freeFunding))) &&
+  const available = !restriction && valid && Number.isSafeInteger(state.damage + damage) && canAct && (((activation || outsideCombat) && !points) || (parentAvailable && (!!funded || freeFunding))) &&
     (payment === 'ap' || payment === 'critical' || (payment === 'free' && free) || (payment === 'deployment' && deployment && !deploymentSpent))
   return { restriction, ...(stuntSpend && {stuntSpend}), automatic, boons: [...boons.values()], poolId, split, ownShare, ap: payer.ap ?? 0, points: payment === 'critical' ? 0 : points, damage, counters, manual, free, deployment, deploymentSpent, available }
 }

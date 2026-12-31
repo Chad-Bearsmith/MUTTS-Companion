@@ -1687,8 +1687,9 @@ test('Autonomous N · removed AP expires, deployment and recovery grant once eve
     begin(room)
     assert.equal(pool().ap,2)
     summon(null)
+    assert.equal(pool().ap,0)
     summon(2)
-    assert.equal(pool().ap,2)
+    assert.equal(pool().ap,0)
   }
 })
 
@@ -1738,7 +1739,7 @@ test('Detached Summon · atomically redeploy, pay the owner and preserve the tur
   assert.equal(room.actors[0].review?.children?.[id],5)
   assert.equal(a.play.root.damage,10)
   assert.equal(a.play.root.flawEvents?.length,2)
-  assert.equal(a.play.independent[0].state.ap,1)
+  assert.equal(a.play.independent[0].state.ap,0)
   assert.equal(room.actors[0].review?.reactionTask,undefined)
   tags.splice(-1,1,tag('independent.x-summon',{X:'Exhausting 2'}))
   a.play.root.ap=1
@@ -1882,7 +1883,7 @@ test('Late Deployment excludes the arriving Summon from attacks, payments and Au
   assert.ok(responses(room.actors,3).some(r=>r.self===target && r.automatic))
 })
 
-test('Rejoining an active encounter restores earned AP only for the same seat and Character',()=>{
+test('Rejoining restores identity for the same seat and Character without restoring AP',()=>{
   const {room}=reactionEncounter('trigger.on-attack','effect.recover','range.any')
   const sheet=participant('Returning')
   sheet.play.root.ap=6
@@ -1901,7 +1902,7 @@ test('Rejoining an active encounter restores earned AP only for the same seat an
   assert.equal(join('other').play!.root.ap,0)
   const returned=join('guest')
   assert.equal(returned.id,first.id)
-  assert.equal(returned.play!.root.ap,2)
+  assert.equal(returned.play!.root.ap,0)
 })
 
 // Combat Rules · removing the current combatant must not consume a late
@@ -2025,7 +2026,7 @@ for(const surprise of [false,true])test('Rejoining below the current Initiative 
   room.sources={[b.id]:original.id}
   room.owners[b.id]='seat'
   const round=room.round
-  const ap=b.play!.root.ap
+  const ap=0
   for(let visit=0;visit<2;visit++){
     applyCommand(room,'seat',{type:'remove',id:b.id})
     applyCommand(room,'seat',{type:'add',sheet:original,quantity:1})

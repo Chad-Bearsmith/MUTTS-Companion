@@ -1,3 +1,4 @@
+import {hasUnresolved} from '../library/combat-copy'
 import { useFlawNotices } from './FlawEvents'
 import {Reactions} from './Reactions'
 import {TrackedTurn} from './TrackedTurn'
@@ -173,6 +174,8 @@ function LocalTracker({ path, library, track, updateLibrary, onZoneAction }: Tra
               finally {setBusy(false);setReview(undefined)}
             }}>Resolve All Selected</button>
           </>}
+          {review.participants.some(r=>review.selected.includes(r.id)&&(hasUnresolved(r.play)||r.review?.former?.length)) &&
+            <p role="alert">Unresolved Skills and effects will be lost.</p>}
           <p className="sheet-note pending-footer">Ending combat saves Character progress after cleanup, removes encounter copies and deactivates the Zones.</p>
           <div className="condition-actions">
             <button type="button" className="secondary-button" disabled={busy} onClick={()=>setReview(undefined)}>Cancel</button>

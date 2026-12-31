@@ -17,6 +17,7 @@ test('local combat uses unnumbered, independent Character copies alongside numbe
   await link('Ada').click()
   const library = page.url()
   const damage = page.getByLabel('Damage Value', { exact: true })
+  await page.getByRole('button',{name:'Start Manual Combat',exact:true}).click()
   const ap = page.getByLabel('Action Points', { exact: true })
   await damage.fill('17')
   await ap.fill('3')
@@ -42,7 +43,7 @@ test('local combat uses unnumbered, independent Character copies alongside numbe
   await page.reload()
   const ada = page.getByRole('article', { name: 'Ada', exact: true })
   await expect(ada.getByLabel('Damage Value', {exact:true})).toHaveValue('17')
-  await expect(ada.getByLabel('Action Points', {exact:true})).toHaveValue('3')
+  await expect(ada.getByLabel('Action Points', {exact:true})).toHaveValue('0')
   await expect(ada.locator('.combat-position')).toHaveCount(0)
   await expect(button('Combat Sides')).toBeVisible()
   await expect(page.locator('.zo-grid')).toHaveCount(0)
@@ -86,7 +87,7 @@ test('local combat uses unnumbered, independent Character copies alongside numbe
   await expect(page.locator('.combat-row')).toHaveCount(0)
   await page.goto(library)
   await expect(damage).toHaveValue('18')
-  await expect(ap).toHaveValue('0')
+  await expect(ap).toHaveCount(0)
 })
 
 test('A local Character rejoins the same encounter identity through reloads and repeated returns',async({page})=>{
@@ -121,7 +122,7 @@ test('A local Character rejoins the same encounter identity through reloads and 
   }
 })
 
-test('offline late Deployment clears library AP and preserves only earned AP on re-entry',async({page,context})=>{
+test('offline late Deployment clears library AP and earned AP on re-entry',async({page,context})=>{
   const button=(name:string)=>page.getByRole('button',{name,exact:true})
   const link=(name:string)=>page.getByRole('link',{name,exact:true})
   await page.goto('/')
@@ -134,6 +135,7 @@ test('offline late Deployment clears library AP and preserves only earned AP on 
   await button('Import 2 Sheets').click()
   await link('Characters').click()
   await link('Zed').click()
+  await page.getByRole('button',{name:'Start Manual Combat',exact:true}).click()
   const library=page.getByLabel('Action Points',{exact:true})
   await library.fill('5')
   await library.blur()
@@ -164,5 +166,5 @@ test('offline late Deployment clears library AP and preserves only earned AP on 
   await button('Remove').click()
   await expect(ap).toHaveCount(0)
   await page.reload()
-  await arrive('2')
+  await arrive('0')
 })

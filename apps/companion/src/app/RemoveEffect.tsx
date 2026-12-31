@@ -115,7 +115,7 @@ export function RemoveEffect({
     return (
       <>
         <h4>{rule.label} · Delayed</h4>
-        <small>{delay.when}</small>
+        {delay.when!=='Indefinitely' && <small>{delay.when}</small>}
         {chooseCompulsion&&<label>Compulsion<input value={compulsion} onChange={e=>setCompulsion(e.target.value)}/></label>}
         {delay.deferred ? (
           <>

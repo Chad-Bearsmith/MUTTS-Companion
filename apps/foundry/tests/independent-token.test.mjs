@@ -469,3 +469,18 @@ test('A reconnecting GM clears a missed fresh arrival but preserves a returning 
   assert.equal(writes.length,1)
   assert.equal(JSON.parse(writes[0][0].updates[0]['system.portable']).play.root.ap,0)
 })
+
+test('Unsummoning clears only the Independent AP and leaves the once-per-turn grant intact',async t=>{
+  const {child,scene,writes,pools}=deployed(t,[])
+  pools(5,0)
+  const data=JSON.parse(child.system.portable)
+  data.session.state.ap=2
+  child.system.portable=JSON.stringify(data)
+  await unsummon(child,scene)
+  const updates=writes[0].flatMap(op=>op.updates)
+  const changed=updates.filter(row=>row['system.portable'])
+  assert.equal(changed.length,1)
+  assert.equal(changed[0]._id,child.id)
+  assert.equal(JSON.parse(changed[0]['system.portable']).session.state.ap,0)
+  assert.ok(updates.every(row=>!Object.keys(row).some(key=>key.includes('autonomousTurn'))))
+})

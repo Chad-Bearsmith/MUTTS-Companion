@@ -16,7 +16,7 @@ test('Skill Rules · [Delay] never blocks a turn, including old descriptions',()
   const combat={started:true,getFlag:()=>({a:{count:2}})}
   for(const when of ['End of next turn','Start of round 4','After the bell','Indefinitely']){
     const delay={when}
-    assert.equal(delayLabel(delay),'Indefinitely')
+    assert.equal(delayLabel(delay),'Delayed')
     assert.equal(delayStatus(combat,delay),'Ready')
     assert.equal(dueNow(delay,combat,{id:'a'},'start'),false)
     assert.equal(dueNow(delay,combat,{id:'a'},'end'),false)
@@ -372,4 +372,32 @@ test('Edition 46 · Foundry assigns each linked receipt to its own effect, inclu
     history.Defend.effectOutcome='failure'
     assert.deepEqual(reactionTotals(linkedRolls(parent),'B'),{opposing:0,support:7})
   }
+})
+
+test('Entry expires only earlier work and a paid combat delay survives departure until combat ends',async t=>{
+  const {rollExpired,checkRoll}=await import('../src/roll-status.js')
+  const {game,fromUuidSync}=globalThis
+  t.after(()=>Object.assign(globalThis,{game,fromUuidSync}))
+  let entry
+  const actor={uuid:'Actor.test',getFlag:(_,key)=>key==='combatEntry'?entry:undefined}
+  const item={uuid:actor.uuid+'.Item.child',actor}
+  globalThis.fromUuidSync=id=>id===actor.uuid?actor:id===item.uuid?item:undefined
+  const combat={id:'fight',started:false,combatants:[{actor}]}
+  globalThis.game={ready:true,combat,combats:new Map([[combat.id,combat]])}
+  const earlier={roller:item.uuid,sceneRevision:'initial',delay:{when:'Indefinitely'}}
+  const active={...earlier,encounterId:combat.id}
+  assert.equal(rollExpired(earlier),false)
+  combat.started=true
+  assert.equal(rollExpired(earlier),true)
+  assert.throws(()=>checkRoll({getFlag:()=>earlier},'apply'),/ended|expired/)
+  assert.equal(rollExpired(active),false)
+  entry={id:combat.id,revision:'initial'}
+  combat.combatants=[]
+  assert.equal(rollExpired(earlier),true)
+  assert.equal(rollExpired(active),false)
+  assert.equal(rollExpired({...earlier,previousEncounter:combat.id}),false)
+  globalThis.game.combats.clear()
+  assert.equal(rollExpired(active),true)
+  assert.equal(rollExpired(active,combat.id),false)
+  assert.equal(rollExpired({roller:'Actor.deleted'}),true)
 })

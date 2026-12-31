@@ -13,25 +13,6 @@ export function resetDeploymentAP(play: PlayState): PlayState {
   }
 }
 
-// Rejoining this encounter restores only pools recorded on departure. A changed
-// library sheet or a newly added Independent cannot supply extra AP.
-export function departureAP(play?: PlayState) {
-  return {
-    root: play?.root.ap ?? 0,
-    children: Object.fromEntries((play?.independent ?? []).map(row => [row.id, row.state.ap ?? 0])),
-  }
-}
-export type DepartureAP = ReturnType<typeof departureAP>
-export function arrivalPlay(play: PlayState, saved?: DepartureAP): PlayState {
-  if (!saved) return resetDeploymentAP(play)
-  const restore = (state: PlayState['root'], ap: number) => state.ap === null ? state : { ...state, ap }
-  return {
-    ...play,
-    root: restore(play.root, saved.root),
-    independent: play.independent.map(row => ({ ...row, state: restore(row.state, saved.children[row.id] ?? 0) })),
-  }
-}
-
 export type Placement = { zone: number; children: Record<string, number | null> }
 export const zones = [1, 2, 3, 4, 5]
 export function deployment(sheet: CharacterSheet, play: PlayState, occupied: number[], position?: number, available = zones) {

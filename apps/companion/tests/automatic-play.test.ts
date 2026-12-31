@@ -411,7 +411,8 @@ test('Hosted transfer · recipient consent, stale and replay protection, and pri
     applyCommand(room,key,{type:'add',sheet:{id:crypto.randomUUID(),name:key,sheet,play,revision:1,createdAt:'',updatedAt:''},quantity:1,initiative:1})
   }
   const [a,b]=room.actors
-  for(const row of room.actors)row.position=2
+  room.round=2
+  for(const row of room.actors){row.position=2;row.play!.root.ap=3}
   assert.deepEqual(Object.keys(publicView(room,'b').sources!),[b.id])
   const request={type:'transfer' as const,id:a.id,to:b.id,skill:root.id,recipientPays:true,keep:true}
   applyCommand(room,'a',request)

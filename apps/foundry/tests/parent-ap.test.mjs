@@ -11,6 +11,9 @@ test('committed Parent AP changes refresh every open dependent card and preserve
   globalThis.foundry = {applications:{instances, sheets:{ItemSheetV2:class {}}}}
   const {MuttsItemSheet} = await import('../src/item-sheet.js')
   const actor = {...newActor('character','Courier'), uuid:'Actor.courier'}
+  const priorGame=globalThis.game
+  t.after(()=>{globalThis.game=priorGame})
+  globalThis.game={combat:{started:true,round:2,combatants:[{actor}]}}
   const signature = () => parentAPMeter(actor, gameplayBackup(actor).characters[0]).signature
   const add = (name, parent, hasCard = true) => {
     const app = Object.create(MuttsItemSheet.prototype)

@@ -1,3 +1,4 @@
+import {memberFor,combatFor} from './encounter.js'
 import {recordedOnCard} from './card-row.js'
 
 // SRD edition 42 → Criticals and [Automatic]. Use the Tags at roll time.
@@ -5,12 +6,29 @@ export function gmChoosesCritical(roll){
   return roll.degrees<0 || roll.automatic===true
 }
 
-// Skill Rules → costs and end-of-scene cleanup. Keep older rolls readable.
-export function rollExpired(roll){
-  if(roll?.sceneRevision===undefined)return false
+export function rollEncounter(roll){
+  return roll?.encounterId??roll?.delay?.combat??roll?.apTurn?.combat??roll?.eventScope?.split('/')[0]
+}
+
+// SRD 53 · Order of Operations & Resolutions. Keep paid records readable.
+// The first entry in a fight expires earlier tasks even if the scene continues.
+// A combat receipt stays live while its caster is temporarily absent.
+export function rollExpired(roll,ending){
+  if(!roll?.roller || !globalThis.fromUuidSync)return false
   const user=globalThis.fromUuidSync(roll.roller)
   const actor=user?.actor??user
-  return !!actor && (actor.getFlag('mutts','cleanupRevision')??'initial')!==roll.sceneRevision
+  if(!actor)return !!globalThis.game?.ready
+  if(roll.sceneRevision!==undefined && (actor.getFlag?.('mutts','cleanupRevision')??'initial')!==roll.sceneRevision)return true
+  const scope=rollEncounter(roll)
+  const combats=globalThis.game?.combats
+  if(scope && scope!=='table'){
+    // A combat-end review needs to see what was pending at deletion.
+    if(scope===ending)return false
+    return !!combats?.get && !combats.get(scope)?.started
+  }
+  const last=actor.getFlag?.('mutts','combatEntry')?.id
+  return !!(combatFor(actor) || combats?.some?.(c=>c.started && memberFor(actor,undefined,c)) ||
+    (last && last!==roll.previousEncounter))
 }
 
 // New manual awards are checked before the die is rolled. A legacy, unclaimed
@@ -33,7 +51,7 @@ export function outstanding(message,roll){
 
 export function checkRoll(message,key){
   const roll=message?.getFlag?.('mutts','rollCard')
-  if(rollExpired(roll))throw new Error('This scene has ended.')
+  if(rollExpired(roll))throw new Error('This roll has expired.')
   if(roll && /^\d/.test(key.slice(message.id.length+1)) && outstanding(message,roll))
     throw new Error('Pay the Skill costs first.')
 }

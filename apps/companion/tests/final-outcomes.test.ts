@@ -242,7 +242,7 @@ test('Edition 50 · outside combat an Expertise delay saves the roll without AP 
 })
 
 // SRD 50 · Expertise, paying Skill costs and delayed trigger timing.
-test('Table Expertise pays once, including with Exhausting, and survives entry without an early trigger',async()=>{
+test('Table Expertise pays once, including with Exhausting, and expires on entry without an early trigger',async()=>{
   const {paySkill,paymentOptions}=await import('../src/library/skill-use.ts')
   const {prepareCombatUse}=await import('../src/library/fdos.ts')
   const {combatPlay}=await import('../src/library/combat-copy.ts')
@@ -272,9 +272,16 @@ test('Table Expertise pays once, including with Exhausting, and survives entry w
   assert.throws(()=>pay(false,immediate),/cannot be paid/)
   const paid=pay(true)
   const enemy=combatPlay(paid,true)
-  assert.equal(enemy.root.skillUses?.length,0)
+  assert.equal(enemy.root.skillUses?.length??0,0)
   assert.equal(enemy.root.flawEvents?.length,0)
-  a.play=combatPlay(paid,false)
+  assert.deepEqual(combatPlay(paid,false,true).root.skillUses,paid.root.skillUses)
+  const entered=combatPlay(paid,false)
+  assert.equal(entered.root.skillUses?.length??0,0)
+  assert.equal(entered.root.flawEvents?.length,0)
+  assert.deepEqual(entered.root.trackers,paid.root.trackers)
+  assert.equal(entered.root.damage,25)
+  // A delay created in this combat can still be released exactly once.
+  a.play=paid
   const room=encounter(a,b)
   const support=skill('trigger.on-other','effect.support','range.any')
   b.sheet.skills=[support]
@@ -293,4 +300,31 @@ test('Table Expertise pays once, including with Exhausting, and survives entry w
   assert.equal(a.play.root.ap,0)
   assert.throws(()=>applyCommand(room,'gm',release))
   assert.ok(isPlayState(a.play,a.sheet))
+})
+
+test('Staging holds legacy Skill options and applications until actual combat entry',async()=>{
+  const {combatPlay,hasUnresolved}=await import('../src/library/combat-copy.ts')
+  const {emptyEntityPlay}=await import('@mutts/core/domain/play')
+  const a=actor(effect('bane.immobile',4))
+  const play=a.play
+  play.independent.push({id:crypto.randomUUID(),state:emptyEntityPlay(3)})
+  for(const state of [play.root,play.independent[0].state]){
+    state.skillUses=[{id:crypto.randomUUID(),range:'any',options:[effect('boon.regenerate',3)]}]
+    state.applications=[{id:crypto.randomUUID(),magnitude:5,damage:'Fire'}]
+    state.damage=11
+  }
+  const staging=combatPlay(play,false,true)
+  assert.ok(hasUnresolved(staging))
+  assert.equal(staging.independent[0].state.ap,0)
+  assert.deepEqual(staging.root.skillUses,play.root.skillUses)
+  for(const enemy of [false,true]){
+    const live=combatPlay(staging,enemy)
+    assert.equal(hasUnresolved(live),false)
+    for(const state of [live.root,live.independent[0].state]){
+      assert.equal(state.skillUses,undefined)
+      assert.equal(state.applications,undefined)
+      if(!enemy)assert.equal(state.damage,11)
+    }
+    assert.equal(live.root.effects[0].current,4)
+  }
 })

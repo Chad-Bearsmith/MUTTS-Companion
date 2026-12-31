@@ -153,7 +153,7 @@ test('Delay · the GM can release a departed caster’s Compel after a reload an
   await page.reload()
   await page.getByLabel('D100',{exact:true}).fill('15')
   await button('Add Action Points').click()
-  await page.getByText('Echo 1 · Order · Delayed Indefinitely',{exact:true}).click()
+  await page.getByText('Echo 1 · Order · Delayed',{exact:true}).click()
   await expect(page.getByText(/D100 38/)).toBeVisible()
   await button('Choose Targets').click()
   await page.getByRole('checkbox',{name:'Echo 2'}).check()

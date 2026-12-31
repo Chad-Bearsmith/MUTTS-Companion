@@ -25,9 +25,6 @@ async function seed(p: Page, names: string[]) {
   await link(p, 'Characters').click()
   await link(p, names[0]).click()
   const url = p.url()
-  const ap = p.getByLabel('Action Points', { exact: true })
-  await ap.fill('3')
-  await ap.blur()
   await link(p, 'Combat Tracker').click()
   return url
 }
@@ -83,7 +80,7 @@ test('Transferable · offline local combat can also move both library Skills wit
   await button(page,'Confirm').click()
   await expect(page.locator('.combat-row')).toHaveCount(0)
   await page.goto(url)
-  await expect(page.getByLabel('Action Points', { exact: true })).toHaveValue('0')
+  await expect(page.getByLabel('Action Points', { exact: true })).toHaveCount(0)
   await expect(page.locator('.play-sheet')).not.toContainText('Ember Lance')
   await link(page, '← Characters').click()
   await link(page, 'Rowan').click()
@@ -141,7 +138,7 @@ test('Transferable · two seats decline then approve, each consenting to update 
   await expect(player.locator('.shared-tracker [role=status]')).toContainText('ended')
   await player.goto(source)
   await expect(damage).toHaveValue('27')
-  await expect(player.getByLabel('Action Points',{exact:true})).toHaveValue('0')
+  await expect(player.getByLabel('Action Points',{exact:true})).toHaveCount(0)
   await host.goto(saved)
   await host.reload()
   await expect(player.locator('.play-sheet')).not.toContainText('Ember Lance')

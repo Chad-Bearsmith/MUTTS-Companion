@@ -227,6 +227,7 @@ function isEntityPlay(value: unknown): value is EntityPlay {
 export function isPlayState(value: unknown, sheet: CharacterSheet): value is PlayState {
   const ids = new Set(sheet.skills.filter((skill) => skill.function === 'Independent').map(({ id }) => id))
   const fields = ['startedAt', 'root', 'independent', 'wealth', 'notes']
+  if (isObject(value) && typeof value.manualCombat === 'boolean') fields.push('manualCombat')
   if (isObject(value) && typeof value.enemyDamageLocked === 'boolean') fields.push('enemyDamageLocked')
   return hasShape(value, fields) &&
     (value.startedAt === null || (typeof value.startedAt === 'string' && Number.isFinite(Date.parse(value.startedAt)))) &&

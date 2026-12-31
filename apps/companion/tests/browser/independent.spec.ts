@@ -122,7 +122,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
   await page.getByRole('link', { name: 'Build', exact: true }).click()
   await expect(page.getByText('Optional Overrides')).toHaveCount(0)
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
-  await expect(page.getByLabel('Parent Action Points', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Parent Action Points', { exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: '← Keeper' }).click()
 
   const download = page.waitForEvent('download')
@@ -158,7 +158,7 @@ test('Independent sheets keep their own Skills and Flaws through offline play an
     await restored.getByRole('link', { name: '← Keeper' }).click()
     await restored.getByRole('link', { name: 'Independent', exact: true }).click()
     await restored.getByRole('link', { name: 'Open Sentry Sheet' }).click()
-    await expect(restored.getByRole('spinbutton', { name: 'Parent Action Points', exact: true })).toBeVisible()
+    await expect(restored.getByRole('spinbutton', { name: 'Parent Action Points', exact: true })).toHaveCount(0)
   } finally {
     await fresh.close()
   }

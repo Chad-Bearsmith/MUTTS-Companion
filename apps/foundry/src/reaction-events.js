@@ -183,8 +183,11 @@ export function eventOffer(message, event, roller, skill, responderScope, previe
   const scope = movement?.eventScope ?? roll?.eventScope
   if (scope && scope !== eventScope()) return
   const stage=event.outcomes?'After Resolution':'Before Resolution'
-  if(!skill.tags.some(t=>t.reference?.definitionId==='restriction.automatic')&&
-    (roller.actor??roller).getFlag?.('mutts','reactionPasses')?.includes(message.id+'/'+stage))return
+  if(!skill.tags.some(t=>t.reference?.definitionId==='restriction.automatic')){
+    const key=message.id+'/'+stage,stamp=key+'/'+roller.uuid+'/'+skill.id
+    const passes=(roller.actor??roller).getFlag?.('mutts','reactionPasses')
+    if(passes?.includes(key)||passes?.includes(stamp)||roller.getFlag?.('mutts','reactionPasses')?.includes(stamp))return
+  }
   const ownToken = reactionToken(roller,event)?.uuid ?? roller.uuid
   const isSelf = id => {
     if(id.startsWith('unavailable/'))return false

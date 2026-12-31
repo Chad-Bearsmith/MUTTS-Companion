@@ -1,3 +1,5 @@
+import {rollExpired} from './roll-status.js'
+import {tagVariableValue} from '@mutts/core/library/reference'
 import { inActiveCombat } from './encounter.js'
 import { bareName } from '@mutts/core/domain/bound-name'
 import { lostRewards } from '@mutts/core/library/rewards'
@@ -31,8 +33,8 @@ export function contributions(actor) {
   const {sheet,play} = gameplayBackup(actor).characters[0]
   const options = []
   const lost = lostRewards(reference,sheet.skills,play.root)
-  function add(key,label,value,doc=actor,mark=actor) {
-    if (Number.isSafeInteger(value.total)) options.push({key,label,value,doc,mark})
+  function add(key,label,value,doc=actor,mark=actor,tags=[]) {
+    if (Number.isSafeInteger(value.total)) options.push({key,label,value,doc,mark,tags})
   }
   function collect(owner,doc=actor) {
     const state = entityPlay(play,owner?.id)
@@ -53,7 +55,7 @@ export function contributions(actor) {
       if (mark !== doc) value.profile = rollProfile(skill,{...state,improvement:play.root.improvement},sheet.sheetType)
       try { checkStateCosts(state,nonAPCosts(value.profile.costs)) }
       catch { continue }
-      add(JSON.stringify([owner?.id,skill.id]),skill.name,value,doc,mark)
+      add(JSON.stringify([owner?.id,skill.id]),skill.name,value,doc,mark,skill.tags)
     }
     // Only eligible names within the same Character or Independent can collide.
     const groups = new Map()
@@ -106,7 +108,19 @@ function inspect(data,user,existing=false) {
 }
 
 const stale = 'Contributions changed. Review the updated card.'
-async function finish(message,state,check,option,mode) {
+// Never serialize a contributor's private terms into the public invitation.
+export function contributionTerms(option){
+  const tags=option.tags??[]
+  const numbered=tags.find(t=>t.reference?.definitionId==='restriction.delayed-n')
+  const turns=numbered && Number(tagVariableValue(numbered,'N'))
+  const flexible=!numbered && tags.some(t=>t.reference?.definitionId==='unique.delay')
+  const costs=nonAPCosts(option.value.profile.costs).map(c=>c.label)
+  return {turns,flexible,costs}
+}
+
+async function finish(message,state,check,option,mode,timing) {
+  const terms=contributionTerms(option)
+  if(terms.flexible ? !['now','later'].includes(timing) : timing==='later')throw new Error(stale)
   const {actor,doc,mark,value:{profile,base,modifiers}} = option
   const queued = nextModes(doc)
   const groups = fortuneGroups(groupsOf(currentScope(doc).state.effects),profile)
@@ -121,12 +135,17 @@ async function finish(message,state,check,option,mode) {
     modifiers:[...modifiers,{name:'Contributions',amount:check.bonus,sources:[check.sum+' ÷ 5']}],
     sceneRevision:actor.getFlag('mutts','cleanupRevision')??'initial'
   })
+  snapshot.previousEncounter=actor.getFlag('mutts','combatEntry')?.id??null
+  if(terms.turns || timing==='later')snapshot.delay={
+    when:terms.turns?'Beginning of your turn after '+terms.turns+' turn(s)':'Indefinitely',targets:'now'
+  }
   if (snapshot.critical) snapshot.criticalChoiceRequired=true
   const speaker=globalThis.ChatMessage.getSpeaker({actor,alias:doc.name})
   const data=cardData(snapshot,speaker,doc)
   const result={content:data.content,speaker,rolls:[roll.toJSON()],
     'flags.mutts.groupRoll':{...state,phase:'result'},'flags.mutts.groupFlaws':true,'flags.mutts.rollCard':snapshot,'flags.mutts.rolledSkill':snapshot.name}
   const costs=nonAPCosts(profile.costs)
+  if(inActiveCombat(actor) || rollExpired(snapshot))throw new Error(stale)
   if(!costs.length)await message.update(result)
   else {
     // The invitation already exists. Update it in the same guarded batch
@@ -135,7 +154,7 @@ async function finish(message,state,check,option,mode) {
       const live=message.getFlag('mutts','groupRoll')
       const fresh=inspect(option.row,globalThis.game.users.get(option.row.user),true)
       if(live.phase!=='ready'||live.revision!==state.revision||fresh.doc!==doc||
-          fresh.row.total!==option.row.total||JSON.stringify(nonAPCosts(fresh.value.profile.costs))!==JSON.stringify(costs))
+          fresh.row.total!==option.row.total||JSON.stringify(contributionTerms(fresh))!==JSON.stringify(terms)||JSON.stringify(nonAPCosts(fresh.value.profile.costs))!==JSON.stringify(costs))
         throw new Error(stale)
       const debit=prepareDebit(doc,{skillId:profile.skillId,costs})
       snapshot.costReceipt=debit.details
@@ -178,6 +197,17 @@ async function execute(data,user) {
   if (!message?.author?.isGM || !current || !message.visible || !message.isContentVisible) throw new Error('Roll unavailable.')
   const state = globalThis.structuredClone(current)
   const manager = canManage(state,user)
+  if(data.job==='release' && state.phase==='result'){
+    const roll=message.getFlag('mutts','rollCard')
+    const member=state.rows.find(r=>r.actor===state.chosen)
+    const actor=member && game.actors.get(member.actor)
+    if(!actor || (!user.isGM && (member.user!==user.id || !actor.testUserPermission(user,'OWNER'))) ||
+        !roll?.delay || roll.delay.released || roll.delay.when!=='Indefinitely' ||
+        (roll.criticalChoiceRequired && !roll.criticalChoice) || rollExpired(roll) || inActiveCombat(actor))
+      throw new Error('This delay is unavailable.')
+    await message.update({'flags.mutts.rollCard.delay.released':true,'flags.mutts.rollCard.eventScope':'table'})
+    return true
+  }
   if (data.job==='critical' && state.phase==='result') {
     const roll = message.getFlag('mutts','rollCard')
     const member = state.rows.find(r=>r.actor===state.chosen)
@@ -203,7 +233,7 @@ async function execute(data,user) {
     if (!check.roller || (!state.initiator && check.eligible.length>1 && !check.eligible.some(r=>r.actor===data.chosen) && data.job==='finalize'))
       throw new Error('Choose one of the tied rollers.')
     if (data.job==='roll') {
-      await finish(message,state,check,fresh.find(o=>o.row.actor===check.roller.actor),data.mode)
+      await finish(message,state,check,fresh.find(o=>o.row.actor===check.roller.actor),data.mode,data.timing)
       return true
     }
     state.chosen=check.roller.actor

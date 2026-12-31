@@ -1,4 +1,3 @@
-import {hostedElsewhere,joinOnce} from '../storage/combat-return'
 import {linked} from '@mutts/core/library/skill-payment'
 import {reactionResult,taskOutcome} from '@mutts/core/library/reactions'
 import {skillRestriction, frozenBoon} from '@mutts/core/library/passive-conditions'
@@ -116,7 +115,7 @@ export function UseReceipt({skill,state,use}:{skill:Skill;state:ReturnType<typeo
     {use.combat?.tags.length ? <p className="stunt-receipt sheet-note">Paid Stunt · {use.combat.tags.join(' ')} · Skill Total <strong>{use.combat.total??'—'}</strong></p>:null}
     {use.paymentReceipt&&<small>{use.paymentReceipt} · {use.rollMode}</small>}
     {use.roll&&<small>D100 {use.roll.raw}{use.roll.raw!==use.roll.die?' → '+use.roll.die:''} · {Math.abs(use.roll.degrees)} {use.roll.degrees<0?'DoF':'DoS'}{use.roll.choice&&' · '+use.roll.choice}{use.roll.receipt&&' · '+use.roll.receipt}</small>}
-    <SkillResult result={use.result ?? (use.expertise ? {title:use.combat?.delay?'Delayed':'Awaiting Resolution',detail:use.combat?.delay?.when} : {title:'Effect Pending',detail:'Cost paid. Resolve when ready.'})}/>
+    <SkillResult result={use.result ?? (use.expertise ? {title:use.combat?.delay?'Delayed':'Awaiting Resolution',detail:use.combat?.delay?.when==='Indefinitely'?'':use.combat?.delay?.when} : {title:'Effect Pending',detail:'Cost paid. Resolve when ready.'})}/>
   </>
 }
 
@@ -178,7 +177,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const trigger=pending?.reactionTrigger??event?.trigger
   const expertise=printed.function==='Expertise'
   const tracked=!!(inTracker||shared)
-  const {payment,pool,plan,methods,pools}=paymentOptions(skill,play,owner,method,preferredPool,tracked)
+  const inCombat=!!play.manualCombat || !!shared?.view.turn || !!(inTracker && (character as {current?:boolean}).current!==undefined)
+  const {payment,pool,plan,methods,pools}=paymentOptions(skill,play,owner,method,preferredPool,inCombat)
   const rules=eligibility(pending?.deferredTags ? {...skill,tags:pending.deferredTags} : skill,
     participants,selfKey,payment==='deployment'||review==='deployment',trigger,shared?.view.zones??zones,tracked,{removal:pending?.removal})
   const declared=expertise?[]:rules.automatic&&(shared||inTracker)?rules.expand([]):selection
@@ -196,8 +196,9 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const turnActor=character as Character&{surprise?:boolean;current?:boolean}
   const deploying=round===1 && !!(shared ? shared.view.turn : inTracker && turnActor.current!==undefined)
   const casterTurn=shared ? shared.view.turn===character.id : turnActor.current===true
-  const waitingForTurn=!!pending&&!!(shared?shared.view.turn:inTracker&&turnActor.current!==undefined)&&
-    waitingForDelay(pending,round,turnActor.surprise,casterTurn)
+  const waitingForTurn=!!pending && (shared?.view.turn || (inTracker && turnActor.current!==undefined)
+    ? waitingForDelay(pending,round,turnActor.surprise,casterTurn)
+    : !play.manualCombat && /^start of your turn after/i.test(pending.combat?.delay?.when??pending.removal?.delay?.when??''))
   const last=currentCooldown(state,skill.id)
   const status=skillAvailability(printed,state,round,last)
   const active=skillAvailability(skill,state,round,last)
@@ -372,7 +373,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       else {
         let table=false
         await onChange(current=>{
-          const next=paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal,useId,round,rollMode,roll,chosen,trigger,triggerId,redirect,compulsion,reactionRole)
+          const next=paySkill(current,prepared.skill,owner,payment,pool,prepared.combat,removal,useId,round,rollMode,roll,chosen,trigger,triggerId,redirect,compulsion,reactionRole,!inCombat)
           table=!!entityPlay(next,owner?.id).skillUses?.some(u=>u.useId===useId && u.table)
           return next
         },character.revision)
@@ -490,13 +491,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       const next=released.expertise&&!tracked?resolveExpertise(released,[],selfKey):released
       if(shared)await shared.send({type:'release-delay',reactionRole:releaseRole,interpose:swap,compulsion,id:character.id,owner:owner?.id,skill:pending.id,useId:pending.useId,targets})
       else {
-        const save=()=>onChange(p=>editEntity(p,owner?.id,s=>replaceUse(s,next)),character.revision)
-        if(expertise && !tracked)await joinOnce(character.id,async()=>{
-          if(hostedElsewhere(character.id) || (await listCombat()).some(a=>a.sourceId===character.id))
-            throw new Error('Release this Skill from the Combat Tracker.')
-          await save()
-        })
-        else await save()
+        await onChange(p=>editEntity(p,owner?.id,s=>replaceUse(s,next)),character.revision)
       }
       selectDeferred([])
       if(expertise || next.result)setOpen(false)
@@ -531,7 +526,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         {guard&&<small>{guard.label.slice(guard.label.indexOf(' · ')+3)}{outcome&&!guard.pending?' · '+outcome.value+' FDoS':''}</small>}
       </div>
     })}
-    {waiting?(<div role="status" className="reaction-hold">Awaiting Reaction</div>):selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:waitingForTurn?<p>Delayed Skill · Waiting for the declared turn.</p>:delayInfo?<div className="target-step"><b>Delayed Skill</b><small>{delayInfo.when}</small>
+    {waiting?(<div role="status" className="reaction-hold">Awaiting Reaction</div>):selectedUse&&!pending?<p role="status">This use is no longer pending.</p>:waitingForTurn?<p>Delayed Skill · Waiting for the declared turn.</p>:delayInfo?<div className="target-step"><b>Delayed Skill</b>{delayInfo.when!=='Indefinitely' && <small>{delayInfo.when}</small>}
       {impossible?<><small>No eligible targets.</small>{button('Record Failure',release,true)}</>:<>
       {compulsionField}
       {!expertise&&delayInfo.deferred&&range!=='self'&&<TargetPicker role={role} trigger={trigger} oppose={skill.tags.some(t=>t.category==='Opposition')} table={!tracked} caption={skill.name} rows={candidates} rules={rules} busy={busy}
@@ -601,7 +596,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       </details>
       <div className="roll-pair roll-total">Adjusted Skill Total <strong>{awaitingDamage||total===null?'—':adjusted.total}</strong></div>
       <div className={removal?'removal-targets':'skill-use-inline'}>
-      {flexible && !mandatory && <label>Resolve<select value={delay?'later':'now'} onChange={e=>setDelay(e.target.value==='later')}><option value="now">Immediately</option><option value="later">Delay Indefinitely</option></select></label>}
+      {flexible && !mandatory && <label>Resolve<select value={delay?'later':'now'} onChange={e=>setDelay(e.target.value==='later')}><option value="now">Immediately</option><option value="later">Delay</option></select></label>}
       {delayed && <>
         {mandatory&&<small>{mandatory}</small>}
         {!expertise&&<label>Targets &amp; Selections<select value={later?'later':'now'} onChange={e=>{replaceTarget(false);setLater(e.target.value==='later')}}><option value="now">On Use</option><option value="later">On Resolution</option></select></label>}
@@ -629,7 +624,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       {askGM?<strong>Awaiting GM Choice</strong>:resultRoll.crit&&<label>{resultRoll.tag} · {gm?'GM':'Player'}<select aria-label="Critical Outcome" value={choice} onChange={e=>chooseCritical(e.target.value)}><option value="">{gm?'Awaiting GM Choice':'Choose an Outcome…'}</option>{options.map(o=><option key={o}>{o}</option>)}</select></label>}</>
       {restriction&&<p className="sheet-note" role="status">{restriction}</p>}
       <div className="removal-cost">
-      {!tableTask&&<>
+      {inCombat&&<>
       <h4>Cost</h4>
       {methods.length>1&&payment!=='critical'&&review!=='deployment'?
         <label>Payment<select value={payment} onChange={e=>setPayment(e.target.value)}>
@@ -642,8 +637,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       {plan.ownShare!==null&&plan.split&&plan.split.min!==plan.split.max&&payment==='ap'&&
         <label>AP from {owner?.name}<input type="number" min={plan.split.min} max={plan.split.max} value={plan.ownShare} onChange={e=>setPool('split/'+e.target.value)}/></label>}
       </>}
-      {(!tableTask || !!plan.boons.length || !!plan.counters.length || !!plan.damage) &&
-      <dl className="skill-use-terms">{!tableTask&&<div><dt>Action Points</dt><dd>{payment === 'critical' ? 'No Effort · 0 AP' : plan.ownShare === null ? plan.ap + ' → ' + (plan.points <= plan.ap ? Math.max(0,plan.ap-plan.points-(choice==='Overextended Effort'?1:0)) : 'Insufficient') : plan.ownShare + ' from ' + owner?.name + ' · ' + (plan.points - plan.ownShare) + ' from ' + character.name}</dd></div>}
+      {(inCombat || !!plan.boons.length || !!plan.counters.length || !!plan.damage) &&
+      <dl className="skill-use-terms">{inCombat&&<div><dt>Action Points</dt><dd>{payment === 'critical' ? 'No Effort · 0 AP' : plan.ownShare === null ? plan.ap + ' → ' + (plan.points <= plan.ap ? Math.max(0,plan.ap-plan.points-(choice==='Overextended Effort'?1:0)) : 'Insufficient') : plan.ownShare + ' from ' + owner?.name + ' · ' + (plan.points - plan.ownShare) + ' from ' + character.name}</dd></div>}
         {plan.boons.map(b => <div key={b.name}><dt>{b.name || 'Choose a Boon'}</dt><dd>{b.magnitude} → {b.cost > b.magnitude ? 'Insufficient' : b.after}</dd></div>)}
         {plan.counters.map(c => <div key={c.label}><dt>{c.label}</dt><dd>{c.count} → {Math.max(0, c.count - 1)}</dd></div>)}
         {!!plan.damage && <div><dt>Damage Value</dt><dd>{state.damage} → {state.damage + plan.damage}</dd></div>}</dl>}

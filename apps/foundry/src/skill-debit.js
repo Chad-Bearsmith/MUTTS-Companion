@@ -1,3 +1,4 @@
+import {canHoldAP} from './combat-phases.js'
 // SRD 42 · Paying Skill Costs. Build one batch for the roll and all pools.
 // Reserve payment with the die. Keep the funding component separate so a
 // Critical can waive it without rolling back Damage, Charges or Boon costs.
@@ -171,7 +172,7 @@ export function settleDebit(user,roll,id,choice){
       const tracker=target.trackers.find(t=>t.id===paid.counter)
       if(tracker)tracker.count=Math.min(tracker.resetTo??Number.MAX_SAFE_INTEGER,tracker.count+1)
     }
-    if(live.ap!=null && !live.defeated && amount){
+    if(live.ap!=null && !live.defeated && amount && canHoldAP(doc)){
       target.ap=Math.max(0,live.ap+amount)
       if(!Number.isSafeInteger(target.ap))throw new Error('Action Points out of range.')
       if(amount<0 && live.ap>0)details.push('Overextended Effort −1 AP')

@@ -1,7 +1,7 @@
 import { deleteField } from './field-deletion.js'
 import {settleDebit} from './skill-debit.js'
 // Basics & Dice Rules → Criticals. Specific roll tables provide their own consequences.
-import {gmChoosesCritical} from './roll-status.js'
+import {gmChoosesCritical,rollExpired} from './roll-status.js'
 import {affectedCharacters} from './group-check.js'
 import {commitReceipt} from './card-receipt.js'
 import {documentUpdate} from './cleanup.js'
@@ -104,6 +104,7 @@ export async function commitCritical(message,roll,choice,allowed,selected){
   const group=message.author?.isGM && message.getFlag('mutts','groupRoll')
   function check(){
     const live=message.getFlag('mutts','rollCard')
+    if(rollExpired(live??roll))throw new Error('This roll has expired.')
     if(live && gmChoosesCritical(live) && !globalThis.game.user.isGM)throw new Error('Awaiting GM Choice.')
     if(!allowed() || live?.criticalChoice || live?.pendingCritical!==roll.pendingCritical ||
       (live?.pendingCritical && live.pendingCritical!==choice))throw new Error('Review the latest Critical choice.')

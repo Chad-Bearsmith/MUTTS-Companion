@@ -157,7 +157,8 @@ export function subscribeRoom(id: string, listener: Subscription) {
 }
 
 export function fetchReturns(room:string){
-  return request<import('../storage/combat-return').CombatReturn[]>('/'+room+'?returns=1',false)
+  type Delivery=import('../storage/combat-return').CombatReturn|import('../storage/combat-return').DepartureCleanup
+  return request<Delivery[]|{records:Delivery[];waiting:boolean}>('/'+room+'?returns=1&state=1',false)
 }
 export function confirmReturn(room:string,actor:string){
   return request('/'+room+'?returns=1&ack='+encodeURIComponent(actor),true)

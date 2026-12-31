@@ -226,7 +226,11 @@ test('Autonomous N · deploy offline, move, recall and redeploy without refillin
   await button('Summon').click()
   await button('Prism, ally, Zone 2').click()
   await button('Destination 3').click()
-  await expect(page.getByRole('dialog')).toContainText('1 → 0')
+  // Edition 53 · unsummoning lost the remaining Autonomous AP. The
+  // Independent may now spend the owner's AP, with no second grant this turn.
+  await expect(page.getByRole('dialog')).toContainText('3 → 2')
+  await button('Move').click()
+  await expect(page.getByRole('article',{name:'Mara',exact:true}).getByLabel('Action Points',{exact:true})).toHaveValue('2')
 })
 
 test('Detached Summons · choose Move or Redeploy on a phone and preview paid Stationary redeployment',async ({page})=>{

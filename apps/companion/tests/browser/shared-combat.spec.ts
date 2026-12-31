@@ -116,8 +116,8 @@ test('two seats run initiative and resolve a paid Skill on one numbered enemy', 
   await expect(foe(gm).getByText('Defeat Threshold', {exact:false})).toBeVisible()
   await expect(foe(gm).getByText('Action Point Threshold', {exact:false})).toBeVisible()
   await expect(foe(player).getByRole('spinbutton',{name:'Action Points',exact:true})).toBeDisabled()
-  await foe(gm).getByRole('button',{name:'Increase Action Points',exact:true}).click()
-  await expect(foe(player).getByRole('spinbutton',{name:'Action Points',exact:true})).toHaveValue('1')
+  await expect(foe(gm).getByRole('button',{name:'Increase Action Points',exact:true})).toBeDisabled()
+  await expect(foe(player).getByRole('spinbutton',{name:'Action Points',exact:true})).toHaveValue('0')
   await foe(gm).getByRole('button',{name:'Increase Damage Value',exact:true}).click()
   await expect(foe(player).getByRole('spinbutton',{name:'Damage Value',exact:true})).toHaveValue('1')
   await expect.poll(() => frames.some(frame => 'ready' in JSON.parse(frame))).toBe(true)
@@ -463,9 +463,8 @@ test('the host adds multiple distinct Characters while joined players keep their
     await expect(host.locator('.shared-row')).toHaveCount(3)
     await expect(button(host,'Add Characters')).toBeDisabled()
     const ap=(p:Page)=>p.getByRole('article',{name:'Zed',exact:true}).getByLabel('Action Points',{exact:true})
-    await ap(host).fill('9')
-    await ap(host).blur()
-    await expect(ap(player)).toHaveValue('9')
+    await expect(ap(host)).toBeDisabled()
+    await expect(ap(player)).toHaveValue('0')
     await button(host,'Start Combat').click()
     await host.getByRole('combobox',{name:'Entry',exact:true}).selectOption('manual')
     await expect(button(host,'Confirm & Start Combat')).toBeDisabled()
@@ -508,7 +507,7 @@ test('the host adds multiple distinct Characters while joined players keep their
   }
 })
 
-test('hosted Activated Boons charge once and reset only on deployment',async ({request})=>{
+test('hosted Activated Boons cannot spend AP while staging and still activate on Deployment',async ({request})=>{
   const api = process.env.MUTTS_SHARED_TEST_API
   test.skip(!api, 'Requires the combat service address.')
   const {example} = await import('../activation-fixture')
@@ -526,17 +525,15 @@ test('hosted Activated Boons charge once and reset only on deployment',async ({r
     const id = actor.id
     const choice = {skill:sheet.sheet.skills[1].id,pool:'parent',selected:sheet.play.root.effects.slice(2).map(e=>e.id)}
     const enabled = await write(2,{type:'activation',id,revision:actor.revision,choice})
-    expect(enabled.ok()).toBe(true)
-    const [paid] = (await enabled.json()).actors
-    expect(paid.play.root.ap).toBe(1)
-    expect(paid.play.root.effects.map((e:{active:boolean})=>e.active)).toEqual([false,false,true,true])
+    expect(enabled.ok()).toBe(false)
+    expect(actor.play.root.ap).toBe(0)
     const declaration = {pool:'parent',selected:[sheet.play.root.effects[0].id]}
-    expect((await write(3,{type:'position',position:2,id})).ok()).toBe(false)
-    const start=await request.post(endpoint,{headers:gm,data:{revision:3,command:{type:'order',mode:'start',
-      entries:[{id,revision:paid.revision,initiative:10,tie:0,surprise:false}]}}})
+    expect((await write(2,{type:'position',position:2,id})).ok()).toBe(false)
+    const start=await request.post(endpoint,{headers:gm,data:{revision:2,command:{type:'order',mode:'start',
+      entries:[{id,revision:actor.revision,initiative:10,tie:0,surprise:false}]}}})
     expect(start.ok()).toBe(true)
     const [current]=(await start.json()).actors
-    expect((await write(4,{type:'turn-task',action:'deploy',round:1,id,revision:current.revision,
+    expect((await write(3,{type:'turn-task',action:'deploy',round:1,id,revision:current.revision,
       placement:{zone:2,children:{}},choice:declaration})).ok()).toBe(true)
     const [view] = (await (await request.get(endpoint,{headers:gm})).json()).actors
     expect(view.play.root.ap).toBe(0)

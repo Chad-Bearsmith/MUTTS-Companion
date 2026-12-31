@@ -1,10 +1,10 @@
+import {canHoldAP} from './combat-phases.js'
 import { bindPlacementButtons } from './independent-token.js'
 import { zonePortraitUpdate } from './import-art.js'
 import { sizeWealth } from './wealth-input.js'
 import { emptyIndependentBuild } from '@mutts/core/domain/sheet'
 import { isCharacterArt } from '@mutts/core/domain/sheet-validation'
 import { button, el, field, sheetDialog, showDialog } from './controls.js'
-import { deploying } from './combat-phases.js'
 import { applyResource } from './play.js'
 import { cleanupDialog } from './cleanup.js'
 
@@ -73,9 +73,9 @@ export function bindPlaySheet(app,root){
   // normal sheet render so the rail, parent AP and retained drafts agree.
   const rail=root.querySelector('.rail')
   if(rail){
-    let pending=deploying(doc)
+    let pending=!canHoldAP(doc)
     rail.addEventListener('refreshSkill',()=>{
-      const next=deploying(doc)
+      const next=!canHoldAP(doc)
       if(next===pending)return
       pending=next
       void app.render()
