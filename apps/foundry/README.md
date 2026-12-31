@@ -1,5 +1,13 @@
 # MUTTS for Foundry VTT
 
+## Combat controls and GM review in 0.15.271
+
+If an unlinked interposer's token disappears before you record Opposition, use **Ask GM to Review** on the Reaction. The GM can record the original Opposition without a second roll or payment. The protected recipient stays protected on a successful [Interpose].
+
+Fresh arrivals start with 0 AP in every round. Open sheets and Deployment prompts follow changes to the tracker. After returning to a missed placement, Next Turn checks for any remaining placements and free uses. Unsummoned Independents regain access to Untrained rolls when deployed.
+
+Group and Assisting rolls keep eligible choices when someone else enters combat. Request Participation updates as players join, disconnect or become ineligible.
+
 ## Combat entry and re-entry in 0.15.270
 
 Joining during the Deployment Round clears starting AP for the Character and their Independents. If Initiative puts a new combatant ahead of the current turn, the tracker returns to them for Deployment before the next round. Untrained Skill Rolls become available after Deployment.

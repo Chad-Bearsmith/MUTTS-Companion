@@ -434,7 +434,7 @@ export async function reconcileEntry(member){
     member.token?.flags?.mutts?.independentItem)return
   const prior=placementOf(member)
   if(!prior){
-    if(combat.round===1)await resetDeploymentPools([actor])
+    if(combat.round===1 || needsDeployment(member))await resetDeploymentPools([actor])
     return
   }
   const scene=member.token?.parent ?? combat.scene
@@ -454,10 +454,30 @@ export async function reconcileEntry(member){
     {action:'update',documentName:'Token',parent:scene,updates,muttsRelocate:true,animate:false}])
 }
 
+function poolsCleared(member) {
+  return entities(member.actor).every(doc=>!storedState(doc,JSON.parse(doc.system.portable))?.ap)
+}
+
+// The GM may reconnect after the creation hook, including when opening
+// an encounter saved with a pending placement on an earlier system version.
+export async function resetPendingEntries() {
+  const {game}=globalThis
+  if(!game.user.isActiveGM)return
+  const roots=[]
+  for(const combat of game.combats){
+    if(!combat.started || combat.active===false)continue
+    for(const member of combat.combatants){
+      if(member.flags?.mutts?.lateDeployment && !placementOf(member) &&
+        !member.token?.flags?.mutts?.independentItem && member.actor?.system?.portable &&
+        member.actor.type!=='environment')roots.push(member.actor)
+    }
+  }
+  await resetDeploymentPools(roots)
+}
+
 export function deploymentReady(combat, member) {
   return !!member?.actor && combat.combatant===member && combat.round===1 &&
-    combat.getFlag('mutts','deploymentReady')===member.id &&
-    entities(member.actor).every(doc=>!storedState(doc,JSON.parse(doc.system.portable))?.ap)
+    combat.getFlag('mutts','deploymentReady')===member.id && poolsCleared(member)
 }
 
 export function registerTurns(){
@@ -468,10 +488,10 @@ export function registerTurns(){
     if(frame)return
     frame=globalThis.requestAnimationFrame(()=>{
       frame=0
-      for(const card of document.querySelectorAll('[data-effect-review],[data-delay-review],[data-turn-review],[data-payment-review],[data-stamina-award]'))card.dispatchEvent(new globalThis.Event('mutts-turn-refresh'))
+      for(const card of document.querySelectorAll('[data-effect-review],[data-delay-review],[data-turn-review],[data-payment-review],[data-stamina-award],[data-deployment-prompt]'))card.dispatchEvent(new globalThis.Event('mutts-turn-refresh'))
     })
   }
-  for(const event of ['updateActor','updateItem','createActiveEffect','deleteActiveEffect','updateActiveEffect','updateCombatant','deleteCombatant','createCombatant','updateCombat','deleteCombat','createChatMessage'])Hooks.on(event,refresh)
+  for(const event of ['updateActor','updateItem','createActiveEffect','deleteActiveEffect','updateActiveEffect','updateCombatant','deleteCombatant','createCombatant','updateCombat','deleteCombat','canvasReady','createChatMessage'])Hooks.on(event,refresh)
   for(const event of ['updateChatMessage','deleteChatMessage'])Hooks.on(event,message=>{
     if(message.getFlag('mutts','rollCard')?.delay)return refresh()
     for(const card of document.querySelectorAll('[data-delay-parent]'))
@@ -531,14 +551,26 @@ export function registerTurns(){
       member.updateSource({'flags.mutts.lateDeployment':true})
   })
   function late(member){
-    return member?.parent===currentEncounter() && member.parent.round>1 &&
+    return !!member?.parent && member.parent===currentEncounter() && member.parent.round>1 && member.parent.combatants.get(member.id)===member &&
       member.actor?.system?.portable && !member.token?.flags?.mutts?.independentItem && needsDeployment(member)
   }
+  // A Player can see the new combatant before the GM's AP reset arrives.
+  // Wait for the actual balances before capturing the declaration snapshot.
+  const waitingForReset=new Set()
   function offerLate(member){
-    if(late(member) && member.actor.isOwner && assignee(member.actor)?.id===game.user.id &&
-        !document.querySelector('dialog.boon-prompt[open]'))
+    waitingForReset.delete(member)
+    if(!late(member) || !member.actor.isOwner || assignee(member.actor)?.id!==game.user.id)return
+    if(!poolsCleared(member)){
+      waitingForReset.add(member)
+      return
+    }
+    if(!document.querySelector('dialog.boon-prompt[open]'))
       activationPrompt(member.actor,undefined,undefined,member)
   }
+  for(const event of ['updateActor','updateItem','updateActorDelta','updateToken','deleteCombatant','deleteCombat'])
+    Hooks.on(event,()=>{for(const member of [...waitingForReset])offerLate(member)})
+  Hooks.on('ready',resetPendingEntries)
+  Hooks.on('userConnected',user=>{if(user.isGM)return resetPendingEntries()})
   Hooks.on('createCombatant',async member=>{
     if(game.user.isActiveGM)await reconcileEntry(member)
     offerLate(member)
@@ -586,7 +618,11 @@ export function registerTurns(){
     header.querySelectorAll('[data-late-deployment]').forEach(b=>b.remove())
     for(const member of combat.combatants){
       if(!member.actor?.isOwner || !late(member))continue
-      const control=button('Deployment · '+member.name,()=>{if(late(member))activationPrompt(member.actor,undefined,undefined,member)})
+      const control=button('Deployment · '+member.name,()=>{
+        if(!late(member))return
+        if(!poolsCleared(member))throw new Error('Wait for the GM to finish resetting Action Points.')
+        activationPrompt(member.actor,undefined,undefined,member)
+      })
       control.dataset.lateDeployment=member.id
       header.append(control)
     }

@@ -30,7 +30,13 @@ export function activationPrompt(doc,skill,toggle,member){
   const groups=activationGroups(sheet,play,owner)
   const round=member?.parent.round
   const expected=JSON.stringify([sheet,state,play.root.ap,play.root.defeated])
-  return activationDialog({name:doc.name,groups,play,owner,skill,toggle,createDialog:sheetDialog,
+  const validPlacement=()=>{
+    const combat=member.parent
+    return doc.isOwner && combat===currentEncounter() && combat.round===round &&
+      combat.combatants.get(member.id)===member && member.actor===doc &&
+      (round===1 ? combat.combatant===member : needsDeployment(member)) && !placementOf(member)
+  }
+  const dialog=activationDialog({name:doc.name,groups,play,owner,skill,toggle,createDialog:sheetDialog,
     round,plan:member&&deploymentFor(member,record),
     submit:async(choice,receipt,placement)=>{
       if(removed(doc))throw new Error('Summon this Independent first.')
@@ -46,10 +52,7 @@ export function activationPrompt(doc,skill,toggle,member){
       const target=storedState(doc,stored)
       const changes={}
       if(member){
-        const combat=member.parent
-        if(combat!==currentEncounter() || combat.round!==round || combat.combatants.get(member.id)!==member ||
-          (round===1 ? combat.combatant!==member : !needsDeployment(member)) || placementOf(member))
-          throw new Error('Deployment has changed.')
+        if(!validPlacement())throw new Error('Deployment has changed.')
         const plan=deploymentFor(member,live.record)
         const children=checkPlacement(plan,placement)
         changes['flags.mutts.placements.'+member.parent.id]={zone:placement.zone,children}
@@ -100,6 +103,13 @@ export function activationPrompt(doc,skill,toggle,member){
       await globalThis.foundry.documents.modifyBatch(operations)
       await enforceThreshold(doc)
     }})
+  if(member){
+    dialog.dataset.deploymentPrompt=member.id
+    dialog.addEventListener('mutts-turn-refresh',()=>{
+      if(!validPlacement())dialog.close()
+    })
+  }
+  return dialog
 }
 
 export function bindActivation(root,doc,available=root.querySelector('[data-activate]')){

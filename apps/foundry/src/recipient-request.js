@@ -59,6 +59,26 @@ export async function requestResolution(message, row, intent) {
   return true
 }
 
+// Deleting an unlinked token also deletes its synthetic Actor and payment
+// receipt. The surviving world Actor can authorize a request for GM review
+// only. Never use a different token or its receipts to apply the effect.
+async function missingInterposer(message, roll, scene) {
+  const { game } = globalThis
+  const id = message.speaker?.actor
+  const uuid = roll.interposeToken
+  const parent = game.messages.get(roll.triggerMessage)
+  if (!id || !parent || roll.fn !== 'Reaction' ||
+      !roll.eventTags?.includes('x:interpose') ||
+      !roll.eventTags.some(tag => tag === 'defend' || tag === 'oppose') ||
+      !uuid?.startsWith('Scene.' + scene.id + '.Token.') ||
+      roll.roller !== uuid + '.Actor.' + id ||
+      roll.interpose !== await selectionId(parent, uuid)) return
+  const actor = game.actors.get(id)
+  if (!actor) return
+  return () => game.actors.get(id) === actor && game.messages.get(parent.id) === parent &&
+    !globalThis.fromUuidSync(uuid) && actor.testUserPermission(message.author, 'OWNER')
+}
+
 // Resolve only the requesting author's existing selection. Recheck both
 // permissions and live identities when the receipt is committed.
 export async function resolutionContext(data, user) {
@@ -70,7 +90,9 @@ export async function resolutionContext(data, user) {
   const invalid = () => {
     throw new Error('This resolution is unavailable.')
   }
-  if (!roll || !source || token?.documentName !== 'Token' || targetsSelf(roll)) invalid()
+  if (!roll || token?.documentName !== 'Token' || targetsSelf(roll)) invalid()
+  const reviewOnly = !source && await missingInterposer(message, roll, token.parent)
+  if (!source && !reviewOnly) invalid()
   const key = await selectionId(message, token.uuid)
   const original = JSON.stringify(roll)
   const recipient = () =>
@@ -89,8 +111,8 @@ export async function resolutionContext(data, user) {
       !message.visible ||
       !message.isContentVisible ||
       globalThis.fromUuidSync(roll.roller) !== source ||
-      !source.testUserPermission(user, 'OWNER') ||
-      (source.actor && !source.actor.testUserPermission(user, 'OWNER')) ||
+      (reviewOnly ? !reviewOnly() : !source.testUserPermission(user, 'OWNER')) ||
+      (source?.actor && !source.actor.testUserPermission(user, 'OWNER')) ||
       token.hidden ||
       user.viewedScene !== token.parent.id ||
       token.parent.tokens.get(token.id) !== token ||
@@ -131,7 +153,7 @@ export function registerRecipientRequests(scope, open) {
         const { intent } = data
         // Old clients, unresolved private bindings and ambiguous declarations
         // still need someone with access to the original document.
-        if (!intent || context.token.parent.id !== globalThis.canvas?.scene?.id) return adjudicate(context)
+        if (!context.source || !intent || context.token.parent.id !== globalThis.canvas?.scene?.id) return adjudicate(context)
         const result = await delegateEffect(context, intent, scope, open)
         return result === 'review' ? adjudicate(context) : result
       })

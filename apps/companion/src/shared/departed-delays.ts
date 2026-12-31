@@ -225,12 +225,20 @@ export function handOffDelays(
 ) {
   const next = room.actors.find((a) => a.id === room.turn) ?? room.actors[0]
   if (!next) return
-  const queue = [...(previous?.review?.former ?? []), ...added]
-  if (!queue.length) return
-  if (previous && previous !== next && previous.review?.former) {
-    previous.review = { ...previous.review, former: undefined }
-    previous.revision++
+  // During an Initiative gap the queue may be on any surviving roster row.
+  // Include a departing holder even after it has been removed from the roster.
+  const holders = new Set(room.actors)
+  if (previous) holders.add(previous)
+  const queue = [...added]
+  for (const holder of holders) {
+    if (!holder.review?.former?.length) continue
+    queue.push(...holder.review.former)
+    if (holder !== next) {
+      holder.review = { ...holder.review, former: undefined }
+      holder.revision++
+    }
   }
+  if (!queue.length) return
   const former = queue.map((item) => {
     let { counted, left } = item
     // At rollover cross the end of the previous round, then the slots

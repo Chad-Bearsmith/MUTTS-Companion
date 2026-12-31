@@ -3,7 +3,7 @@ import { conditionPin } from '@mutts/core/library/official-rules'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { selectionId } from '../src/card-history.js'
-import { registerRecipientRequests } from '../src/recipient-request.js'
+import { registerRecipientRequests, resolutionContext } from '../src/recipient-request.js'
 import { rollBasis } from '../src/roll-basis.js'
 import { effectResult, movementResult } from '../src/effect-result.js'
 
@@ -235,4 +235,31 @@ test('Private history distinguishes failure without copying recipient or modifie
   )
   assert.ok(rows.every((h) => !h.info.details && !h.info.name && !h.info.review))
   assert.equal(f.flags.history.a.label, undefined)
+})
+
+// Reaction Skills · an absent unlinked interposer has no payment document.
+// Only request review of the existing selection from its original author.
+test('A deleted synthetic interposer can request GM review without substituting the base Actor', async()=>{
+  const f=await fixture({action:'degrees',tagName:'Oppose'})
+  const parent={id:'parent'}
+  f.game.messages.set(parent.id,parent)
+  f.game.actors=new Map([['pc',f.owner]])
+  f.message.speaker={scene:'scene',actor:'pc'}
+  const uuid='Scene.scene.Token.guard'
+  Object.assign(f.roll,{fn:'Reaction',roller:uuid+'.Actor.pc',interposeToken:uuid,
+    eventTags:['oppose','x:interpose'],triggerMessage:parent.id,interpose:await selectionId(parent,uuid)})
+  const context=()=>resolutionContext({message:f.message.id,token:f.token.uuid},f.user)
+  const review=await context()
+  assert.equal(review.source,undefined)
+  review.assertCurrent()
+  f.game.actors.delete('pc')
+  assert.throws(review.assertCurrent)
+  f.game.actors.set('pc',f.owner)
+  f.owner.testUserPermission=()=>false
+  await assert.rejects(context)
+  f.owner.testUserPermission=()=>true
+  f.roll.interpose='different'
+  await assert.rejects(context)
+  assert.equal(await f.send(),'stale')
+  assert.deepEqual(f.applications,[])
 })

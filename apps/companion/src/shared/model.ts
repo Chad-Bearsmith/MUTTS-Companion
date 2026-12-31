@@ -298,12 +298,17 @@ export function confirmOrder(room: Order, { mode, entries }: OrderCommand) {
     })
     delete actor.pendingInitiative
   }
-  if (mode === 'start') {room.turn = eligible(room)[0]?.id ?? null;begin(room)}
+  if (mode === 'start') {
+    room.turn = eligible(room)[0]?.id ?? null
+    // Restore the queue to the incoming turn. Count its crossed slots only
+    // after the returning targets have completed placement.
+    handOffDelays(room, undefined, room.round, undefined)
+    begin(room)
+  }
 }
 
 export function removeTurn(room: Order, id: string) {
   const removed=room.actors.find(a=>a.id===id)
-  const previous=room.actors.find(a=>a.id===room.turn)
   const round=room.round
   const saved=removed ? formerDelays(room, removed, stamina(removed)) : []
   if(removed){
@@ -325,7 +330,11 @@ export function removeTurn(room: Order, id: string) {
   if (current) room.turn = successor(room)
   room.actors = room.actors.filter((actor) => actor.id !== id)
   if (current && !room.turn && room.actors.length) {
-    if(room.round===1 && outstanding(room)){
+    if (room.round === 1 && room.actors.some(a=>a.pendingInitiative && !a.play?.root.recoveryLocked)) {
+      // Keep a placed combatant as the anchor for Set Initiative if possible.
+      // Otherwise the tracker resumes in Round 1 when Initiative is confirmed.
+      room.turn = eligible(room)[0]?.id ?? null
+    } else if(room.round===1 && outstanding(room)){
       const anchor=room.actors.find(a=>skillsFor(a).some(s=>s.available||s.pending.length))!
       room.turn=anchor.id
       anchor.review={...anchor.review,children:anchor.review?.children??{},closing:true}
@@ -341,8 +350,9 @@ export function removeTurn(room: Order, id: string) {
     holder.review={...holder.review,formerEvents:[...holder.review?.formerEvents??[],...events]}
     holder.revision++
   }
-  if(current || saved.length) handOffDelays(room,previous,round,active && slot(active),saved)
-  if(current)begin(room)
+  if (current || saved.length || removed?.review?.former?.length)
+    handOffDelays(room,removed,round,active && !arrivalFor(room) ? slot(active) : undefined,saved)
+  if (current || active?.review?.former?.length) begin(room)
 }
 
 export function applyCommand(room: Room, key: string, cmd: Command) {

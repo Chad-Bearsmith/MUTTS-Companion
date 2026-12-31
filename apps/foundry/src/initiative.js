@@ -1,7 +1,7 @@
 import { deleteField } from './field-deletion.js'
 import {reviewAdvance} from './turn-boundary.js'
 import { startPending,rememberDefeatedParticipants } from './turns.js'
-import { advanceDeploymentRound } from './deployment.js'
+import { advanceDeploymentRound, resumedPlacement } from './deployment.js'
 import {startWithSchedule} from './combat-phases.js'
 import { fortuneReview } from './fortune.js'
 import { initiativeScore } from './dice.ts'
@@ -127,7 +127,7 @@ export function registerInitiative() {
     startCombat(){return startWithSchedule(this,()=>super.startCombat())}
 
     nextTurn(...args){
-      return reviewAdvance(this,()=>super.nextTurn(...args),startPending)
+      return reviewAdvance(this,()=>resumedPlacement(this)?this.nextRound():super.nextTurn(...args),startPending)
     }
 
     async nextRound({finishDeployment = false} = {}) {

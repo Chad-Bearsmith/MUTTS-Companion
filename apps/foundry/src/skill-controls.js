@@ -102,7 +102,7 @@ async function offer(roller,card,start,returning=false){
 export function registerSkillControls(){
   const refresh=message=>{
     const roll=message?.flags?.mutts?.rollCard
-    if(!roll)for(const button of document.querySelectorAll('.mutts-desk [data-assist],.mutts-desk [data-untrained]'))
+    if(!roll)for(const button of document.querySelectorAll('.mutts-desk [data-assist],.mutts-desk [data-untrained],.mutts-desk .rail'))
       button.dispatchEvent(new globalThis.Event('refreshSkill'))
     for(const node of document.querySelectorAll('.mutts-desk [data-skill-action]')){
       if(!roll || (node.dataset.roller===roll.roller && node.dataset.skillAction===roll.skillId))
@@ -111,7 +111,10 @@ export function registerSkillControls(){
   }
   for(const hook of ['createChatMessage','updateChatMessage','deleteChatMessage'])
     globalThis.Hooks.on(hook,message=>{if(message.flags?.mutts?.rollCard)refresh(message)})
-  for(const hook of ['updateCombat','deleteCombat','createCombatant','deleteCombatant'])globalThis.Hooks.on(hook,()=>refresh())
+  for(const hook of ['updateCombat','deleteCombat','createCombatant','updateCombatant','deleteCombatant','canvasReady'])globalThis.Hooks.on(hook,()=>refresh())
+  globalThis.Hooks.on('updateActor',(_actor,changes)=>{
+    if(changes.flags?.mutts?.placements)refresh()
+  })
 }
 
 export function bindSkills(root,roller,cards,editable,scope){
@@ -124,7 +127,8 @@ export function bindSkills(root,roller,cards,editable,scope){
     const title=node.title
     function refresh(){
       const reason=defeatIssue(scope,undefined,node.dataset.roll==='stamina') ||
-        ('untrained' in node.dataset && deploying(roller) && 'Complete Deployment on the Combat Tracker first.')
+        ('untrained' in node.dataset && (deploying(roller) ? 'Complete Deployment on the Combat Tracker first.' :
+          removed(roller) && 'Deploy this Independent before rolling.'))
       node.disabled=!!reason
       node.title=reason||title
     }

@@ -486,3 +486,12 @@ The owner approved the following behavior for Companion v.235 and Foundry 0.15.2
 - On rejoining the same Foundry encounter, restore an Unsummoned Independent's hidden state even if Place Token made it visible outside combat. Preserve GM visibility choices and avoid repeat costs.
 - Refresh Group and Assisting roll controls on open cards and prompts as combat membership changes.
 - Disable Untrained Skill Rolls during Foundry's Deployment Round, including rolls opened before combat. Restore availability once Deployment ends or the Character leaves combat.
+
+## Turn order and open combat controls in Companion v.237 and Foundry 0.15.271
+
+- A departed caster's delays belong to the encounter. Transfer the entire queue if its temporary holder leaves, including while nobody has the turn. After Initiative resumes and arrivals deploy, handle any crossed former positions once, before the first turn starts. Preserve declared recipients and selections.
+- Keep Round 1 open when a participant leaves while another still needs Initiative. Review free Deployment uses before any granted Surprise turns.
+- If an unlinked interposer's synthetic Actor and payment receipt disappear, the original author can ask the GM to review the existing Reaction. Verify the parent selection and ownership of the surviving base Actor. Never apply automatically from the base Actor's receipts.
+- Reset AP for fresh Foundry arrivals, including Independents, before the late Deployment prompt. Preserve same-encounter placements and earned AP. Refresh resource locks and Untrained controls on open sheets, and close expired placement prompts. An Unsummoned Independent needs to deploy before making an Untrained roll in combat.
+- Keep eligible Group and Assisting contributions selected. Require a new choice if the selected Character leaves the eligible list. Refresh participation requests while open, including disconnects, and disable sending an empty selection.
+- After returning to a missed placement, Next Turn goes through the GM's end-of-Deployment review again. Check for any further missing placements, hidden participants and free uses before advancing.

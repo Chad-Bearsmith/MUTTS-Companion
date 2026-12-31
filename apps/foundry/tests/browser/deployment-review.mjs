@@ -71,3 +71,38 @@ test('Deployment · a Skill visible only to the GM still holds the player’s fi
   await gm.waitForFunction(()=>globalThis.encounter.combat.round===2)
   assert.deepEqual(await gm.evaluate(()=>globalThis.encounter.updates),[{round:2,turn:0,'flags.mutts.deploymentReview':'complete'}])
 })
+
+// A Deployment is a declaration on a particular combatant, never a reusable
+// form for another participant or another combat.
+test('Deployment closes on removal or placement while a valid late prompt stays open',async t=>{
+  const {newActor}=await import('../../src/exchange.ts')
+  const bundle=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+    entry:fileURLToPath(new URL('../../src/activation.js',import.meta.url)),name:'activation',formats:['iife']}}})
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  await page.addScriptTag({content:bundle[0].output[0].code})
+  const result=await page.evaluate(data=>{
+    let placement
+    const actor={...data,documentName:'Actor',isOwner:true,uuid:'Actor.scout',getFlag:(_,key)=>key==='placements'?placement:undefined}
+    const combat={id:'test',round:2,started:true,combatants:[]}
+    const member={id:'late',parent:combat,actor,flags:{mutts:{lateDeployment:true}}}
+    combat.combatants.get=id=>combat.combatants.find(m=>m.id===id)
+    globalThis.game={actors:[actor],combat,settings:{get:()=>({colorScheme:{applications:'dark'}})}}
+    const states=[]
+    for(const removed of [true,false]){
+      combat.combatants.push(member)
+      const dialog=globalThis.activation.activationPrompt(actor,undefined,undefined,member)
+      const check=()=>{
+        dialog.dispatchEvent(new globalThis.Event('mutts-turn-refresh'))
+        states.push(dialog.open)
+      }
+      check()
+      if(removed)combat.combatants.pop()
+      else placement={test:{zone:1,children:{}}}
+      check()
+    }
+    return states
+  },newActor('character','Scout'))
+  assert.deepEqual(result,[true,false,true,false])
+})

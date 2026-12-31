@@ -209,7 +209,7 @@ async function resumePlacement(combat,step){
   await resetDeploymentPools([member.actor])
   if(!sameTurn(combat,step) || missingPlacement(combat)!==member)return true
   const turn=combat.turns.indexOf(member)
-  if(turn>=0)await combat.update({turn,'flags.mutts.deploymentReady':member.id,
+  if(turn>=0)await combat.update({turn,'flags.mutts.deploymentReady':member.id,'flags.mutts.resumedPlacement':member.id,
     ...(state(combat)==='open' && {'flags.mutts.deploymentReview':null})})
   return true
 }
@@ -231,9 +231,16 @@ async function reviewAsGM(combat,step) {
   return opening.get(combat.id)
 }
 
+// Only the GM marks a missed placement. Returning from it must still
+// run the GM check for other placements, hidden Skills and pending uses.
+export function resumedPlacement(combat) {
+  return inDeployment(combat) && !!combat.combatant &&
+    combat.getFlag('mutts','resumedPlacement')===combat.combatant.id && !!placementOf(combat.combatant)
+}
+
 function finalOwnedTurn(combat,user) {
   return combat.combatant?.actor?.testUserPermission(user,'OWNER') &&
-    combat.turns.slice(combat.turn+1).every(c=>combat.settings.skipDefeated && c.isDefeated)
+    (resumedPlacement(combat) || combat.turns.slice(combat.turn+1).every(c=>combat.settings.skipDefeated && c.isDefeated))
 }
 
 async function handleReviewRequest(step,{user}) {

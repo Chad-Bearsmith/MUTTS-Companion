@@ -22,7 +22,7 @@ export function restoreSheetState(root,state) {
     if (state.values.has(label) && input.closest('[data-effects],[data-chat]')) input.value = state.values.get(label)
     const focused=state.focus ? input.getAttribute(state.focus[0])===state.focus[1] && Boolean(input.closest('.identity'))===state.focus[2] : label && label===state.label
     if (focused && (!state.balance || state.balance.parent === input.hasAttribute('data-parent-ap')) && !input.closest('[hidden]')) {
-      if(state.balance && input.defaultValue===state.balance.original){
+      if(state.balance && !input.disabled && input.defaultValue===state.balance.original){
         input.value=state.balance.draft
         if(input.dataset.balance==='wealth')sizeWealth(input)
       }

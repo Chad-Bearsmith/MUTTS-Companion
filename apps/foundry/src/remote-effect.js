@@ -26,13 +26,14 @@ export function remoteEffect({ message, roll, recipient, index, draft, values, c
           ? 'Apply Removal'
           : 'Confirm'
   const legacy = !roll.sceneRevision
-  const apply = button(legacy ? 'Ask GM to Review' : label, () => (review ? review() : resolve()))
+  const needsReview = () => legacy || (roll.interposeToken && !globalThis.fromUuidSync(roll.roller))
+  const apply = button(needsReview() ? 'Ask GM to Review' : label, () => (review ? review() : resolve()))
   node.append(apply)
   let review, displayed, from
   const signature = () => JSON.stringify([values(), from, draft.destination, picks])
   function refresh() {
     const gm = globalThis.game.users.activeGM
-    apply.textContent = gm ? (legacy ? 'Ask GM to Review' : label) : 'Awaiting GM Connection'
+    apply.textContent = gm ? (needsReview() ? 'Ask GM to Review' : label) : 'Awaiting GM Connection'
     const { opposing, support } = values()
     const result = finalDegrees(
       roll.degrees * (roll.criticalChoice === 'double' ? 2 : 1),

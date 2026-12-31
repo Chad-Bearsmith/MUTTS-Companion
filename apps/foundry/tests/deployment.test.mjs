@@ -141,6 +141,7 @@ for(const player of [false,true])test('Missed late placement holds the round for
     combat.turn=changes.turn
     combat.combatant=combat.turns[changes.turn]
     flags.deploymentReady=changes['flags.mutts.deploymentReady']
+    flags.resumedPlacement=changes['flags.mutts.resumedPlacement']
   }
   await combat.nextRound()
   assert.equal(combat.round,1)
@@ -148,7 +149,9 @@ for(const player of [false,true])test('Missed late placement holds the round for
   assert.equal(flags.deploymentReady,late.id)
   assert.deepEqual(updates,[])
   late.actor.getFlag=(_,key)=>key==='placements'?{test:{zone:2,children:{}}}:undefined
-  game.user=gm
-  await combat.nextRound()
+  late.actor.testUserPermission=user=>user.isGM||user===game.users[1]
+  // A regular Next Turn now goes directly back through the GM's review.
+  await combat.nextTurn()
   assert.equal(combat.round,2)
+  assert.equal(updates.length,1)
 })

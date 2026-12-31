@@ -413,10 +413,11 @@ test('Deployment and Detached Summon use mapped Regions before applying the occu
 })
 
 // Combat Rules · Deployment Round and re-entry into a running encounter.
-test('Joining during Deployment clears every AP pool, including a late Independent',async t=>{
+for(const round of [1,2,4])test('Fresh arrival clears every AP pool in round '+round+', including a late Independent',async t=>{
   const {reconcileEntry}=await import('../src/turns.js')
   const {actor,child,combat,member,writes,pools}=deployed(t)
-  combat.round=1
+  combat.round=round
+  member.flags={mutts:{lateDeployment:true}}
   actor.getFlag=()=>undefined
   pools(6,4)
   const payload=JSON.parse(child.system.portable)
@@ -449,4 +450,22 @@ test('Returning with a restored unsummoned token re-hides it without costs or du
   await reconcileEntry(member)
   assert.equal(writes[1][0].updates[0].hidden,true)
   assert.equal(writes[1][0].updates[0]['flags.mutts.removed'],false)
+})
+
+test('A reconnecting GM clears a missed fresh arrival but preserves a returning placement',async t=>{
+  const {resetPendingEntries}=await import('../src/turns.js')
+  const {actor,member,writes,pools}=deployed(t)
+  member.flags={mutts:{lateDeployment:true}}
+  pools(6,4)
+  globalThis.game.user.isActiveGM=true
+  await resetPendingEntries()
+  assert.equal(writes.length,0)
+  actor.getFlag=()=>undefined
+  globalThis.game.user.isActiveGM=false
+  await resetPendingEntries()
+  assert.equal(writes.length,0)
+  globalThis.game.user.isActiveGM=true
+  await resetPendingEntries()
+  assert.equal(writes.length,1)
+  assert.equal(JSON.parse(writes[0][0].updates[0]['system.portable']).play.root.ap,0)
 })

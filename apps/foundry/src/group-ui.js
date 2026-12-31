@@ -5,20 +5,33 @@ import { characters, contributions, participate, registerParticipation, titleOf 
 import { canManage, canRoll, groupCheck } from './group-check.js'
 import { openCardPrompt } from './card-prompt.js'
 
-function skillPicker(parent,actors,row) {
-  const actor=actors.length>1 ? choose(parent,'Character',actors.map(a=>[a.id,a.name])) : null
+function skillPicker(parent,actors,row,choices) {
+  const actor=choices ? choose(parent,'Character',actors.map(a=>[a.id,a.name])) : null
   const context=choose(parent,'Roll Context',[['ordinary','Standard Skill Roll'],['other-target','Targeting Others']])
   const skill=choose(parent,'Contributing Skill',[])
-  const selected=()=>actors.find(a=>a.id===actor?.value)??actors[0]
-  // Close a stale contribution or creation prompt if its Character enters combat.
+  const selected=()=>actor ? actors.find(a=>a.id===actor.value) : actors[0]
   parent.dataset.groupAccess=''
   parent.addEventListener('refreshGroup',()=>{
-    if(actors.some(inActiveCombat))parent.close()
+    if(!choices){
+      if(inActiveCombat(actors[0]))parent.close()
+      return
+    }
+    const prior=actor.value
+    actors=choices()
+    if(!actors.length)return parent.close()
+    actor.replaceChildren(...actors.map(a=>new Option(a.name,a.id)))
+    if(actors.some(a=>a.id===prior))actor.value=prior
+    else {
+      actor.prepend(new Option('Choose a Character…',''))
+      actor.value=''
+    }
+    refresh()
   })
   context.value=row?.context??'ordinary'
   function refresh() {
     const previous=skill.value || row?.key
-    const options=contributions(selected(),context.value)
+    skill.disabled=!selected()
+    const options=selected()?contributions(selected(),context.value):[]
     skill.replaceChildren(...options.map(o=>new Option(o.label+' · '+o.value.total,o.key)))
     if(options.some(o=>o.key===previous) && !(row?.unavailable && previous===row.key))skill.value=previous
     else if(previous || row?.unavailable) {
@@ -30,6 +43,7 @@ function skillPicker(parent,actors,row) {
   if(actor)actor.onchange=refresh
   refresh()
   return ()=>{
+    if(!selected() || inActiveCombat(selected()))throw new Error('Choose an available Character.')
     if(!skill.value)throw new Error('Choose an available Skill.')
     return {actor:selected().id,key:skill.value,context:context.value}
   }
@@ -51,11 +65,11 @@ export function createRoll(actor) {
   showDialog(dialog)
 }
 
-function contribution(message,state,actors,row) {
+function contribution(message,state,actors,row,choices) {
   const dialog=sheetDialog('Contribute a Skill',titleOf(state))
   if(state.description)dialog.append(el('p',state.description))
-  if(actors.length===1)dialog.append(el('strong',actors[0].name))
-  const pick=skillPicker(dialog,actors,row)
+  if(!choices)dialog.append(el('strong',actors[0].name))
+  const pick=skillPicker(dialog,actors,row,choices)
   const submit=button(row?'Update Contribution':'Join Roll',async()=>{
     await participate({id:message.id,job:'join',...pick()})
     dialog.close()
@@ -64,25 +78,45 @@ function contribution(message,state,actors,row) {
   showDialog(dialog)
 }
 
-function invite(message,users) {
+function invite(message,players) {
   const dialog=sheetDialog('Request Participation',titleOf(message.getFlag('mutts','groupRoll')))
-  const checks=users.map(user=>{
-    const line=el('div'), check=el('input')
-    line.className='group-person'
-    check.type='checkbox'
-    check.checked=true
-    check.setAttribute('aria-label',user.name)
-    const caption=el('b',user.name)
-    if(user.character?.visible)caption.append(el('small',user.character.name))
-    line.append(check,caption,el('small','Connected'))
-    dialog.append(line)
-    return {user,check}
-  })
-  dialog.append(promptActions(dialog,button('Send Requests',async()=>{
-    const selected=checks.filter(c=>c.check.checked).map(c=>c.user.id)
-    if(selected.length)await participate({id:message.id,job:'invite',users:selected})
+  dialog.dataset.groupAccess=''
+  const list=el('div'),note=el('small')
+  const checked=new Set(players().map(user=>user.id))
+  const selected=()=>players().filter(user=>checked.has(user.id)).map(user=>user.id)
+  const send=button('Send Requests',async()=>{
+    const users=selected()
+    if(!users.length)return refresh()
+    await participate({id:message.id,job:'invite',users})
     dialog.close()
-  })))
+  })
+  function refresh(){
+    const eligible=players()
+    for(const id of checked)if(!eligible.some(u=>u.id===id))checked.delete(id)
+    list.replaceChildren()
+    for(const user of eligible){
+      const line=el('div'),check=el('input')
+      line.className='group-person'
+      check.type='checkbox'
+      check.checked=checked.has(user.id)
+      check.setAttribute('aria-label',user.name)
+      check.onchange=()=>{
+        if(check.checked)checked.add(user.id)
+        else checked.delete(user.id)
+        send.disabled=!checked.size
+      }
+      const caption=el('b',user.name)
+      if(user.character?.visible)caption.append(el('small',user.character.name))
+      line.append(check,caption,el('small','Connected'))
+      list.append(line)
+    }
+    note.textContent=eligible.length?'':'No connected players have an eligible Character.'
+    note.hidden=!!eligible.length
+    send.disabled=!checked.size
+  }
+  dialog.append(list,note,promptActions(dialog,send))
+  dialog.addEventListener('refreshGroup',refresh)
+  refresh()
   showDialog(dialog)
 }
 
@@ -143,7 +177,11 @@ function groupCard(message,state) {
       refresh()
       return node
     }
-    const unused=()=>characters(user).filter(a=>!state.rows.some(r=>r.actor===a.id))
+    const unused=()=>{
+      const live=message.getFlag('mutts','groupRoll')
+      if(live?.phase!=='open'||(!user.isGM && live.rows.some(r=>r.user===user.id)))return []
+      return characters(user).filter(a=>!live.rows.some(r=>r.actor===a.id))
+    }
     const own=state.rows.filter(r=>r.user===user.id)
     const invitations=state.invites.filter(i=>i.pending)
     const invited=invitations.some(i=>i.user===user.id)
@@ -157,16 +195,20 @@ function groupCard(message,state) {
     })
     if(!own.length || user.isGM)eligibleButton(action('Join Roll',()=>{
       const choices=unused()
-      if(choices.length)contribution(message,state,choices)
+      if(choices.length)contribution(message,state,choices,undefined,unused)
     },invited),()=>unused().length)
     if(invited)action('Decline',()=>send('decline'))
     if(manager){
       state.invites.forEach((i,index)=>{
         if(i.pending)lines[state.rows.length+index].append(button('Cancel Request',()=>send('dismiss',{user:i.user})))
       })
-      const players=()=>game.users.filter(u=>u.active && u.id!==user.id && characters(u).length &&
-        !state.rows.some(r=>r.user===u.id) && !invitations.some(i=>i.user===u.id))
-      eligibleButton(action('Request Participation',()=>invite(message,players())),()=>players().length)
+      const players=()=>{
+        const live=message.getFlag('mutts','groupRoll')
+        if(live?.phase!=='open')return []
+        return game.users.filter(u=>u.active && u.id!==user.id && characters(u).length &&
+          !live.rows.some(r=>r.user===u.id) && !live.invites.some(i=>i.pending && i.user===u.id))
+      }
+      eligibleButton(action('Request Participation',()=>invite(message,players)),()=>players().length)
       const lead=check.eligible.length>1 && choose(card,'Choose Roller',check.eligible.map(r=>[r.actor,r.name]))
       if(lead){
         lead.value=check.roller.actor
@@ -201,7 +243,7 @@ function groupCard(message,state) {
 export function registerGroupRolls() {
   const {game,Hooks}=globalThis
   registerParticipation()
-  for(const hook of ['createCombatant','updateCombatant','deleteCombatant','createCombat','updateCombat','deleteCombat','userConnected']){
+  for(const hook of ['createCombatant','updateCombatant','deleteCombatant','createCombat','updateCombat','deleteCombat','userConnected','updateUser','updateChatMessage']){
     Hooks.on(hook,()=>{
       for(const node of document.querySelectorAll('[data-group-access]'))
         node.dispatchEvent(new globalThis.Event('refreshGroup'))

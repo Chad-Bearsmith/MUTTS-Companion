@@ -4,6 +4,7 @@ import { sizeWealth } from './wealth-input.js'
 import { emptyIndependentBuild } from '@mutts/core/domain/sheet'
 import { isCharacterArt } from '@mutts/core/domain/sheet-validation'
 import { button, el, field, sheetDialog, showDialog } from './controls.js'
+import { deploying } from './combat-phases.js'
 import { applyResource } from './play.js'
 import { cleanupDialog } from './cleanup.js'
 
@@ -68,6 +69,18 @@ export function portraitDialog(app){
 export function bindPlaySheet(app,root){
   bindPlacementButtons(root,app.document)
   const doc=app.document,actor=doc.actor??doc
+  // Combat membership can change without a document update. Reuse the
+  // normal sheet render so the rail, parent AP and retained drafts agree.
+  const rail=root.querySelector('.rail')
+  if(rail){
+    let pending=deploying(doc)
+    rail.addEventListener('refreshSkill',()=>{
+      const next=deploying(doc)
+      if(next===pending)return
+      pending=next
+      void app.render()
+    })
+  }
   root.addEventListener('click',e=>{
     if(!app.isEditable)return
     const b=e.target.closest('button')

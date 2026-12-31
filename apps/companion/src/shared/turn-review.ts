@@ -278,7 +278,11 @@ export function begin(room: Order) {
   if (!a?.sheet || !a.play || room.round < 2 || a.review?.arriving || a.review?.round === room.round) return
   // Former slots precede this granted turn. Defer the entire refresh and
   // snapshot until the GM has applied the last effect, including after reload.
-  if (dueFormer(a).length) return
+  if (a.review?.former?.length) {
+    if (arrivalFor(room)) return
+    handOffDelays(room, a, room.round, {initiative:a.initiative, stamina:stamina(a), tie:a.tie})
+    if (dueFormer(a).length) return
+  }
   const automatic = releaseControl(room, a)
   const autonomousDue=a.sheet.skills.flatMap(skill=>{
     const ap=autonomousAmount(coreReference,skill)
@@ -539,7 +543,7 @@ export function complete(room: Order, cmd: TaskCommand) {
     a.position = cmd.placement.zone
     // Removal can hand the turn to an arrival before they deploy. Only now
     // are the deployed entities known and the initial AP reset complete.
-    if (a === current) begin(room)
+    if (a === current || current.review?.former?.length) begin(room)
     return
   }
   if (room.round < 2) throw new Error('Wait for a granted turn.')

@@ -1948,3 +1948,66 @@ test('An encounter without a current turn keeps new arrivals out of play until D
   assert.ok(actor.review?.arriving)
   assert.ok(!targetDetails(room.actors).some(r=>r.key===actor.id))
 })
+
+// Combat Rules · Deployment precedes Surprise even if the last placement is removed.
+for (const keepEarlier of [false,true]) test('Pending Deployment survives removal with '+(keepEarlier?'a prior placement':'no current turn'),()=>{
+  const original=participant('Original'),late=participant('Late')
+  const room=encounter(...(keepEarlier?[participant('Earlier')]:[]),original)
+  late.sheet.skills=[{id:crypto.randomUUID(),name:'Deploy',function:'Action',description:'',total:50,buildPoints:50,tags:[tag('unique.deployment')]}]
+  const start=order(room,'start')
+  for(const entry of start.entries)entry.initiative=entry.id===original.id?10:20
+  applyCommand(room,'gm',start)
+  if(keepEarlier){deploy(room);applyCommand(room,'gm',{type:'advance'})}
+  deploy(room)
+  applyCommand(room,'gm',{type:'add',sheet:late,quantity:1})
+  applyCommand(room,'gm',{type:'remove',id:original.id})
+  assert.equal(room.round,1)
+  const init=order(room,room.turn?'arrivals':'start')
+  assert.equal(init.entries.length,1)
+  init.entries[0].surprise=true
+  applyCommand(room,'gm',init)
+  const x=room.actors.at(-1)!
+  applyCommand(room,'gm',{type:'turn-task',id:x.id,round:1,revision:x.revision,action:'deploy',
+    choice:{selected:[],pool:'parent'},placement:{zone:1,children:{}}})
+  applyCommand(room,'gm',{type:'advance'})
+  assert.ok(room.actors.find(a=>a.id===room.turn)?.review?.closing)
+  applyCommand(room,'gm',{type:'turn-task',id:x.id,round:1,revision:x.revision,action:'pass',key:skillsFor(x)[0].key})
+  applyCommand(room,'gm',{type:'advance'})
+  assert.equal(room.round,2)
+  assert.equal(room.turn,x.id)
+})
+
+// Delayed N and Delayed N X · preserve the original target, queue and former
+// Initiative when no active combatant remains to hold a pending application.
+for(const effect of [false,true])for(const drop of [false,true]){
+  test((effect?'Scheduled Boon':'Delayed Skill')+' resumes before the first returning target, temporary holder '+(drop?'removed':'retained'),()=>{
+    const {room,a,b,use}=delayEncounter(effect,false)
+    const target=participant('First')
+    room.sources={[b.id]:target.id}
+    room.owners[b.id]='gm'
+    room.hostCharacters={[b.id]:target.id}
+    applyCommand(room,'gm',{type:'add',sheet:participant('Slow'),quantity:1})
+    for(const id of [b.id,a.id])applyCommand(room,'gm',{type:'remove',id})
+    const holder=room.actors[0]
+    const key=holder.review!.former![0].key
+    applyCommand(room,'gm',{type:'add',sheet:target,quantity:1})
+    if(drop)applyCommand(room,'gm',{type:'remove',id:holder.id})
+    const saved={...room,...fromParts(structuredClone(encounterParts(room)))}
+    const init=order(saved,'start')
+    for(const entry of init.entries)entry.initiative=entry.id===b.id?20:10
+    applyCommand(saved,'gm',init)
+    assert.equal(saved.round,4)
+    assert.equal(saved.turn,b.id)
+    for(const x of saved.actors)applyCommand(saved,'gm',{type:'turn-task',id:x.id,round:4,revision:x.revision,
+      action:'deploy',choice:{selected:[],pool:'parent'},placement:{zone:2,children:{}}})
+    const first=saved.actors.find(x=>x.id===b.id)!
+    assert.equal(first.review?.round,undefined)
+    assert.deepEqual(saved.actors.flatMap(dueFormer).map(item=>[item.key,item.useId,item.counted]),[[key,use.useId,4]])
+    const cmd={type:'turn-task' as const,id:b.id,round:4,revision:first.revision,action:'complete' as const,key}
+    applyCommand(saved,'gm',cmd)
+    assert.equal(first.review?.round,4)
+    assert.equal(first.play!.root.effects[0]?.current,effect?3:undefined)
+    assert.throws(()=>applyCommand(saved,'gm',cmd))
+    assert.equal(saved.actors.flatMap(dueFormer).length,0)
+  })
+}

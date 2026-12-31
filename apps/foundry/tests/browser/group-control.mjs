@@ -99,7 +99,7 @@ test('Group Skill Roll stays left of the macro bar for GMs across redraws, resiz
 // Non-combat Rolls · both surfaces can stay open without a ChatMessage write.
 test('Group and Assisting offers and Untrained controls follow live combat membership',async t=>{
   const {build}=await import('vite')
-  const scripts=await Promise.all(['group-ui','skill-controls'].map(async(name,index)=>{
+  const scripts=await Promise.all(['group-ui','skill-controls','play-sheet'].map(async(name,index)=>{
     const output=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
       entry:fileURLToPath(new URL('../../src/'+name+'.js',import.meta.url)),name:'adapter'+index,formats:['iife']}}})
     return output[0].output[0].code
@@ -109,7 +109,8 @@ test('Group and Assisting offers and Untrained controls follow live combat membe
   const page=await browser.newPage()
   await page.setContent('<div class="mutts-desk"><button data-assist></button><button data-untrained></button></div>')
   for(const content of scripts)await page.addScriptTag({content})
-  const states=await page.evaluate(()=>{
+  const {newItem}=await import('../../src/exchange.ts')
+  const states=await page.evaluate(item=>{
     const {document}=globalThis
     const handlers={}
     globalThis.Hooks={on:(k,fn)=>(handlers[k]??=[]).push(fn),once(){}}
@@ -124,6 +125,18 @@ test('Group and Assisting offers and Untrained controls follow live combat membe
     globalThis.adapter1.registerSkillControls()
     const sheet=document.querySelector('.mutts-desk')
     globalThis.adapter1.bindSkills(sheet,actor,[],false,{state:{defeated:false}})
+    const rail=document.createElement('div')
+    rail.className='rail'
+    sheet.append(rail)
+    let renders=0
+    globalThis.adapter2.bindPlaySheet({document:actor,render:()=>renders++},sheet)
+    const independent=document.createElement('div')
+    independent.className='mutts-desk'
+    independent.innerHTML='<button data-untrained></button>'
+    document.body.append(independent)
+    const child=Object.assign(item,{documentName:'Item',actor})
+    const id=JSON.parse(child.system.portable).entry.id
+    globalThis.adapter1.bindSkills(independent,child,[],false,{state:{defeated:false}})
     function notify(name,...args){for(const fn of handlers[name]??[])fn(...args)}
     for(const initiator of [null,'other']){
       const group={creator:'gm',initiator,phase:'open',difficulty:0,rows:[],invites:[]}
@@ -134,7 +147,8 @@ test('Group and Assisting offers and Untrained controls follow live combat membe
     }
     function status(){
       const join=Array.from(document.querySelectorAll('.mutts-chat button')).filter(b=>b.textContent==='Join Roll' && !b.hidden)
-      return [join.length,sheet.querySelector('[data-assist]').hidden,sheet.querySelector('[data-untrained]').disabled]
+      return [join.length,sheet.querySelector('[data-assist]').hidden,sheet.querySelector('[data-untrained]').disabled,
+        independent.querySelector('button').disabled,renders]
     }
     const result=[status()]
     combat.combatants.push(member);notify('createCombatant',member)
@@ -142,9 +156,84 @@ test('Group and Assisting offers and Untrained controls follow live combat membe
     placement={arena:{zone:1,children:{}}}
     notify('updateCombat',combat)
     result.push(status())
+    placement.arena.children[id]=1
+    notify('updateActor',actor,{flags:{mutts:{placements:placement}}})
+    result.push(status())
+    placement.arena.children[id]=null
+    notify('updateActor',actor,{flags:{mutts:{placements:placement}}})
+    result.push(status())
+    placement=undefined
+    notify('updateCombat',combat)
     combat.combatants.pop();notify('deleteCombatant',member)
     result.push(status())
     return result
-  })
-  assert.deepEqual(states,[[2,false,false],[0,true,true],[0,true,false],[2,false,false]])
+  },newItem('skill','Shard','Independent'))
+  assert.deepEqual(states,[[2,false,false,false,0],[0,true,true,true,1],[0,true,false,true,2],
+    [0,true,false,false,2],[0,true,false,true,2],[2,false,false,false,4]])
+})
+
+// A GM can have both a contribution and an invitation picker open while a
+// different Character is added to the tracker. Neither can silently retarget.
+test('Join Roll keeps eligible choices and Request Participation cannot submit an empty selection', async t=>{
+  const {build}=await import('vite')
+  const {newActor}=await import('../../src/exchange.ts')
+  const output=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
+    entry:fileURLToPath(new URL('../../src/group-ui.js',import.meta.url)),name:'group',formats:['iife']}}})
+  const browser=await chromium.launch({executablePath:process.env.MUTTS_CHROMIUM_PATH})
+  t.after(()=>browser.close())
+  const page=await browser.newPage()
+  await page.setContent('<div id="message"><div class="message-content"></div></div>')
+  await page.addScriptTag({content:output[0].output[0].code})
+  const result=await page.evaluate(actors=>{
+    const {document,Event}=globalThis,handlers={}
+    globalThis.Hooks={on:(k,fn)=>(handlers[k]??=[]).push(fn),once(){}}
+    globalThis.CONFIG={queries:{}}
+    const gm={id:'gm',isGM:true,active:true},user={id:'player',active:true,name:'Scout'}
+    const combat={started:true,id:'encounter',round:3,combatants:[]}
+    for(const a of actors)Object.assign(a,{id:a.name,uuid:'Actor.'+a.name,
+      testUserPermission:u=>u.isGM||a.name==='Rowan',getFlag:()=>undefined})
+    globalThis.game={user:gm,actors,combats:[combat],combat,users:[gm,user],ready:false,
+      settings:{get:()=>({colorScheme:{applications:'dark'}})},messages:[]}
+    globalThis.ui={notifications:{error:message=>{throw Error(message)}}}
+    globalThis.group.registerGroupRolls()
+    const notify=(name,...args)=>{for(const fn of handlers[name]??[])fn(...args)}
+    const state={creator:'gm',phase:'open',difficulty:0,rows:[],invites:[]}
+    const message=document.querySelector('#message')
+    notify('renderChatMessageHTML',{author:gm,visible:true,isContentVisible:true,getFlag:()=>state},message)
+    const click=name=>Array.from(message.querySelectorAll('button')).find(b=>b.textContent===name).click()
+    click('Join Roll')
+    const picker=document.querySelector('dialog[open]')
+    const select=label=>picker.querySelector('select[aria-label="'+label+'"]')
+    const actor=select('Character'),context=select('Roll Context')
+    actor.value='Quarry'
+    actor.dispatchEvent(new Event('change'))
+    context.value='other-target'
+    context.dispatchEvent(new Event('change'))
+    const key=select('Contributing Skill').value
+    click('Request Participation')
+    const panel=document.querySelector('dialog[aria-label="Request Participation"]')
+    const send=panel.querySelector('.primary')
+    const initial=send.disabled
+    const member={actor:actors[0],parent:combat}
+    combat.combatants.push(member)
+    notify('createCombatant',member)
+    const retained=[picker.open,actor.value,actor.options.length,context.value,select('Contributing Skill').value===key]
+    const empty=[send.disabled,panel.querySelectorAll('input').length]
+    combat.combatants.pop()
+    notify('deleteCombatant',member)
+    const available=panel.querySelector('input')
+    const rejoined=[send.disabled,available.checked]
+    available.click()
+    const chosen=send.disabled
+    user.active=false
+    notify('userConnected',user,false)
+    const disconnected=send.disabled
+    member.actor=actors[1]
+    combat.combatants.push(member)
+    notify('createCombatant',member)
+    const lost=[picker.open,actor.value,select('Contributing Skill').disabled]
+    return {retained,initial,empty,rejoined,chosen,disconnected,lost}
+  },['Rowan','Quarry'].map(name=>newActor('character',name)))
+  assert.deepEqual(result,{retained:[true,'Quarry',1,'other-target',true],initial:false,empty:[true,0],
+    rejoined:[true,false],chosen:false,disconnected:true,lost:[true,'',true]})
 })
