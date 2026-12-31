@@ -1,3 +1,4 @@
+import {withPlayRead} from './play-read.js'
 import {needsDeployment} from './encounter.js'
 import { counters, reviewCompel } from './compel.js'
 import {finishReactionWindow} from './responses.js'
@@ -28,9 +29,9 @@ export async function refreshTurn(c,turn) {
     const raw = JSON.parse(doc.system.portable),
       target = storedState(doc, raw)
     const previous=target.ap
-    const grant=doc===c.actor?undefined:autonomousGrant(doc,target,{turn,deployed:active.has(doc),expire:true})
+    const grant=doc===c.actor?undefined:autonomousGrant(doc,target,{turn,deployed:active.has(doc)})
     const reset = active.has(doc)?state.trackers.filter((t) => t.automatic && t.scope === 'Turn' && t.count !== t.resetTo):[]
-    if(grant)automatic.push(doc.name+' · Autonomous '+target.ap+' · '+target.ap+' AP')
+    if(grant)automatic.push(doc.name+' · Autonomous '+(target.ap-(previous??0))+' · '+target.ap+' AP')
     if (reset.length) {
       target.trackers = state.trackers.map((t) => (reset.includes(t) ? { ...t, count: t.resetTo } : t))
       for (const t of reset) automatic.push(t.skillName + ' · ' + t.resetTo + ' Free refreshed')
@@ -59,22 +60,21 @@ function pending(c) {
   }
   return rows
 }
-function preview(c) {
-  const { state, limits } = currentScope(c.actor)
-  const cap = limits.ap != null && state.ap > limits.ap ? Math.max(0, limits.ap) : undefined
+function preview(c) { return withPlayRead(()=>endPreview(c)) }
+function endPreview(c) {
   const conditions = activeEntities(c).map((doc) => {
+    const {state, limits}=currentScope(doc)
+    const cap=limits.ap != null && state.ap>limits.ap ? Math.max(0,limits.ap) : undefined
     const disable = disableReductions(doc)
     const model = reviewCompel(doc)
-    return { doc, disable, compel:model.all, model }
+    return { doc, disable, compel:model.all, model, ap:state.ap, cap }
   })
   const uses = pending(c)
   const snapshot = JSON.stringify([
-    state.ap,
-    cap,
-    conditions.map(({ doc, disable, model }) => [doc.uuid, disable, model.signature]),
+    conditions.map(({ doc, disable, model, ap, cap }) => [doc.uuid, disable, model.signature, ap, cap]),
     uses.map((u) => u.message.id),
   ])
-  return { ap: state.ap, cap, conditions, uses, snapshot }
+  return { conditions, uses, snapshot }
 }
 const reviews = new WeakMap(),
   running = new WeakSet()
@@ -116,7 +116,7 @@ export async function reviewAdvance(combat, advance, startPending) {
   // [Deployment] Skills. Ordinary pending rolls and turn effects do not apply.
   if (phase.mode === 'deployment') return move()
   const data = preview(c)
-  if (data.cap === undefined && !data.uses.length && !data.conditions.some((x) => x.disable.length || x.compel.length))
+  if (!data.uses.length && !data.conditions.some((x) => x.cap!==undefined || x.disable.length || x.compel.length))
     return move()
   if (reviews.get(combat)?.open) {
     reviews.get(combat).focus()
@@ -129,19 +129,19 @@ export async function reviewAdvance(combat, advance, startPending) {
   body.className = 'turn-review pr-found pr-stack'
   reviews.set(combat, dialog)
   dialog.append(body)
-  function render() {
+  function render(initial) {
     body.replaceChildren()
     if (!current()) {
       dialog.close()
       return
     }
-    const { cap, ap, conditions, uses, snapshot } = preview(c)
+    const { conditions, uses, snapshot } = initial ?? preview(c)
     for (const { doc, compel, model } of conditions)
       if (compel.length) counters(body, doc, model, drafts, doc === c.actor ? '' : doc.name)
-    if (cap !== undefined) {
+    for (const {doc,ap,cap} of conditions) if (cap !== undefined) {
       const box = el('div')
       box.className = 'pr-box'
-      pair(box, 'Action Points', el('strong', ap + ' → ' + cap))
+      pair(box, doc===c.actor?'Action Points':doc.name+' · Autonomous AP', el('strong', ap + ' → ' + cap))
       pair(box, 'Threshold ' + cap, el('small', '−' + (ap - cap) + ' AP'))
       body.append(box)
     }
@@ -186,8 +186,7 @@ export async function reviewAdvance(combat, advance, startPending) {
           return
         }
         const operations = []
-        for (const { doc, disable, compel } of conditions) {
-          const set = doc === c.actor ? cap : undefined
+        for (const { doc, disable, compel, cap:set } of conditions) {
           if (!disable.length && !compel.length && set === undefined) continue
           const result = prepareEffectTask(doc, { kind: 'turn-end', cap: set, counts: compel.length ? drafts.get(doc.uuid)?.counts : undefined })
           if (result) operations.push(...result.operations, documentUpdate(doc, result.changes))
@@ -219,7 +218,7 @@ export async function reviewAdvance(combat, advance, startPending) {
     'updateActiveEffect',
     'deleteActiveEffect',
   ]
-  const hooks = events.map((event) => [event, globalThis.Hooks.on(event, render)])
+  const hooks = events.map((event) => [event, globalThis.Hooks.on(event, () => render())])
   dialog.onclose = () => {
     for (const [event, id] of hooks) globalThis.Hooks.off(event, id)
     dialog.remove()
@@ -227,6 +226,6 @@ export async function reviewAdvance(combat, advance, startPending) {
   }
   document.body.append(dialog)
   dialog.show()
-  render()
+  render(data)
   return combat
 }

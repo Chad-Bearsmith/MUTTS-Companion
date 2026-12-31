@@ -1,3 +1,4 @@
+import {registerCardContent} from './card-content.js'
 import {hasPendingUses} from './skill-controls.js'
 import {combatFor,currentEncounter,needsDeployment,memberFor} from './encounter.js'
 import { history, registerCompel } from './compel.js'
@@ -727,7 +728,7 @@ export function registerTurns(){
     if(!t || game.user.id!==t.assignee || !current(t))return
     showTurn(t,message)
   })
-  Hooks.on('renderChatMessageHTML',(message,element)=>{
+  registerCardContent(Hooks,(message,element)=>{
     const t=promptData(message,'turnPrompt')
     if(t && message.isContentVisible)element.querySelector('.message-content')?.replaceChildren(reminder(t,undefined,message))
   })

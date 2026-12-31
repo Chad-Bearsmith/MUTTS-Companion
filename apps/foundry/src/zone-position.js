@@ -3,7 +3,14 @@ import {memberFor,memberPlacement,currentEncounter} from './encounter.js'
 // is the fall-back for free play and disambiguates a point in two Regions.
 import { combatZones, independentRules } from '@mutts/core/library/combat-zones'
 import { readItem } from './exchange.ts'
+import { readOnce } from './play-read.js'
 import { documentUpdate } from './cleanup.js'
+
+// An Independent with a bound Flaw may need all its siblings to resolve
+// that binding. Read it once per placement preview, alongside its parent.
+export function independentEntry(item) {
+  return readOnce(item, () => readItem(item).entry)
+}
 
 export const regionZone = (r) => Number(r.flags?.mutts?.zone)
 export const mapped = (scene) => Array.from(scene?.regions ?? []).some((r) => combatZones.includes(regionZone(r)))
@@ -53,7 +60,7 @@ export function removed(doc,combat=currentEncounter()) {
   if(doc?.documentName!=='Item' || !combat?.started)return false
   if(recoveryRemoved(doc,combat))return true
   const member=memberFor(doc,undefined,combat)
-  return !!member && memberPlacement(member,combat)?.children?.[readItem(doc).entry.id] == null
+  return !!member && memberPlacement(member,combat)?.children?.[independentEntry(doc).id] == null
 }
 export function tokenSide(t) {
   return t?.disposition != null ? String(t.disposition) : t?.actor?.type
@@ -77,7 +84,7 @@ export function zoneOf(t) {
   const place = placement(doc)
   const saved =
     t.flags?.mutts?.zone ??
-    (doc?.documentName === 'Item' ? place?.children?.[readItem(doc).entry.id] : place?.zone)
+    (doc?.documentName === 'Item' ? place?.children?.[independentEntry(doc).id] : place?.zone)
   if (!mapped(t.parent)) return saved
   const found = at(t, t)
   return found.length === 1
@@ -87,7 +94,7 @@ export function zoneOf(t) {
       : undefined
 }
 export function fixed(doc) {
-  return doc?.documentName === 'Item' && independentRules(readItem(doc).entry).fixed
+  return doc?.documentName === 'Item' && independentRules(independentEntry(doc)).fixed
 }
 // Test actual token footprints against other tokens. Prefer grid positions,
 // falling back to a finer scan for narrow Regions and gridless scenes.
@@ -150,7 +157,7 @@ export function tokenMoves(t, to, point, children) {
       if (!other.flags?.mutts?.independentItem) continue
       const item = tokenDoc(other)
       if (!item || item.actor?.uuid !== t.actor?.uuid) continue
-      const entry = readItem(item).entry
+      const entry = independentEntry(item)
       if (children && Object.hasOwn(children, entry.id)) add(other, children[entry.id])
       else if (!removed(item) && independentRules(entry).anchored) add(other, to)
     }
@@ -163,12 +170,12 @@ export function relocate(doc, to, changes, operations, point, t = tokenFor(doc),
   if (prior) {
     const key = 'flags.mutts.placements.' + combat.id
     if (doc.documentName === 'Item')
-      parentChanges[key + '.children.' + readItem(doc).entry.id] = to
+      parentChanges[key + '.children.' + independentEntry(doc).id] = to
     else {
       changes[key + '.zone'] = to
       for (const item of doc.items) {
         if (item.type !== 'skill' || !item.system.portable) continue
-        const s = readItem(item).entry
+        const s = independentEntry(item)
         if (s.function === 'Independent' && independentRules(s).anchored && prior.children[s.id] !== null)
           changes[key + '.children.' + s.id] = to
       }

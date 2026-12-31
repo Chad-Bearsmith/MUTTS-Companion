@@ -7,9 +7,10 @@ import type { Character } from '@mutts/core/domain/character'
 import type { ChangePlay } from '../storage/characters'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
 import { SheetThumbnail } from './SheetThumbnail'
-import { emptyPlay } from '@mutts/core/domain/play'
+import { autonomousAmount } from '@mutts/core/library/skill-trackers'
+import { entityPlay, emptyPlay } from '@mutts/core/domain/play'
 import { combatThresholds } from '../shared/model'
-import { resolveCorePlay } from '../library/core'
+import { coreReference, resolveCorePlay } from '../library/core'
 import { PlayNumber, stepValue } from './PlayNumber'
 
 export function CombatRow({row, href, change, onRemove, busy, initiative, current, zone, tracked}: {
@@ -22,6 +23,12 @@ export function CombatRow({row, href, change, onRemove, busy, initiative, curren
   const play = resolveCorePlay(row.play ?? emptyPlay(), sheet)
   const { root } = play
   const thresholds = combatThresholds(sheet, root)
+  const autonomous = tracked?.turn && sheet.skills.flatMap(skill => {
+    const cap=autonomousAmount(coreReference,skill)
+    if (!cap || tracked.actor.review?.children?.[skill.id]===null) return []
+    const balance=entityPlay(play,skill.id).ap
+    return balance===null ? [] : [skill.name+' · '+balance+' AP · Threshold '+cap]
+  })
   function adjust(key: 'damage' | 'ap', value: (current: number) => number) {
     void change?.(play => ({ ...play, root: { ...play.root, [key]: key === 'ap' && play.root.defeated ? 0 : value(play.root[key] ?? 0) } })).catch(() => {})
   }
@@ -49,6 +56,7 @@ export function CombatRow({row, href, change, onRemove, busy, initiative, curren
         onStep={delta => adjust('ap', n => stepValue(n, delta))} /><small role="note" aria-label={'Action Point Threshold ' + (thresholds.ap ?? '—')}><span className="wide-label">Action Point Threshold</span><span className="narrow-label">Threshold</span> <strong>{thresholds.ap ?? '—'}</strong></small></div>
       {tracked && tracked.actor.position && <ZoneButton {...tracked}/>}
     </div>
+    {autonomous && autonomous.length>0 && <small className="zone-effects">{autonomous.join(' / ')}</small>}
     {environmental&&<small className="zone-effects">{environmental}</small>}
   </article>
 }

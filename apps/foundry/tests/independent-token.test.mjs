@@ -119,7 +119,12 @@ test('Autonomous N · one grant per granted owner turn, including deployment and
   grant()
   assert.equal(state.ap,1)
   combat.round++
-  const delayed=autonomousGrant(item,state,{expire:true,deployed:false})
+  grant()
+  assert.equal(state.ap,3)
+  grant()
+  assert.equal(state.ap,3)
+  combat.round++
+  const delayed=autonomousGrant(item,state,{deployed:false})
   assert.equal(state.ap,0)
   assert.equal(delayed,undefined)
   grant()

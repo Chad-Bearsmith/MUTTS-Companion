@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { SheetIcon } from './SheetIcon'
 import { exampleEntry, indexRulebook, searchRulebook } from './srd-entry-index'
 import { chapters, chapterSections } from '@mutts/data/rulebook'
-import { headingCatalog, tagCatalog } from './srd-links'
+import { inline } from './RuleText'
+import { headingCatalog } from './srd-links'
 import type { LinkSource } from './srd-links'
 import './srd-preview.css'
 
@@ -18,23 +19,6 @@ const book = chapters.map(chapter => {
 const searchIndex = indexRulebook(book)
 const positions = new Map<string, number>()
 const href = (chapter: string, section?: string) => reader + '/' + chapter + (section ? '/' + section : '')
-function inline(text: string, from: LinkSource, paragraph = text) {
-  return text.split(/(\*\*[^*]+\*\*|\[[^\]\n]+\](?:\(tag:[^)\n]*\))?)/g).map((part, i) => {
-    // Odd segments are complete tokens. Unclosed markup remains verbatim.
-    if (i % 2 && part.startsWith('**')) return <strong key={i}>{inline(part.slice(2, -2), from, paragraph)}</strong>
-    if (i % 2 && part.startsWith('[')) {
-      const end = part.indexOf(']')
-      const label = part.slice(1, end)
-      const id = end + 1 < part.length ? part.slice(end + 6, -1) : undefined
-      const target = tagCatalog(label, from, paragraph, id)
-      if (target) return <a key={i} href={target}>{part.slice(0, end + 1)}</a>
-      if (id !== undefined) return part.slice(0, end + 1)
-    }
-    if (part.includes('Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License')) return <a key={i} href="https://creativecommons.org/licenses/by-nc-sa/4.0/">{part}</a>
-    return part
-  })
-}
-
 function Paragraphs({ paragraphs, from, sectionId }: { paragraphs: string[]; from: LinkSource; sectionId: string }) {
   // An indented block belongs to the preceding list item when there is one.
   // Otherwise it remains an explicitly inset group at its place in the prose.
@@ -179,7 +163,7 @@ export default function SrdReader({ hash }: { hash: string }) {
   const origin = chapter.id + (sectionId ? '/' + sectionId : '')
   function heading(title: string, level: number) {
     const catalog = headingCatalog(title, level, { chapter: chapter.id, section: title, origin })
-    return catalog ? <a className="srd-catalog-heading" href={catalog}>{title}<SheetIcon name="Library" /></a> : title
+    return catalog ? <a className="srd-catalog-heading" href={catalog}>{title}<SheetIcon name="Library" /></a> : inline(title, {chapter: chapter.id, section:title, origin})
   }
   return <main id="srd-page" tabIndex={-1} className="srd-preview desktop-page" aria-label="Rulebook">
     <div className="srd-tools desktop-inset">
@@ -191,7 +175,7 @@ export default function SrdReader({ hash }: { hash: string }) {
       <aside className="srd-outline"><h2>Contents</h2>{outline}</aside>
       <article className="srd-prose">
         {sections.map((section) => <section key={section.id} id={'srd-' + section.id}>
-          {section.level === 1 ? <h1>{heading(section.title, section.level)}</h1> : section.level === 3 ? <h3>{section.title}</h3> : section.level === 2 ? <h2>{heading(section.title, section.level)}</h2> : null}
+          {section.level === 1 ? <h1>{heading(section.title, section.level)}</h1> : section.level === 3 ? <h3>{heading(section.title, section.level)}</h3> : section.level === 2 ? <h2>{heading(section.title, section.level)}</h2> : null}
           <Paragraphs sectionId={section.id} paragraphs={section.paragraphs} from={{ origin, chapter: chapter.id, section: section.title }} />
         </section>)}
       </article>

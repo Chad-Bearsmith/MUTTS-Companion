@@ -1,6 +1,7 @@
 import { referenceCategories } from '@mutts/core/library/reference'
 import type { ReferenceTag } from '@mutts/core/library/reference'
-import { coreReference } from '../library/core'
+import { textTagCandidates } from '@mutts/core/library/text-tags'
+import { coreReference, coreConditions } from '../library/core'
 
 export interface LinkSource {
   origin: string
@@ -17,7 +18,7 @@ for (const tag of coreReference.tags) {
 }
 
 function catalog(path: string, source: LinkSource, filters: Record<string, string> = {}) {
-  return path + '?' + new URLSearchParams({ ...filters, reader: source.origin })
+  return path + '?' + new URLSearchParams({ ...filters, ...(source.origin && {reader: source.origin}) })
 }
 
 function tagCategory(title: string) {
@@ -43,8 +44,19 @@ export function headingCatalog(title: string, level: number, source: LinkSource)
 
 export function tagCatalog(label: string, source: LinkSource, paragraph: string, definitionId?: string) {
   if (definitionId && definitionIds.has(definitionId)) return catalog('#/system', source, { entry: definitionId })
-  const matches = labels.get(label)
-  if (!matches?.length) return
+  if (label === 'Interactable' && source.chapter === 'environmental-effects' && source.section !== 'Environmental Tags')
+    return '#/srd/environmental-effects/environmental-tags'
+  // Preserve the printed example. Resolve its outer Tag with the same syntax as sheet imports.
+  let matches = labels.get(label)
+  if (!matches) {
+    const ids = new Set(textTagCandidates(label, () => true, new Map(), () => '').map(t => t.reference?.definitionId))
+    matches = coreReference.tags.filter(tag => ids.has(tag.id))
+    if (!matches.length) {
+      const conditions = coreConditions.conditions.filter(c => c.label === label)
+      if (conditions.length === 1) return catalog('#/system/conditions', source, {entry: conditions[0].id})
+      return
+    }
+  }
   if (matches.length === 1) return catalog('#/system', source, { entry: matches[0].id })
 
   const context = paragraph.includes('[Flaw]') ? 'Flaw' : chapterContext(source.chapter)
@@ -66,7 +78,7 @@ export function tagCatalog(label: string, source: LinkSource, paragraph: string,
   if (possible.length === 1) return catalog('#/system', source, { entry: possible[0].id })
 
   // No evidence distinguishes these entries. Offer the exact-name matches with their contexts.
-  return catalog('#/system', source, { label,
+  return catalog('#/system', source, { label: possible[0].label,
     ...(context && contextual.length ? { context } : {}),
     ...(category && inCategory.length ? { category } : {}),
   })

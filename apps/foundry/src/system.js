@@ -112,10 +112,22 @@ class ActorModel extends PortableModel {
 
 Hooks.once('init', () => {
   registerSrd()
-  Hooks.on('updateActor', MuttsItemSheet.refreshParent)
+  // A single Summon can update the Actor and several Items together.
+  // Native document sheets already render their own changes.
+  const parents=new Set()
+  function queueParent(actor, changes) {
+    if (!actor || (changes && !changes.system && !changes.name && !Object.hasOwn(changes, 'system.portable'))) return
+    if (!parents.size) globalThis.requestAnimationFrame(()=>{
+      const pending=[...parents]
+      parents.clear()
+      for(const parent of pending)MuttsItemSheet.refreshParent(parent)
+    })
+    parents.add(actor)
+  }
+  Hooks.on('updateActor', queueParent)
   for (const hook of ['createItem','updateItem','deleteItem']) {
     Hooks.on(hook, item => {
-      if (item.actor && (item.type === 'skill' || item.type === 'flaw')) MuttsItemSheet.refreshParent(item.actor)
+      if (item.actor && (item.type === 'skill' || item.type === 'flaw')) queueParent(item.actor)
     })
   }
   registerTokenBars()

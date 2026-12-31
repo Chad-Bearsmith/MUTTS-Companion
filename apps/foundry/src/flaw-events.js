@@ -35,8 +35,8 @@ function signature({flaw,tag,n}){
     ...(tag.whenTarget?[tag.whenTarget.kind,tag.whenTarget.id]:[])])
 }
 
-export function summonFlaws(doc,entry){
-  const {record,state}=currentScope(doc)
+export function summonFlaws(doc,entry,scope=currentScope(doc)){
+  const {record,state}=scope
   return summonFlawChanges(record.sheet,state,entry).map(row=>row.name+' · '+row.before+' → '+row.after)
 }
 

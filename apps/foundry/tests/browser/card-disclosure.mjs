@@ -170,3 +170,29 @@ test('Reaction Skills open directly on untracked and Manual sheets without a tri
     assert.deepEqual(result,['Reaction Skills','Roll · Ward',false,1])
   }
 })
+
+test('Resolution renders the Chat Card controls directly, checks visibility and reads fresh state on refresh',async t=>{
+  const page=await cardPage(t)
+  const result=await page.evaluate(async()=>{
+    const {registerCardContent,promptContent}=await import('/card-content.js')
+    const {readOnce,withPlayRead}=await import('/play-read.js')
+    const actor={ap:2}
+    const message={visible:true,isContentVisible:true,renderHTML(){throw Error('Should not render a full message')}}
+    let chat,reads=0
+    const scope=()=>readOnce(actor,()=>{reads++;return {ap:actor.ap}})
+    registerCardContent({on(_,handler){chat=handler}},(_,el)=>{
+      const ap=scope().ap
+      const balance=withPlayRead(()=>scope().ap)
+      el.querySelector('.message-content').textContent=ap+' / '+balance
+    })
+    const outer=globalThis.document.createElement('div')
+    outer.innerHTML='<div class="message-content"></div>'
+    chat(message,outer)
+    const first=promptContent(message).textContent
+    actor.ap=1
+    const second=promptContent(message).textContent
+    message.isContentVisible=false
+    return [outer.textContent,first,second,!!promptContent(message),reads]
+  })
+  assert.deepEqual(result,['2 / 2','2 / 2','1 / 1',false,3])
+})

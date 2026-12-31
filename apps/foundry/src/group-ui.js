@@ -1,3 +1,4 @@
+import {registerCardContent} from './card-content.js'
 import { inActiveCombat } from './encounter.js'
 import { registerGroupControl } from './group-control.js'
 import { button, choose, el, field, difficultyField, promptActions, sheetDialog, showDialog } from './controls.js'
@@ -257,7 +258,7 @@ export function registerGroupRolls() {
     })
   }
   registerGroupControl(Hooks,game,()=>createRoll())
-  Hooks.on('renderChatMessageHTML',(message,element)=>{
+  registerCardContent(Hooks,(message,element)=>{
     const state=message.getFlag('mutts','groupRoll')
     if(!state || !message.author?.isGM || !message.visible || !message.isContentVisible)return
     if(state.phase==='result'){

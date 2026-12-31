@@ -249,13 +249,20 @@ export function endTasks(a: OrderActor) {
       const reduced = g.entries.filter(e => !next.includes(e))
       return reduced.length ? [{ ...g, after, reduced }] : []
     })
-  return { compel, disable }
+  // Edition 54 · Autonomous AP is retained independently of the owner's pool.
+  const excess=entities(a).flatMap(owner=>{
+    if(!owner || !a.play)return []
+    const cap=autonomousAmount(coreReference,owner)
+    const ap=entityPlay(a.play,owner.id).ap??0
+    return cap && ap>cap ? [{id:owner.id,name:owner.name,ap,cap}] : []
+  })
+  return { compel, disable, excess }
 }
 export function finish(a: OrderActor, ap: number | undefined, fulfilled: string[], drafts:CompulsionCounts[] = []) {
-  const { compel, disable } = endTasks(a)
+  const { compel, disable, excess } = endTasks(a)
   const participants=entities(a)
   if(drafts.some(d=>!compel.some(g=>g.owner?.id===d.owner))) throw new Error('Review the active compulsions.')
-  if(ap===undefined&&!disable.length&&!compel.length&&!a.play?.root.compelTurn&&!a.play?.independent.some(i=>i.state.compelTurn))return
+  if(!excess.length&&ap===undefined&&!disable.length&&!compel.length&&!a.play?.root.compelTurn&&!a.play?.independent.some(i=>i.state.compelTurn))return
   // Keep the history when dismissed and recalled within one turn, but
   // retire it at the boundary even if the Independent is still absent.
   save(a, p=>[undefined,...a.sheet!.skills.filter(s=>s.function==='Independent')].reduce((play,owner)=>{
@@ -274,7 +281,8 @@ export function finish(a: OrderActor, ap: number | undefined, fulfilled: string[
       if(counts.length&&!drafts.length&&compel.some(g=>g.owner===owner&&fulfilled.includes(g.task))) counts[counts.length-1]++
       let effects=reduceCompel(state,counts,protectedIds)
       for(const g of disable)if(g.owner===owner)effects=reduceSources(effects,g.key,1,protectedIds)
-      const next={...state,effects}
+      const limit=owner && excess.find(row=>row.id===owner.id)
+      const next={...state,effects,...(limit && {ap:limit.cap})}
       delete next.compelTurn
       return next
     })
@@ -347,8 +355,8 @@ export function begin(room: Order) {
             delete updated.stuntedFreeUses
             return updated
           }),
-        // Unspent AP expires even if a Summon is off the board.
-        autonomousDue.reduce((play,{id})=>editEntity(play,id,s=>({...s,ap:0})),p),
+        autonomousDue.reduce((play,{id})=>a.review?.children?.[id]===null || entityPlay(play,id).defeated
+          ? editEntity(play,id,s=>({...s,ap:0})) : play,p),
       ),
     { ...a.review, round: room.round, done: [], automatic, autonomousDue, initial: undefined },
   )

@@ -139,7 +139,7 @@ export function railView(doc,record,state,entry) {
   const pools=entry?independentPools(reference,entry):{own:true,parent:false}
   const lockedAP = state.defeated || !canHoldAP(doc)
   if(pools.own && state.ap!==null)resources.push(meter('ap',entry?'Autonomous AP':'Action Points',lockedAP?0:state.ap,
-    entry?null:'Action Point Threshold',limits.ap,{apLocked:lockedAP,atMaximum:lockedAP || state.ap===Number.MAX_SAFE_INTEGER}))
+    'Action Point Threshold',limits.ap,{apLocked:lockedAP,atMaximum:lockedAP || state.ap===Number.MAX_SAFE_INTEGER}))
   if (pools.parent && record.play.root.ap !== null) resources.push(parentAPMeter(doc.actor,record))
   if (!entry && (doc.type !== 'enemy' || record.play.wealth != null)) resources.push(meter('wealth','Wealth',record.play.wealth ?? 0))
   const effects = conditionGroups(state.effects)
@@ -153,16 +153,26 @@ export function universalRoll(sheet,state,id,context) {
   return {profile:rollProfile({id},state,sheet.sheetType),base,...adjusted(base,{id,universal:true},state.effects,context)}
 }
 
+// Roll previews need only the selected entry, not the budget, layout or other cards.
+export function actorInspection(actor, id) {
+  const {sheet,play}=gameplayBackup(actor).characters[0]
+  const state=play.root
+  if(id==='health'||id==='stamina')return context=>universalRoll(sheet,state,id,context)
+  const item=actor.items.get(id)
+  if(!item || item.type!=='skill')return
+  const {entry}=readItem(item)
+  if(hasRule(entry,'unique.shared-only'))return
+  return entryCard(entry,id,{sheet,state}).inspect
+}
+
 export function actorView(actor, editable) {
   const backup = gameplayBackup(actor)
   const record = backup.characters[0]
   const { sheet,play } = record
   const state = play.root
-  const rollInputs = new Map()
   const universals = ['health','stamina'].map(id => {
     const inspect = context => universalRoll(sheet,state,id,context)
     const {base,total} = inspect()
-    rollInputs.set(id,inspect)
     return stat(id,id === 'health' ? 'Health' : 'Stamina',base,total)
   })
   const lost=lostRewards(reference,sheet.skills,state)
@@ -171,14 +181,13 @@ export function actorView(actor, editable) {
     const card = entryCard(entry,item.id,{sheet,state,editable,lost},play.independent.find(s=>s.id===entry.id)?.state.effects)
     if(card.independent)card.canPlace=editable && item.isOwner
     if(hasRule(entry,'unique.shared-only'))card.rollable=false
-    else rollInputs.set(item.id,card.inspect)
     return card
   })
   const visible = cards.filter(({entry,flaw}) => flaw ? ownerFlaw(entry) : !hasRule(entry,'unique.shared-only'))
   const lists = ['Combat','Expertise','Independent','Flaws'].map(name => skillList(name,visible,editable))
   const enemy = actor.type === 'enemy'
   const budget = enemy ? enemyBudget(sheet) : characterBudget(sheet)
-  return {record,rollInputs,cards,budget,name:actor.name,portrait:actor.getFlag?.('mutts','importedPortrait')!==undefined ? actor.img : sheet.art || actor.img,kind:enemy ? 'Enemy' : 'Character',
+  return {record,cards,budget,name:actor.name,portrait:actor.getFlag?.('mutts','importedPortrait')!==undefined ? actor.img : sheet.art || actor.img,kind:enemy ? 'Enemy' : 'Character',
     profile:enemy ? [sheet.enemyProfile?.tier,sheet.enemyProfile?.threat].filter(Boolean).join(' · ') : sheet.creationPackage,
     editable,universals,lists,tabs:[...lists.map(l => l.name),'Effects','Build'],...railView(actor,record,state)}
 }

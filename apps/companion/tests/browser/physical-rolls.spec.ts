@@ -32,7 +32,6 @@ test('D100 resource rolls preview, cancel, persist and consume next-roll mode of
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const die = page.getByRole('dialog').getByLabel('D100', { exact: true })
-  await page.getByRole('button',{name:'Start Manual Combat',exact:true}).click()
   const ap = page.getByRole('spinbutton', { name: 'Action Points', exact: true })
   await button('Roll for Action Points').click()
   await die.fill('101')

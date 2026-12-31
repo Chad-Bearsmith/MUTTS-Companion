@@ -47,7 +47,8 @@ export function PlayControls({ roll,state, play, independent, pools, thresholds,
   edit: EditEntity
   editParent: EditEntity
 }) {
-  const inCombat=!!useContext(TrackedTurn)?.turn || play.manualCombat
+  const tracked=useContext(TrackedTurn)
+  const inCombat=!tracked || !!tracked.turn
   const damageLocked = !!state.recoveryLocked || enemy && play.enemyDamageLocked === true
   const block = recoveryBlock(state.damage, thresholds.defeat, damageLocked)
   const recovery = state.defeated && (block
@@ -71,7 +72,7 @@ export function PlayControls({ roll,state, play, independent, pools, thresholds,
     </div>,
     ap: (label) => !inCombat ? null : <>{pools.parent && <ActionPoints label="Parent Action Points" state={play.root} edit={editParent}/>}
       {pools.own && <ActionPoints trigger={<ResourceRoll {...roll} kind="ap"/>} label={label ?? (independent ? 'Autonomous AP' : 'Action Points')} state={state} edit={edit}/>}</>,
-    apThreshold: (label) => !independent && <p className="threshold-line">{label ?? 'Action Point Threshold'} <strong
+    apThreshold: (label) => (!independent || pools.own) && <p className="threshold-line">{label ?? 'Action Point Threshold'} <strong
       title={state.apThreshold !== null ? 'Override' : undefined}>{thresholds.ap ?? '—'}</strong>{state.apThreshold !== null && ' · saved override'}</p>,
   }
   if (settings) return <section className="panel sheet-fields play-trackers" aria-label="Play trackers">
@@ -88,7 +89,7 @@ export function PlayControls({ roll,state, play, independent, pools, thresholds,
       {left && <div className="panel sheet-fields">{!hidden.includes('damage') && !hidden.includes('defeatThreshold') && thresholds.defeat !== null && thresholds.defeat > 0 && <progress className="meter-fill damage" aria-label="Damage toward Defeat Threshold" max={thresholds.defeat} value={state.damage} />}
         {damage.map((node, index) => <Fragment key={index}>{node}</Fragment>)}</div>}
       {right && <div className="panel sheet-fields">
-        {actions[0]}{!independent && !hidden.includes('ap') && !hidden.includes('apThreshold') && thresholds.ap !== null && thresholds.ap > 0 && <progress className="meter-fill ap" aria-label="AP toward end-of-turn threshold" max={thresholds.ap} value={state.ap ?? 0} />}{actions[1]}
+        {actions[0]}{pools.own && !hidden.includes('ap') && !hidden.includes('apThreshold') && thresholds.ap !== null && thresholds.ap > 0 && <progress className="meter-fill ap" aria-label="AP toward end-of-turn threshold" max={thresholds.ap} value={state.ap ?? 0} />}{actions[1]}
       </div>}
     </section>
   }} />

@@ -1,3 +1,4 @@
+import {withPlayRead} from './play-read.js'
 // UI-only catalog controls shared by manual sheet and chat applications.
 import {effectDisplayName} from '@mutts/core/domain/bound-name'
 import {conditionTargetKind} from '@mutts/core/library/automatic-play'
@@ -127,14 +128,14 @@ export function openConditionDialog(kind,recipient,getScope,project,apply){
   const emblem=el('span');emblem.className='emblem';emblem.innerHTML=icon(kind.toLowerCase());dialog.querySelector('.heading').prepend(emblem)
   const form=el('form');form.noValidate=true;dialog.append(form)
   let def,bindings=()=>({}),mode='Magnitude',signature
-  const picker=conditionPicker(form,kind,selection=>{
+  const picker=conditionPicker(form,kind,selection=>withPlayRead(()=>{
     def=selection
     content.hidden=!def;submit.hidden=!def;alert.textContent=''
     const scope=getScope()
     bindings=conditionBinding(binding,def,scope.targets,scope.effects)
     refresh()
     if(def)(binding.querySelector('input')??amount).focus()
-  })
+  }))
   const content=el('div');content.className='condition-fields';content.hidden=true;form.append(content)
   const binding=el('div');content.append(binding)
   const amountLine=el('div'),switcher=el('div')

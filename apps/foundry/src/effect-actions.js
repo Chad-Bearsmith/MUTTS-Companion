@@ -30,11 +30,13 @@ import { button, choose, el, field, normalizeNumbers } from './controls.js'
 export function entities(actor){
   return [actor,...actor.items.filter(i=>i.type==='skill' && i.system.portable && JSON.parse(i.system.portable).entry?.function==='Independent')]
 }
-export function locked(doc,scope=currentScope(doc)){
+export function locked(doc,scope){
   const revision=(doc.actor??doc).getFlag('mutts','cleanupRevision')??'initial'
   const lock=doc.getFlag('mutts','recoveryLock')
   if(lock?.revision===revision && (lock.combats??[lock.combat]).some(id=>globalThis.game.combats.get(id)?.started))return true
-  return doc.type==='enemy' && (scope.record.play.enemyDamageLocked ||
+  if(doc.type!=='enemy')return false
+  scope??=currentScope(doc)
+  return (scope.record.play.enemyDamageLocked ||
     (!lock && scope.state.defeated && Boolean(enemyCombat(doc))))
 }
 function enemyCombat(doc){
@@ -194,15 +196,11 @@ export function prepareEffectTask(doc,task,opposing=0,adjustment=0){
       break
     }
     case 'autonomous': {
-      const n=numberTag(readItem(doc).entry.tags,'independent.autonomous-n')
-      if(!n||state.ap===null||state.defeated)return null
-      if(combatFor(doc)){
-        const grant=autonomousGrant(doc,target)
-        if(!grant)return null
-        Object.assign(changes,grant)
-      }
-      details='Action Points '+state.ap+' → '+n
-      target.ap=n
+      if(state.ap===null || state.defeated || !combatFor(doc))return null
+      const grant=autonomousGrant(doc,target)
+      if(!grant)return null
+      Object.assign(changes,grant)
+      details='Action Points '+state.ap+' → '+target.ap
       break
     }
     case 'free': {

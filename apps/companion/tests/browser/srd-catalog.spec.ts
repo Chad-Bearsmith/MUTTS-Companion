@@ -32,3 +32,36 @@ test('SRD headings select the chapter category, ambiguous Tags resolve in contex
   await article.locator('h1').getByRole('link').click()
   await expect(page.getByRole('status').filter({ hasText: publishedConditions.conditions.length + ' conditions found' })).toBeVisible()
 })
+
+test('Rulebook examples, heading Tags and Reference links preserve the passage',async({page})=>{
+  const article=page.locator('article.srd-prose')
+  for(const [chapter,expected] of [
+    ['skill-rules',{'Passive':'function.passive','Explosive 1':'unique.explosive-n'}],
+    ['skill-advancement',{'Universal':'function.universal'}],
+    ['skill-tags',{'Use 5 Boost':'restriction.use-n-x','On Use N Boost':'trigger.on-x'}],
+    ['example-flaws',{'Amplify Fire':'bane.amplify-x'}],
+    ['example-skills',{'1 Free':'unique.n-free','Autonomous 1':'independent.autonomous-n','Exhausting 2 Summon':'independent.x-summon',
+      'Exhausting 2':'restriction.exhausting-n','7 Charges':'restriction.charges','Wildshape Boon':'boon.z-boon',
+      'Remove Hidden':'effect.remove-specific','If Wildshape':'restriction.if-x','On Fire':'trigger.on-x','On Piercing':'trigger.on-x',
+      'Reduce Fire':'boon.reduce-x','Boost Health':'boon.boost-x-universal-or-category','Boost Stamina':'boon.boost-x-universal-or-category'}],
+    ['wealth-rewards',{'1 Use':'reward.uses','5 Uses':'reward.uses','Attached To Enchanted Sword':'reward-unique.attached-to-x','Cumulative Boost Attack':'boon.cumulative-x'}],
+    ['environmental-effects',{'Fatigue':'condition.bane.fatigue','Amplify Void':'bane.amplify-x','Recurring Fire':'bane.recurring-x','Boost Attack':'boon.boost-x-universal-or-category'}],
+  ] as const){
+    await page.goto('/#/srd/'+chapter)
+    for(const [text,id] of Object.entries(expected)){
+      const section=['Universal','Passive'].includes(text)?article.getByRole('heading'):article
+      const link=section.getByRole('link',{name:'['+text+']',exact:true})
+      await expect(link).toHaveCount(text==='Autonomous 1'?3:['Wildshape Boon','Remove Hidden'].includes(text)?2:1)
+      await expect(link.first()).toHaveAttribute('href',new RegExp('entry='+id+'&reader='+chapter))
+    }
+  }
+  await expect(article.getByRole('link',{name:'[Interactable]'})).toHaveAttribute('href','#/srd/environmental-effects/environmental-tags')
+  await article.getByRole('link',{name:'[Fatigue]'}).click()
+  await expect(page.locator('#reference-condition\\.bane\\.fatigue')).toHaveAttribute('open','')
+  await page.goto('/#/srd/example-skills/independent-skills')
+  await article.getByRole('link',{name:'[Autonomous 1]'}).first().click()
+  await page.locator('[id="reference-independent.autonomous-n"]').getByRole('link',{name:'[Independent]',exact:true}).first().click()
+  await expect(page).toHaveURL(/entry=function\.independent&reader=example-skills%2Findependent-skills/)
+  await page.getByRole('link',{name:'Rulebook',exact:true}).click()
+  await expect(page).toHaveURL(/#\/srd\/example-skills\/independent-skills$/)
+})

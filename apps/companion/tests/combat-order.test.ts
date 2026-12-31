@@ -2135,3 +2135,28 @@ test('Initiative · if the last holder already acted, its delay precedes the nex
   assert.equal(first.play!.root.effects[0].current,3)
   assert.equal(first.review?.round,5)
 })
+
+test('Edition 54 · cap Autonomous AP at owner turn end and add one grant after a Reaction', async () => {
+  const {begin,endTasks}=await import('../src/shared/turn-review.ts')
+  const a=participant('Rowan'), room=encounter(a), id=crypto.randomUUID()
+  a.sheet.skills=[{id,name:'Prism',description:'',function:'Independent',total:20,buildPoints:null,
+    entity:emptyIndependentBuild(),tags:[tag('independent.autonomous-n',{N:'2'})]}]
+  a.play=resolveCorePlay(a.play,a.sheet)
+  room.round=3
+  Object.assign(a,{position:2,review:{children:{[id]:2}}})
+  const pool=()=>a.play.independent[0].state
+  applyCommand(room,'gm',order(room,'start'))
+  assert.equal(pool().ap,2)
+  a.play.root.ap=1
+  pool().ap=4
+  assert.deepEqual(endTasks(a).excess,[{id,name:'Prism',ap:4,cap:2}])
+  finish(a,undefined,[])
+  assert.equal(a.play.root.ap,1)
+  assert.equal(pool().ap,2)
+  pool().ap=1
+  room.round++
+  begin(room)
+  assert.equal(pool().ap,3)
+  begin(room)
+  assert.equal(pool().ap,3)
+})

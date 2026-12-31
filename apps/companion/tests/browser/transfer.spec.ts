@@ -80,7 +80,7 @@ test('Transferable · offline local combat can also move both library Skills wit
   await button(page,'Confirm').click()
   await expect(page.locator('.combat-row')).toHaveCount(0)
   await page.goto(url)
-  await expect(page.getByLabel('Action Points', { exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('Action Points', { exact: true })).toHaveValue('0')
   await expect(page.locator('.play-sheet')).not.toContainText('Ember Lance')
   await link(page, '← Characters').click()
   await link(page, 'Rowan').click()

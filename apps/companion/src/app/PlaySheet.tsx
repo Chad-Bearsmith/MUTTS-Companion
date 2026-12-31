@@ -1,4 +1,3 @@
-import {combatPlay,hasUnresolved} from '../library/combat-copy'
 import { availableTarget, awaitingDeployment } from '../library/combat-targets'
 import { inheritedFlaw, ownerFlaw } from '@mutts/core/library/summon-flaws'
 import { disablePools } from '@mutts/core/library/skill-payment'
@@ -25,7 +24,7 @@ import type { SessionChange } from '../library/session-improvement'
 import { NativeFields } from './NativeFields'
 import type { NativeFieldSetting } from '@mutts/core/domain/native-sheet-fields'
 import type { ComponentProps, ReactNode } from 'react'
-import { independentPools } from '@mutts/core/library/skill-trackers'
+import { autonomousAmount, independentPools } from '@mutts/core/library/skill-trackers'
 import { skillTargets } from '@mutts/core/library/automatic-play'
 import { TrackedTurn } from './TrackedTurn'
 import { useContext, useLayoutEffect, useEffect, useId, useRef, useState } from 'react'
@@ -267,6 +266,7 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
   const health = modifiedTotal(healthBase, healthSkill, state.effects, conditionCatalogKey)
   const stamina = modifiedTotal(staminaBase, staminaSkill, state.effects, conditionCatalogKey)
   const thresholds = effectiveThresholds(state, health, independent ? undefined : stamina, independent ? undefined : sheet, 'display')
+  if(independent)thresholds.ap=autonomousAmount(coreReference,independent)||null
   const displayHealth = independent && independentCost
     ? skillBase(independent, independentCost, sheet, 'display').total : sheetUniversalTotal(sheet, 'health', 'display')
   const displayStamina = sheetUniversalTotal(sheet, 'stamina', 'display')
@@ -487,12 +487,6 @@ export function PlaySheet({ onActivation, transfer, character, independent, onCh
           <p>{enemy
             ? `${sheet.enemyProfile?.tier ?? 'Basic'} ${sheet.enemyProfile?.threat ?? 'Foe'}`
             : sheet.creationPackage}</p>
-          {!enemy && !temporary && (play.manualCombat ? <small>Manual Combat</small> :
-            <button type="button" className="secondary-button" onClick={async()=>{
-              if(hasUnresolved(play) && !window.confirm('Start manual combat? Unresolved Skills and effects will be lost.'))return
-              try{await onChange(p=>({...combatPlay(p,false),notes:p.notes,manualCombat:true}),character.revision)}
-              catch(e){setError((e as Error).message)}
-            }}>Start Manual Combat</button>)}
           {enemy || temporary ? enemyAction : <CleanupButton key={tab} action="scene" beforeReview={beforeReview} play={play} sheet={sheet} revision={character.revision}
             onApply={onEndScene ?? ((change, revision) => onChange(current => change(sheet, current).play, revision, undefined, true))} />}
         </>}

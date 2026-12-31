@@ -17,7 +17,6 @@ test('local combat uses unnumbered, independent Character copies alongside numbe
   await link('Ada').click()
   const library = page.url()
   const damage = page.getByLabel('Damage Value', { exact: true })
-  await page.getByRole('button',{name:'Start Manual Combat',exact:true}).click()
   const ap = page.getByLabel('Action Points', { exact: true })
   await damage.fill('17')
   await ap.fill('3')
@@ -87,7 +86,7 @@ test('local combat uses unnumbered, independent Character copies alongside numbe
   await expect(page.locator('.combat-row')).toHaveCount(0)
   await page.goto(library)
   await expect(damage).toHaveValue('18')
-  await expect(ap).toHaveCount(0)
+  await expect(ap).toHaveValue('0')
 })
 
 test('A local Character rejoins the same encounter identity through reloads and repeated returns',async({page})=>{
@@ -135,7 +134,6 @@ test('offline late Deployment clears library AP and earned AP on re-entry',async
   await button('Import 2 Sheets').click()
   await link('Characters').click()
   await link('Zed').click()
-  await page.getByRole('button',{name:'Start Manual Combat',exact:true}).click()
   const library=page.getByLabel('Action Points',{exact:true})
   await library.fill('5')
   await library.blur()

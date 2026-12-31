@@ -1,10 +1,10 @@
 import {activeTurn} from './turns.js'
 import {combatFor,memberFor,needsDeployment,checkDeployment} from './encounter.js'
-import {mapped,sceneZones,tokenFor,tokenMoves,placement,zoneOf,removed,recoveryRemoved,nearest,at} from './zone-position.js'
+import {independentEntry,mapped,sceneZones,tokenFor,tokenMoves,placement,zoneOf,removed,recoveryRemoved,nearest,at} from './zone-position.js'
 import {combatZones,independentRules} from '@mutts/core/library/combat-zones'
 import { activationPrompt } from './activation.js'
 import { renderSummonPreview, summonOperations, unsummon } from './summoning.js'
-import { readItem } from './exchange.ts'
+import { withPlayRead } from './play-read.js'
 import { icon } from './icons.js'
 import { el, button, promptActions, sheetDialog, showDialog } from './controls.js'
 
@@ -32,7 +32,7 @@ export async function repairIndependentArt(item) {
         // A token in mid-animation can still show the old icon after a manual edit.
         const current=token._source?.texture?.src ?? token.texture.src
         if(!skill?.actor || skill.type!=='skill' || current!==skill.constructor.DEFAULT_ICON)continue
-        const {entry}=readItem(skill)
+        const entry=independentEntry(skill)
         if(entry.function!=='Independent')continue
         const src=tokenArt(skill,entry)
         if(src && src!==current)await token.update({'texture.src':src},{animate:false})
@@ -46,7 +46,7 @@ export async function repairIndependentArt(item) {
 // A placed Independent and its map token have separate lifetimes. In
 // particular, replacing a deleted token must not reapply deployment effects.
 export function placementAction(item,scene=globalThis.canvas?.scene){
-  const entry=readItem(item).entry,prior=placement(item)
+  const entry=independentEntry(item),prior=placement(item)
   if(prior && independentRules(entry).summon){
     if(removed(item))return 'Summon'
     if(tokenFor(item,scene))return 'Unsummon'
@@ -56,7 +56,7 @@ export function placementAction(item,scene=globalThis.canvas?.scene){
 
 export function summonLock(item){
   if(recoveryRemoved(item.actor))return 'The owner has been removed from combat.'
-  if(recoveryRemoved(item) && !independentRules(readItem(item).entry).revive)
+  if(recoveryRemoved(item) && !independentRules(independentEntry(item)).revive)
     return 'This Independent cannot recover until combat ends.'
 }
 
@@ -103,7 +103,7 @@ export function refreshPlaceButtons(){
 
 function verify(item,board){
   if(!board?.ready || !board.scene)throw new Error('Open a scene to place this Independent.')
-  if(!item?.actor||!item.isOwner||!item.actor.items.has(item.id)||readItem(item).entry.function!=='Independent')
+  if(!item?.actor||!item.isOwner||!item.actor.items.has(item.id)||independentEntry(item).function!=='Independent')
     throw new Error('Choose an Independent Skill you own.')
   checkDeployment(item)
   const combat=combatFor(item)
@@ -114,7 +114,7 @@ function verify(item,board){
 function tokenAt(item,board,point){
   const {x,y}=board.grid.getSnappedPoint(point,{mode:globalThis.CONST.GRID_SNAPPING_MODES.TOP_LEFT_CORNER})
   return item.actor.getTokenDocument({
-    x,y,name:item.name,actorLink:false,texture:{src:tokenArt(item,readItem(item).entry)},
+    x,y,name:item.name,actorLink:false,texture:{src:tokenArt(item,independentEntry(item))},
     flags:{mutts:{independentItem:item.uuid}},
   },{parent:board.scene})
 }
@@ -179,7 +179,7 @@ export async function placeIndependent(item,board,point,requested,{redeploy=fals
       const success=await gm.query(placementQuery,{item:item.uuid,scene:scene.id,combat:globalThis.game.combat?.id,
         action:mode,x:point.x,y:point.y,zone:requested,ownerZone:expectedOwnerZone,expected})
       if(success!==true)throw new Error('The GM could not confirm placement. Review the scene before retrying.')
-      if(mode==='Summon' && independentRules(readItem(item).entry).costs.length)activationPrompt(item)
+      if(mode==='Summon' && independentRules(independentEntry(item)).costs.length)activationPrompt(item)
       return true
     }
     if(restore){
@@ -190,7 +190,7 @@ export async function placeIndependent(item,board,point,requested,{redeploy=fals
         muttsRelocate:true,animate:false}])
     }
     const token=existing??await tokenAt(item,board,point)
-    const entry=readItem(item).entry,rules=independentRules(entry)
+    const entry=independentEntry(item),rules=independentRules(entry)
     const prior=placement(item)
     const saved=prior?.children?.[entry.id]
     const current=zoneOf(existing)??saved
@@ -223,12 +223,13 @@ export async function placeIndependent(item,board,point,requested,{redeploy=fals
   }finally{placing.delete(key)}
 }
 
-async function requestPlacement(item,board,point,drop=false){
+async function requestPlacement(item,board,point,drop=false,expectedAction){
   verify(item,board)
   const scene=board.scene,action=placementAction(item,scene)
+  if(expectedAction && action!==expectedAction)throw new Error('Review the current deployment.')
   const blocked=action==='Summon' && summonLock(item)
   if(blocked)throw new Error(blocked)
-  const entry=readItem(item).entry,rules=independentRules(entry)
+  const entry=independentEntry(item),rules=independentRules(entry)
   const existing=tokenFor(item,scene)
   if(action==='Unsummon'){
     if(drop)throw new Error('This Independent already has a token. Drag the token to move it.')
@@ -290,14 +291,13 @@ export function registerIndependentDrops() {
   })
   globalThis.Hooks.on('dropCanvasData', (board, data) => {
     if (data.type !== 'mutts-independent') return
-    globalThis.fromUuid(data.uuid).then(item => requestPlacement(item,board,data,true)).catch(error => globalThis.ui.notifications.error(error.message))
+    globalThis.fromUuid(data.uuid).then(item => withPlayRead(()=>requestPlacement(item,board,data,true))).catch(error => globalThis.ui.notifications.error(error.message))
     return false
   })
 }
 
 export function placeAtViewCenter(item,action) {
   const board=globalThis.canvas
-  verify(item,board)
-  if(action && placementAction(item,board.scene)!==action)throw new Error('Review the current deployment.')
-  return requestPlacement(item,board,{x:board.stage.pivot.x,y:board.stage.pivot.y})
+  if(!board?.ready || !board.scene)throw new Error('Open a scene to place this Independent.')
+  return withPlayRead(()=>requestPlacement(item,board,{x:board.stage.pivot.x,y:board.stage.pivot.y},false,action))
 }

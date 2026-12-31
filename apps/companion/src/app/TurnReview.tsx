@@ -147,7 +147,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
   const unlocked = !deploy && round > 1 && !play.root.recoveryLocked
   const { rolls, effects, delayed } = unlocked ? startTasks(actor) : { rolls: [], effects: [], delayed: [] }
   const early = unlocked ? due(actor, round, 'start') : []
-  const { compel, disable } = endTasks(actor)
+  const { compel, disable, excess } = endTasks(actor)
   const event=actor.review?.reactionTask
   const changed=changedEvent(actor)
   const held=!!event && heldEvent(actors,round,event.id,room.zones)
@@ -200,7 +200,7 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
     ? (waiting || !!error) && !hidden
     : round > 1 && !deploy && allowed && (start ? !hidden && (owned(actor) || end || !!advance && !!firstFormer) : end)
   const required = deploy || start || closing
-  const outgoing = round > 1 && !!(ap !== undefined || pending.length || disable.length || compel.length)
+  const outgoing = round > 1 && !!(ap !== undefined || excess.length || pending.length || disable.length || compel.length)
   function open() {
     if (!required && !outgoing && !held && (!event?.to || event.success!==undefined)) return finish()
     hide(false)
@@ -383,20 +383,18 @@ export function TurnReview({ room, actor, busy, advance, edit }: Props) {
                   </>
                 ) : (
                   <>
-                    {ap !== undefined && (
-                      <div className="pr-box">
+                    {[...(ap===undefined ? [] : [{id:'',name:'',ap:play.root.ap!,cap:ap}]),...excess].map(row=>(
+                      <div className="pr-box" key={row.id}>
                         <div className="pr-pair">
-                          <b>Action Points</b>
-                          <strong>
-                            {play.root.ap} → {ap}
-                          </strong>
+                          <b>{row.name ? row.name+' · Autonomous AP' : 'Action Points'}</b>
+                          <strong>{row.ap} → {row.cap}</strong>
                         </div>
                         <div className="pr-pair">
-                          <small>Threshold {ap}</small>
-                          <small>−{play.root.ap! - ap} AP</small>
+                          <small>Threshold {row.cap}</small>
+                          <small>−{row.ap-row.cap} AP</small>
                         </div>
                       </div>
-                    )}
+                    ))}
                     {disable.map((g) => (
                       <div className="pr-pair pr-soft" key={g.task}>
                         {g.label}

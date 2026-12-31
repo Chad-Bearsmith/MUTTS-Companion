@@ -1,3 +1,4 @@
+import {withPlayRead} from './play-read.js'
 import {currentScope} from './play.js'
 import {independentLink} from './independent-token.js'
 
@@ -6,14 +7,30 @@ const bars = {
   actionPoints: {label: 'Action Points', resource: 'ap', threshold: 'ap', color: 0xacd2b7},
 }
 
+// Foundry reads both getters repeatedly while drawing a token. Keep values
+// only for the current synchronous batch. Document hooks invalidate them sooner.
+let readings
+function barScope(doc) {
+  if (!readings) {
+    readings=new WeakMap()
+    globalThis.queueMicrotask(()=>{readings=undefined})
+  }
+  const old=readings.get(doc)
+  const parent=doc.actor?.system?.portable
+  if(old && old.source===doc.system.portable && old.parent===parent)return old.scope
+  const scope=currentScope(doc)
+  readings.set(doc,{scope,source:doc.system.portable,parent})
+  return scope
+}
+
 export function actorBar(actor, attribute) {
   const bar = bars[attribute]
   const link = independentLink(actor)
   const doc = link ? globalThis.fromUuidSync(link) : actor
   if (!doc?.system?.portable || (link && doc.documentName !== 'Item')) return null
-  let scope = currentScope(doc)
+  let scope = barScope(doc)
   if (link && bar.resource === 'ap' && scope.state.ap === null) {
-    scope = currentScope(doc.actor)
+    scope = barScope(doc.actor)
   }
   const value = scope.state[bar.resource]
   return value === null ? null : {value, max: scope.limits[bar.threshold] ?? 0}
@@ -26,6 +43,9 @@ function displayedSlots(doc) {
 
 export function registerTokenBars() {
   const {CONFIG, Hooks} = globalThis
+  for(const type of ['Actor','Item','ActiveEffect','Combat','Token']){
+    for(const action of ['create','update','delete'])Hooks.on(action+type,()=>{readings=undefined})
+  }
   for (const type of ['character', 'enemy']) {
     CONFIG.Actor.trackableAttributes[type] = {bar: Object.keys(bars), value: []}
   }
@@ -60,7 +80,9 @@ export function registerTokenBars() {
   })
 
   CONFIG.Token.objectClass = class extends CONFIG.Token.objectClass {
-    _applyRenderFlags(flags) {
+    _applyRenderFlags(flags) { return withPlayRead(()=>this._refreshMuttsBars(flags)) }
+
+    _refreshMuttsBars(flags) {
       super._applyRenderFlags(flags)
       if (flags.refreshSize) this._nativeTooltipY = this.tooltip.y
       if (this._nativeTooltipY === undefined || !(flags.refreshSize || flags.refreshBars || flags.refreshState)) return

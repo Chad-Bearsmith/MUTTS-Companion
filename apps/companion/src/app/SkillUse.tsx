@@ -35,7 +35,7 @@ import {RemovalChoices} from './RemovalChoices'
 import {declareRemoval,declaredTotal,ignoredBanes,removalSettings,type Picks} from '../library/removal-declaration'
 import {RemoveEffect} from './RemoveEffect'
 import {removalRule} from '../library/removal'
-import {listZones} from '../storage/environment'
+import {Check} from './Check'
 import type {EnvironmentalZone} from '../library/environment'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import {StuntPanel} from './Stunt'
@@ -58,7 +58,7 @@ import { applyIncomingModifiers } from '@mutts/core/library/skill-totals'
 import { resolveCorePlay } from '../library/core'
 import { skillEffectOptions, paymentPools, paySkill, resolveTable, skillRange, replaceUse, paymentOptions } from '../library/skill-use'
 import type { ChangePlay } from '../storage/characters'
-import { listCombat } from '../storage/combat'
+import { combatSnapshot, listCombat } from '../storage/combat'
 import { conditionTargets } from '../library/condition-targets'
 import { alphabetical } from './alphabetical'
 
@@ -177,8 +177,10 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const trigger=pending?.reactionTrigger??event?.trigger
   const expertise=printed.function==='Expertise'
   const tracked=!!(inTracker||shared)
-  const inCombat=!!play.manualCombat || !!shared?.view.turn || !!(inTracker && (character as {current?:boolean}).current!==undefined)
-  const {payment,pool,plan,methods,pools}=paymentOptions(skill,play,owner,method,preferredPool,inCombat)
+  const [combatTask,setCombatTask]=useState(false)
+  const inCombat=tracked ? !!shared?.view.turn || !!(inTracker && (character as {current?:boolean}).current!==undefined)
+    : !expertise || combatTask
+  const {payment,pool,plan,methods,pools}=paymentOptions(skill,play,owner,method,preferredPool,tracked,inCombat)
   const rules=eligibility(pending?.deferredTags ? {...skill,tags:pending.deferredTags} : skill,
     participants,selfKey,payment==='deployment'||review==='deployment',trigger,shared?.view.zones??zones,tracked,{removal:pending?.removal})
   const declared=expertise?[]:rules.automatic&&(shared||inTracker)?rules.expand([]):selection
@@ -198,7 +200,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const casterTurn=shared ? shared.view.turn===character.id : turnActor.current===true
   const waitingForTurn=!!pending && (shared?.view.turn || (inTracker && turnActor.current!==undefined)
     ? waitingForDelay(pending,round,turnActor.surprise,casterTurn)
-    : !play.manualCombat && /^start of your turn after/i.test(pending.combat?.delay?.when??pending.removal?.delay?.when??''))
+    : tracked && /^start of your turn after/i.test(pending.combat?.delay?.when??pending.removal?.delay?.when??''))
   const last=currentCooldown(state,skill.id)
   const status=skillAvailability(printed,state,round,last)
   const active=skillAvailability(skill,state,round,last)
@@ -245,6 +247,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const gm=plan.automatic||!resultRoll.ok
   const {choice,options,degrees}=resultRoll
   const tableTask=expertise&&!tracked
+  const apPreview=inCombat&&<div><dt>Action Points</dt><dd>{payment === 'critical' ? 'No Effort · 0 AP' : plan.ownShare === null ? plan.ap + ' → ' + (plan.points <= plan.ap ? Math.max(0,plan.ap-plan.points-(choice==='Overextended Effort'?1:0)) : 'Insufficient') : plan.ownShare + ' from ' + owner?.name + ' · ' + (plan.points - plan.ownShare) + ' from ' + character.name}</dd></div>
   const ids=tableTask && !delayed ? linked(skill).map(t=>t.id) : []
   const final=tableTask && !delayed && resultRoll.valid
     ? taskOutcome({degrees,choice,weak:ids.includes('restriction.weak'),minimal:ids.includes('restriction.minimal')},[],selfKey).degrees
@@ -307,8 +310,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   })
   function start() {
     void commit(async () => {
-      const rows: Character[] = shared ? shared.view.actors : inTracker ? await listCombat() : []
-      const availableZones=shared?.view.zones??(inTracker && !shared?await listZones():[])
+      const {actors:rows,zones:availableZones=[]}:{actors:Character[];zones?:EnvironmentalZone[]}=shared?.view ?? (inTracker ? await combatSnapshot() : {actors:[],zones:[]})
+      setCombatTask(false)
       let hasPending=uses.length>0
       if(!shared){
         setZones(availableZones)
@@ -345,7 +348,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       let liveRules=rules
       let liveZones=shared?.view.zones??zones
       if(!shared && inTracker && (triggerId || removalRule(skill))){
-        const [actors,areas]=await Promise.all([listCombat(),listZones()])
+        const {actors,zones:areas}=await combatSnapshot()
         const event=triggerId?reactionEvents(actors,round,skill,selfKey).find(e=>e.id===triggerId):undefined
         if(triggerId&&!event)throw new Error('This trigger has changed.')
         setZones(areas)
@@ -391,8 +394,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       const timing=delayed?{when:mandatory||'Indefinitely',deferred:false}:undefined
       const prepared=prepareCombatUse(printed,draft,damage?.id??'',rollTotal,[],[],timing)
       const useId=crypto.randomUUID()
-      await onChange(current=>paySkill(current,prepared.skill,owner,choice==='No Effort'?'critical':'ap',pool,
-        prepared.combat,undefined,useId,undefined,rollMode,roll,[]),character.revision)
+      await onChange(current=>paySkill(current,prepared.skill,owner,payment,pool,
+        prepared.combat,undefined,useId,undefined,rollMode,roll,[],undefined,undefined,false,undefined,undefined,!inCombat),character.revision)
       playNotice(skill.name,resultRoll.tag,adjustment,choice,recordRoll(play,sheet,resultRoll,skill,owner).receipt)
       setOpen(false)
     })
@@ -404,8 +407,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       if(shared)await shared.send({type:'combat-resolve',useId:paid.useId,id:character.id,owner:owner?.id,skill:skill.id,input})
       else{
         if(inTracker){
-          const actors=await listCombat()
-          requireResponses(actors,round!,paid.useId,await listZones())
+          const {actors,zones:areas}=await combatSnapshot()
+          requireResponses(actors,round!,paid.useId,areas)
           checkReactions(actors,paid,selfKey,input)
         }
         const recipient=candidates.find(row=>row.key===input.target)
@@ -464,8 +467,8 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     void commit(async()=>{
       if(shared)await shared.send({type:'resolve',mode:'table',id:character.id,owner:owner?.id,skill:pending.id,useId:pending.useId,target:'',option:'',amount:0,binding:''})
       else {
-        const actors=await listCombat()
-        if(round && (waitingOn(actors,round,pending.useId,await listZones()) || committedResponse(actors,pending.useId!)))throw new Error('Awaiting Reaction')
+        const {actors,zones:areas}=await combatSnapshot()
+        if(round && (waitingOn(actors,round,pending.useId,areas) || committedResponse(actors,pending.useId!)))throw new Error('Awaiting Reaction')
         const resolved=resolveExpertise(pending,actors,selfKey)
         await onChange(p=>editEntity(p,owner?.id,s=>replaceUse(s,resolved)),character.revision)
       }
@@ -544,7 +547,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
             {button('Success',()=>recordTable('Success'),true)}
           </div>
         </>}
-      </section>:pending?.removal ? <RemoveEffect participants={participants} guard={owner?.name??character.name} manual={!tracked||reactionMode(participants)==='Manual'} round={round} links={links} rules={rules} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onDone={finished=>{if(finished)setOpen(false);else if(!shared&&inTracker)void Promise.all([listCombat(),listZones()]).then(([enemies,zones])=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack manual={!tracked||reactionMode(participants)==='Manual'} links={links} areas={shared?.view.zones??zones} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={effectiveUse!} candidates={candidates} self={selfKey} onApply={finishCombat} onCancel={required?undefined:()=>setOpen(false)} busy={busy}/> : pending && option ? <>
+      </section>:pending?.removal ? <RemoveEffect participants={participants} guard={owner?.name??character.name} manual={!tracked||reactionMode(participants)==='Manual'} round={round} links={links} rules={rules} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} use={pending} people={candidates} zones={shared?.view.zones??zones} actor={character.id} self={selfKey} revision={character.revision} owner={owner?.id} onChange={onChange} busy={busy} commit={commit} onDone={finished=>{if(finished)setOpen(false);else if(!shared&&inTracker)void combatSnapshot().then(({actors:enemies,zones})=>{setEnemies(enemies);setZones(zones)})}}/> : pending?.combat?.remaining.length ? <ResolveAttack manual={!tracked||reactionMode(participants)==='Manual'} links={links} areas={shared?.view.zones??zones} key={selectedUse} drafts={fdosDrafts} setDrafts={setFdosDrafts} paid={effectiveUse!} candidates={candidates} self={selfKey} onApply={finishCombat} onCancel={required?undefined:()=>setOpen(false)} busy={busy}/> : pending && option ? <>
       <h4>{effectDisplayName(option)}</h4>
       {pending.options.length > 1 && <label>Effect<select value={option.id} onChange={e => { setOption(e.target.value); setBinding(''); setRecipient('') }}>
         {pending.options.map(item => <option key={item.id} value={item.id}>{effectDisplayName(item)}</option>)}</select></label>}
@@ -561,7 +564,10 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
     </> : <>
       <div className="tag-chips"><small className="function-tag">{skill.function}</small>
         {displayTags(available).map(t=><small key={t.id} className={draft.tags.includes(t)?'stunted':''}>{tagDisplayName(t)}</small>)}</div>
-      <SkillRollFields targetless={expertise} roll={resultRoll} context={targetContext} onContext={setContext}
+      <SkillRollFields combat={tableTask && <div className="expertise-combat">
+          <Check label="In Combat" caption="In Combat" checked={combatTask} onChange={setCombatTask}/>
+          <small>· {inCombat ? plan.points : paymentOptions(skill,play,owner,method,preferredPool,false,true).plan.points} AP</small>
+        </div>} targetless={expertise} roll={resultRoll} context={targetContext} onContext={setContext}
         fixed={deferred?'Deferred Targets':declared.length?(targetContext==='ordinary'?'Self':'Other Target'):undefined}
         onMode={value=>{setRollMode(value);chooseCritical('')}}/>
       <PlayNumber wholeInput label="Difficulty Modifier" value={difficulty} min={-Number.MAX_SAFE_INTEGER} onChange={v=>{setDifficulty(v);chooseCritical('')}} onStep={delta=>{setDifficulty(difficulty+delta);chooseCritical('')}}/>
@@ -625,7 +631,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
       {restriction&&<p className="sheet-note" role="status">{restriction}</p>}
       <div className="removal-cost">
       {inCombat&&<>
-      <h4>Cost</h4>
+      {!tableTask&&<h4>Cost</h4>}
       {methods.length>1&&payment!=='critical'&&review!=='deployment'?
         <label>Payment<select value={payment} onChange={e=>setPayment(e.target.value)}>
           {methods.map(m=><option key={m} value={m}>{m==='ap'?'Action Points':m==='free'?'Free Use':'End of Deployment Round'}</option>)}
@@ -638,10 +644,11 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
         <label>AP from {owner?.name}<input type="number" min={plan.split.min} max={plan.split.max} value={plan.ownShare} onChange={e=>setPool('split/'+e.target.value)}/></label>}
       </>}
       {(inCombat || !!plan.boons.length || !!plan.counters.length || !!plan.damage) &&
-      <dl className="skill-use-terms">{inCombat&&<div><dt>Action Points</dt><dd>{payment === 'critical' ? 'No Effort · 0 AP' : plan.ownShare === null ? plan.ap + ' → ' + (plan.points <= plan.ap ? Math.max(0,plan.ap-plan.points-(choice==='Overextended Effort'?1:0)) : 'Insufficient') : plan.ownShare + ' from ' + owner?.name + ' · ' + (plan.points - plan.ownShare) + ' from ' + character.name}</dd></div>}
+      <dl className="skill-use-terms">{!tableTask&&apPreview}
         {plan.boons.map(b => <div key={b.name}><dt>{b.name || 'Choose a Boon'}</dt><dd>{b.magnitude} → {b.cost > b.magnitude ? 'Insufficient' : b.after}</dd></div>)}
         {plan.counters.map(c => <div key={c.label}><dt>{c.label}</dt><dd>{c.count} → {Math.max(0, c.count - 1)}</dd></div>)}
-        {!!plan.damage && <div><dt>Damage Value</dt><dd>{state.damage} → {state.damage + plan.damage}</dd></div>}</dl>}
+        {!!plan.damage && <div><dt>Damage Value</dt><dd>{state.damage} → {state.damage + plan.damage}</dd></div>}
+        {tableTask&&apPreview}</dl>}
       {!round && !!plan.manual.length && <p className="sheet-note">Track at the table · {plan.manual.join(', ')}</p>}
       {!restriction&&!plan.available&&<p className="sheet-note">This payment is unavailable.</p>}
       {tableTask?button(delayed?'Delay Skill':'Done',finishExpertise,true,!dieValid||!!restriction||blocked||status.expended||!plan.available):

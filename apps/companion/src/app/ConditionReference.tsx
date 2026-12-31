@@ -1,3 +1,4 @@
+import { referenceText } from './RuleText'
 import { conditionKinds, findConditions } from '@mutts/core/library/condition-reference'
 import type { ConditionDefinition } from '@mutts/core/library/condition-reference'
 import { coreConditions } from '../library/core'
@@ -11,7 +12,7 @@ export function ConditionReference({ entry, params }: { entry?: string; params?:
 
   function renderCondition(condition: ConditionDefinition) {
     return <ReferenceEntry key={condition.id} id={condition.id} view={view} summary={condition.label + ' · ' + condition.kind}>
-      <p>{condition.ruleText}</p>
+      <p>{referenceText(condition.ruleText, params, 'Skill', condition.kind+' Tags')}</p>
     </ReferenceEntry>
   }
 

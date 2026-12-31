@@ -10,7 +10,7 @@ import { sheetScroller, positionEffectsPane, replaceSheet, syncList } from './sh
 import { bindPlaySheet } from './play-sheet.js'
 import { newItem } from './exchange.ts'
 import { stepWealth } from './wealth.ts'
-import { actorView } from './sheet-model.js'
+import { actorInspection, actorView } from './sheet-model.js'
 import {bindSkills} from './skill-controls.js'
 import { rollDialog, rollUntrained } from './roll.js'
 import { el, button } from './controls.js'
@@ -112,7 +112,7 @@ export function actorSheetClass(exportFile) {
           if (data.roll) {
             const id = data.roll, skill = [...view.universals,...view.cards].find(s => s.id === id)
             const start=()=>rollDialog(actor,skill.name,(...args) => {
-              const inspect = actorView(actor,this.isEditable).rollInputs.get(id)
+              const inspect = actorInspection(actor,id)
               if (!inspect) throw new Error('This Skill has changed. Reopen the roll.')
               return inspect(...args)
             })

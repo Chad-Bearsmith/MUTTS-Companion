@@ -530,3 +530,20 @@
 }
 
 .sheet-dialog .skill-use .skill-roll-fields.targetless {grid-template-columns:minmax(0,1fr)}
+
+.sheet-dialog .skill-use .skill-roll-fields.table-expertise {
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 6px 12px;
+}
+.table-expertise .expertise-combat {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 40px;
+  white-space: nowrap;
+}
+.table-expertise .expertise-combat .checkbox-row {font-weight: 700; margin: 0}
+.table-expertise .expertise-combat small {color: var(--muted)}

@@ -1,3 +1,4 @@
+import {registerCardContent} from './card-content.js'
 import {memberFor,currentEncounter} from './encounter.js'
 import {startPending} from './turns.js'
 import {commitReceipt} from './card-receipt.js'
@@ -465,7 +466,7 @@ export function registerZones() {
         onClick: zoneSetup,
       }
   })
-  hooks.on('renderChatMessageHTML',(message,element)=>{
+  registerCardContent(hooks,(message,element)=>{
     if(!message.isContentVisible || !message.flags?.mutts?.movement?.pending)return
     const content=element.querySelector('.message-content')
     if(content)stepControls(message,content)

@@ -34,11 +34,19 @@ export interface CombatParticipant extends Character {
   number?: number
 }
 
-export function listCombat(): Promise<CombatParticipant[]> {
+export async function listCombat() {
+  return (await combatSnapshot()).actors
+}
+
+// Read the roster and Zones in one transaction, including when rechecking a payment.
+export function combatSnapshot(): Promise<{actors:CombatParticipant[];zones:EnvironmentalZone[]}> {
   return transactStores([combatStore,zoneStore],'readonly',(tx,done)=>{
     const rows=tx.objectStore(combatStore).getAll()
     const zones=tx.objectStore(zoneStore).getAll()
-    zones.onsuccess=()=>done((rows.result as CombatParticipant[]).map(row=>({...refreshOfficialRules(row),play:combatProjection(row,zones.result)})))
+    zones.onsuccess=()=>done({
+      actors:(rows.result as CombatParticipant[]).map(row=>({...refreshOfficialRules(row),play:combatProjection(row,zones.result)})),
+      zones:(zones.result as EnvironmentalZone[]).sort((a,b)=>a.name.localeCompare(b.name))
+    })
   })
 }
 

@@ -1,3 +1,4 @@
+import {withPlayRead} from './play-read.js'
 import {checkDeployment,combatFor} from './encounter.js'
 import {trackedSelections} from './combat-recipients.js'
 import {declareCompulsion,needsCompulsion} from '@mutts/core/library/compulsion'
@@ -67,7 +68,11 @@ export function rollUntrained(roller) {
   return rollDialog(roller.actor??roller,'Untrained Skill Roll',()=>untrainedValue(currentScope(roller).state.effects),true,roller)
 }
 
-export function rollDialog(actor, name, inspectRaw, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment,initialTrigger,automatic=false,verifyOffer) {
+export function rollDialog(...args) {
+  return withPlayRead(() => buildRollDialog(...args))
+}
+
+function buildRollDialog(actor, name, inspectRaw, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment,initialTrigger,automatic=false,verifyOffer) {
   const omitted=new Set()
   const removals=removalDeclaration(roller,currentScope,preview)
   const {entry:initialEntry,profile}=inspectRaw('ordinary')
@@ -299,7 +304,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   let removalSignature
   let manualContext=context?.value
   if(context)context.addEventListener('input',()=>{if(!context.disabled)manualContext=context.value})
-  function preview() {
+  function preview() { return withPlayRead(renderPreview) }
+  function renderPreview() {
     let value=values()
     refreshTiming(combined(value))
     guidance.replaceChildren()

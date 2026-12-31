@@ -1,4 +1,3 @@
-import {resetDeploymentAP} from '../deployment.ts'
 import { grantAutonomous } from '../shared/autonomous.ts'
 import { trackCompel, resumeCompel } from '../library/priority.ts'
 import {place,type Positioned} from '../shared/movement.ts'
@@ -24,21 +23,17 @@ import { characterStore, combatStore, zoneStore, transferStore, transact, transa
 export class SheetValidationError extends Error {}
 export class CharacterChangedError extends Error {}
 
-function libraryRecord(record:Character) {
-  const current=refreshOfficialRules(record)
-  return current.play && !current.play.manualCombat ? {...current,play:resetDeploymentAP(current.play)} : current
-}
 export function getCharacter(id: string): Promise<Character | undefined> {
   return transact<Character | undefined>(characterStore, 'readonly', (store, done) => {
     const request = store.get(id)
-    request.onsuccess = () => done(request.result && libraryRecord(request.result))
+    request.onsuccess = () => done(request.result && refreshOfficialRules(request.result))
   })
 }
 
 export function listCharacters(): Promise<Character[]> {
   return transact<Character[]>(characterStore, 'readonly', (store, done) => {
     const request = store.getAll()
-    request.onsuccess = () => done((request.result as Character[]).map(libraryRecord))
+    request.onsuccess = () => done((request.result as Character[]).map(refreshOfficialRules))
   })
 }
 
@@ -246,11 +241,11 @@ export function savePlay(
         try {
           const record = refreshOfficialRules(saved)
           const temporary=store.name===combatStore
-          const original=temporary?combatProjection(saved as Positioned,zones!.result):record.play?.manualCombat?record.play:resetDeploymentAP(record.play??emptyPlay())
+          const original=temporary?combatProjection(saved as Positioned,zones!.result):(record.play??emptyPlay())
           const combat=saved as import('./combat.ts').CombatParticipant
           const active=temporary&&combat.current&&combat.round&&combat.round>1&&combat.review?.round===combat.round
           const changed=applyPlayChange(active?resumeCompel(original):original,record.sheet??emptySheet(),update,temporary)
-          if((temporary?combat.current===undefined:!changed.manualCombat) && (changed.root.ap || changed.independent.some(i=>i.state.ap)))
+          if(temporary && combat.current===undefined && (changed.root.ap || changed.independent.some(i=>i.state.ap)))
             throw new Error('Action Points are available only in combat.')
           if (temporary && combat.review?.arriving) throw new Error('Complete Deployment first.')
           if(temporary && combat.round===1 && combat.current!==undefined){

@@ -153,7 +153,7 @@ export function saveReturns(
       const source=library.get(row.sourceId)
       source.onsuccess=()=>{
         const current=source.result as Character|undefined
-        if(!prior.result && claim.result===row.combatId && current?.sheet && current.play && !current.play.manualCombat &&
+        if(!prior.result && claim.result===row.combatId && current?.sheet && current.play &&
             !roster.result.some(r=>r.sourceId===row.sourceId) && !hostedElsewhere(row.sourceId)){
           const play=applyPlayChange(current.play,current.sheet,p=>cleanupPlay(p,current.sheet!,false))
           const next={...current,play,revision:current.revision+1,updatedAt:new Date().toISOString()}

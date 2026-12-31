@@ -10,7 +10,7 @@ import {corePin} from '@mutts/core/library/official-rules'
 import {effectTagTarget} from '@mutts/core/library/skill-totals'
 import {skillTargets} from '@mutts/core/library/automatic-play'
 import {availableSkills} from '@mutts/core/library/shared-skills'
-import {exportActor,readItem,reference} from './exchange.ts'
+import {actorRecord,readItem,reference} from './exchange.ts'
 import {portraitDialog} from './play-sheet.js'
 import {sheetElement} from './sheet-shell.js'
 import {sceneRecipients} from './scene-recipients.js'
@@ -31,10 +31,13 @@ function addCondition(zone,kind){
   let chosen,read=()=>({})
   const targets=[...skillTargets([]),...reference.tags.filter(t=>t.category!=='Function').map(t=>({id:effectTagTarget({reference:{...corePin,definitionId:t.id},variables:[]}),label:t.label,category:t.category,detail:'Tag'}))]
   const choices=new Map(targets.map(t=>[t.id,t]))
+  const skillsByActor=new Map()
   for(const {doc} of sceneRecipients()){
     if(!doc.isOwner)continue
     const independent=doc.documentName==='Item'?readItem(doc).entry:undefined
-    const skills=exportActor(doc.actor??doc).characters[0].sheet.skills
+    const actor=doc.actor??doc
+    if(!skillsByActor.has(actor))skillsByActor.set(actor,actorRecord(actor).sheet.skills)
+    const skills=skillsByActor.get(actor)
     for(const t of skillTargets(availableSkills(skills,independent),independent))choices.set(t.id,t)
   }
   conditionPicker(controls,kind,def=>{chosen=def;read=conditionBinding(bindings,def,[...choices.values()],zoneSources(zone));save.disabled=!def},allowedInZone)

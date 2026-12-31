@@ -1,3 +1,4 @@
+import {withPlayRead} from './play-read.js'
 import { combatFor, inActiveCombat } from './encounter.js'
 import {delayLabel,delayStatus} from './declarations.js'
 import {skillAvailability} from '@mutts/core/library/skill-availability'
@@ -163,7 +164,7 @@ export function bindSkills(root,roller,cards,editable,scope){
     }
     node.addEventListener('refreshSkill',refresh)
     void refresh()
-    node.chooseRoll=start=>offer(roller,card,start)
+    node.chooseRoll=start=>withPlayRead(()=>offer(roller,card,start))
   }
   if(!editable)return
   for(const group of root.querySelectorAll('[data-skill-counter]')){

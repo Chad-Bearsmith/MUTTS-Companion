@@ -1,3 +1,5 @@
+import {registerCardContent} from './card-content.js'
+import {readOnce, withPlayRead} from './play-read.js'
 import {canHoldAP} from './combat-phases.js'
 import { deleteField } from './field-deletion.js'
 import {combatFor,memberFor,memberPlacement} from './encounter.js'
@@ -27,6 +29,7 @@ import {rollExpired,outstanding,staminaAwardIssue} from './roll-status.js'
 import {paymentView} from './payment.js'
 import { taskControl, locked, enemyLock, settleCancelledFortune } from './effect-actions.js'
 import { cumulativeSource, effectIdentity, frozen, ruleOf } from './effect-rules.js'
+import { autonomousAmount } from '@mutts/core/library/skill-trackers'
 import { autonomousGrant } from './autonomous.js'
 import { awardKey, requireTurn, scheduleDelayed, casterCombats, recoveryFlag } from './turns.js'
 import { appliedReceipt, commitReceipt, stableId } from './card-receipt.js'
@@ -35,7 +38,7 @@ import { livePlay, matchesBinding, portableSources } from './conditions.js'
 import { staminaActionPoints } from './dice.ts'
 import { displayEffectGroups, effectsPage, groupsOf } from './effect-panel.js'
 import { effectOperations, documentUpdate } from './cleanup.js'
-import {recoveryRemoved,relocate} from './zone-position.js'
+import {independentEntry,recoveryRemoved,relocate} from './zone-position.js'
 import { sceneRecipients, watchSceneRecipients } from './scene-recipients.js'
 import { resolutionView } from './resolution.js'
 import { resourceView, rollView } from './chat-card.js'
@@ -50,7 +53,7 @@ import { skillCost } from '@mutts/core/library/build-cost'
 import { findLinkedTag } from '@mutts/core/library/reference'
 import { permanentSources, resolveSkillTarget, skillTargets } from '@mutts/core/library/automatic-play'
 import { sameCondition, receipt } from './magnitude.ts'
-import { catalog, exportActor, readItem, reference } from './exchange.ts'
+import { actorRecord, catalog, exportActor, readItem, reference } from './exchange.ts'
 import { button, choose, el, field, promptActions, sheetDialog, showDialog, normalizeNumbers } from './controls.js'
 
 const { Hooks } = globalThis
@@ -72,8 +75,12 @@ export function actorBackup(actor) {
 }
 
 export function gameplayBackup(actor, amend) {
-  const backup=actorBackup(actor)
-  const record=backup.characters[0]
+  const build = () => projectGameplay(actor, amend)
+  return amend ? build() : readOnce(actor, build)
+}
+
+function projectGameplay(actor, amend) {
+  const record = actorRecord(actor)
   amend?.(record)
   const combat=combatFor(actor)
   const placement=combat && memberPlacement(memberFor(actor,actor.token,combat),combat)
@@ -92,7 +99,7 @@ export function gameplayBackup(actor, amend) {
   }
   record.play=livePlay(record,(state,item)=>thresholds(actor,record,state,item),
     (source,item)=>adjusted(100,{id:'health',universal:true,tags:item?.tags},[{...source,eligibility:undefined}]).modifiers.length>0,environmentalSources)
-  return backup
+  return {characters:[record]}
 }
 
 function requireOwner(doc) {
@@ -108,15 +115,17 @@ export function thresholds(doc, record, state, independent) {
   const { sheet } = record
   const base = independent ? skillBase(independent, skillCost(reference, independent), sheet).total
     : sheetUniversalTotal(sheet, 'health')
-  return effectiveThresholds(state, adjusted(base, { id: 'health', universal: true, tags: independent?.tags }, state.effects),
+  const limits=effectiveThresholds(state, adjusted(base, { id: 'health', universal: true, tags: independent?.tags }, state.effects),
     independent ? undefined : adjusted(sheetUniversalTotal(sheet, 'stamina'), { id: 'stamina', universal: true }, state.effects),
     independent ? undefined : sheet)
+  if(independent)limits.ap=autonomousAmount(reference,independent)||null
+  return limits
 }
 
 export function currentScope(doc, change) {
   if(isZone(doc))return {state:{effects:zoneSources(doc)},limits:{}}
   const item = doc.documentName === 'Item'
-  const independent = item ? readItem(doc).entry : undefined
+  const independent = item ? independentEntry(doc) : undefined
   const record = gameplayBackup(item ? doc.actor : doc,change && (raw=>{
     if(independent && !raw.play.independent.some(s=>s.id===independent.id))
       raw.play.independent.push({id:independent.id,state:emptyEntityPlay(null)})
@@ -341,7 +350,7 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   function targets(doc){
     if(!doc?.testUserPermission(globalThis.game.user,'OBSERVER'))return []
     const entry=doc.documentName==='Item'?readItem(doc).entry:undefined
-    return skillTargets(availableSkills(actorBackup(doc.actor??doc).characters[0].sheet.skills,entry),entry)
+    return skillTargets(availableSkills(gameplayBackup(doc.actor??doc).characters[0].sheet.skills,entry),entry)
   }
   function definedTarget(doc){
     if(!proposal?.variable || !(proposal.bindingDefinition || /(?:boost|hinder)-x$/.test(proposal.action)))return
@@ -656,7 +665,7 @@ export function registerCards() {
   Hooks.on('createChatMessage',consumeRollModes)
   Hooks.on('createChatMessage',settleCancelledFortune)
   watchSceneRecipients(Hooks)
-  Hooks.on('renderChatMessageHTML', (message, element) => {
+  registerCardContent(Hooks, (message, element) => {
     const content = element.querySelector('.message-content')
     if (!content || message.isContentVisible === false) return
     const movement=message.getFlag('mutts','movement')
@@ -761,8 +770,9 @@ export function registerCards() {
 }
 
 export async function enforceThreshold(doc) {
-  const { state, limits } = currentScope(doc)
-  const result = applyDefeatThreshold(state, limits.defeat, doc.type==='enemy'||locked(doc))
+  const scope=currentScope(doc)
+  const { state, limits } = scope
+  const result = applyDefeatThreshold(state, limits.defeat, doc.type==='enemy'||locked(doc,scope))
   if (result.damage === state.damage && result.defeated === state.defeated && result.ap === state.ap) return
   const stored = JSON.parse(doc.system.portable)
   Object.assign(storedState(doc, stored), { damage: result.damage, ap: result.ap, defeated: result.defeated })
@@ -799,11 +809,11 @@ export function conditionControls(parent, doc, independent) {
     getDialog:()=>dialog,onError:error=>globalThis.ui.notifications.error(error.message),refresh:()=>doc.sheet.render(),
     openApply:kind=>openConditionDialog(kind,doc.name,()=>{
       const scope=currentScope(doc)
-      const entry=doc.documentName==='Item'?readItem(doc).entry:undefined
+      const entry=scope.independent
       const skills=availableSkills(scope.record.sheet.skills,entry)
       return {targets:skillTargets(skills,entry),sources:skills.map(s=>s.name),effects:scope.state.effects}
     },data=>conditionProjection(doc,data).preview,async(data,validate)=>{
-      await applyCondition(doc,data,undefined,validate);await enforceThreshold(doc);doc.sheet.render()
+      await applyCondition(doc,data,undefined,validate);await enforceThreshold(doc)
     }),
     assist:(task)=>task.kind==='compel-x'?fulfillmentControl(doc,task):taskControl({...task,doc:doc.uuid},crypto.randomUUID(),()=>{},()=>doc.sheet.render()),
     save
@@ -879,7 +889,8 @@ export async function applyCondition(doc,data,key,validate,review) {
   const {source,magnitude,schedule}=data
   const d=catalog.conditions.find(c=>c.id===data.definitionId)
   if(!d)throw new Error('Choose a condition.')
-  function prepare(){
+  function prepare(){ return withPlayRead(buildChanges) }
+  function buildChanges(){
     validate?.()
     const {state,value,previous,preview,prevented}=conditionProjection(doc,data,!!key)
     const closeSchedule=schedule?{['flags.mutts.delayedEffects.'+schedule]:deleteField()}:{}

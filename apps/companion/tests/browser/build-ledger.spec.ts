@@ -15,7 +15,7 @@ test('leaving a clean Build preserves another tab’s automatic saves', async ({
   await expect(editor.getByLabel('BP Budget').getByText('5 over')).toBeVisible()
   const resources = editor.getByRole('region', { name: 'Resources', exact: true })
   await resources.getByRole('spinbutton', { name: 'Wealth', exact: true }).fill('12')
-  await expect(resources.getByRole('button', { name: 'Increase Action Points', exact: true })).toHaveCount(0)
+  await expect(resources.getByRole('button', { name: 'Increase Action Points', exact: true })).toBeEnabled()
   await page.getByRole('link', { name: 'Combat', exact: true }).click()
   await waitForBuildSave(editor)
   await expect(editor.getByRole('link', { name: 'Build', exact: true })).toHaveAttribute('aria-current', 'page')
@@ -23,7 +23,7 @@ test('leaving a clean Build preserves another tab’s automatic saves', async ({
   await expect(editor.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0)
   await editor.getByRole('link', { name: 'Combat', exact: true }).click()
   await expect(resources.getByRole('spinbutton', { name: 'Wealth', exact: true })).toHaveValue('12')
-  await expect(resources.getByLabel('Action Points', { exact: true })).toHaveCount(0)
+  await expect(resources.getByLabel('Action Points', { exact: true })).toHaveValue('0')
   await expect(editor.getByRole('heading', { name: '55 Health' })).toBeVisible()
 })
 

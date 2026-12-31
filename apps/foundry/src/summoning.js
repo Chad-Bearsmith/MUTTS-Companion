@@ -1,3 +1,4 @@
+import {withPlayRead} from './play-read.js'
 import { deleteField } from './field-deletion.js'
 // Independent Tags · Summon, X Summon, Revive, Autonomous N. Deployment and
 // removal do not produce a Reaction. Only a new deployment checks When Summon.
@@ -10,15 +11,14 @@ import {enemyLock,locked} from './effect-actions.js'
 import {autonomousGrant} from './autonomous.js'
 import {recordSummon,summonFlaws} from './flaw-events.js'
 import {declaring,pendingStep} from './step-lock.js'
-import {tokenFor,placement,removed,tokenMoves} from './zone-position.js'
-import {readItem} from './exchange.ts'
+import {independentEntry,tokenFor,placement,removed,tokenMoves} from './zone-position.js'
 import {el} from './controls.js'
 
 export function requireSummonTurn(item,scene) {
   const combat=globalThis.game.combat,owner=item.actor
   const turn=activeTurn(owner)
   if(!item.isOwner || !owner.items.has(item.id) || !turn || !placement(item) ||
-      (combat.scene && combat.scene.id!==scene.id) || !independentRules(readItem(item).entry).summon)
+      (combat.scene && combat.scene.id!==scene.id) || !independentRules(independentEntry(item)).summon)
     throw new Error('Summon or unsummon during the owner’s turn on the combat scene.')
   const token=tokenFor(item,scene)
   if(token && (declaring.has(token.uuid)||pendingStep(token)))throw new Error('Complete the pending Move first.')
@@ -26,15 +26,20 @@ export function requireSummonTurn(item,scene) {
 }
 
 export function reviewSummon(item,scene){
+  return withPlayRead(()=>summonPreview(item,scene))
+}
+
+function summonPreview(item,scene){
   const turn=requireSummonTurn(item,scene)
-  const owner=item.actor,entry=readItem(item).entry
-  const {record,state,limits}=currentScope(owner)
-  if(locked(owner))throw new Error('This owner has been removed from combat.')
+  const owner=item.actor,entry=independentEntry(item)
+  const scope=currentScope(owner)
+  const {record,state,limits}=scope
+  if(locked(owner,scope))throw new Error('This owner has been removed from combat.')
   const plan=summonPlan(entry,record.play,limits.defeat)
   const revive=independentRules(entry).revive
   if(!revive && locked(item))throw new Error('This Independent cannot recover until combat ends.')
   const child=currentScope(item).state
-  const flaws=summonFlaws(owner,entry)
+  const flaws=summonFlaws(owner,entry,scope)
   const signature=JSON.stringify([turn,entry,plan.restrictions,plan.costs,flaws,child.damage,child.defeated,
     placement(item).children[entry.id],item.getFlag('mutts','autonomousTurn')])
   return {entry,state,plan,flaws,revive,damage:child.damage,signature}
@@ -103,7 +108,7 @@ export async function unsummon(item,scene){
   const turn=requireSummonTurn(item,scene)
   const token=tokenFor(item,scene)
   if(!token||removed(item))throw new Error('Review the current deployment.')
-  const key='flags.mutts.placements.'+turn.combat+'.children.'+readItem(item).entry.id
+  const key='flags.mutts.placements.'+turn.combat+'.children.'+independentEntry(item).id
   const ops=[documentUpdate(item.actor,{[key]:null}),tokenMoves(token,null)]
   const data=JSON.parse(item.system.portable),child=storedState(item,data)
   // Preserve autonomousTurn so redeployment never grants a second pool.

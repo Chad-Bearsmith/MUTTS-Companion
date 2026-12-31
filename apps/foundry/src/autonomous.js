@@ -5,7 +5,7 @@ import { removed } from './zone-position.js'
 
 // Autonomous N · write the turn receipt and the AP change in one Item update.
 // A zero balance is not evidence that the Independent hasn't spent its grant.
-export function autonomousGrant(item,state,{turn,deployed,expire=false}={}){
+export function autonomousGrant(item,state,{turn,deployed}={}){
   if(!item.actor)return
   const n=autonomousAmount(reference,readItem(item).entry)
   if(!n)return
@@ -13,8 +13,11 @@ export function autonomousGrant(item,state,{turn,deployed,expire=false}={}){
   if(!current || current.round<2)return
   const key=awardKey(current)
   if(item.getFlag('mutts','autonomousTurn')===key)return
-  if(expire)state.ap=0
-  if(state.defeated || !(deployed ?? !removed(item)))return
-  state.ap=n
+  if(state.defeated || !(deployed ?? !removed(item))){
+    state.ap=0
+    return
+  }
+  // Edition 54 · retained AP survives until it is spent.
+  state.ap=(state.ap??0)+n
   return {'flags.mutts.autonomousTurn':key}
 }

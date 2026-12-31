@@ -1,3 +1,4 @@
+import {registerCardContent} from './card-content.js'
 // Group only confirmed occurrences. The message carries a pointer; Flaw names and receipts stay on the Actor or Independent.
 import {pendingEffects} from './transfer-rules.js'
 import {outstanding,rollExpired} from './roll-status.js'
@@ -144,5 +145,5 @@ export function registerFlawCards(){
   }
   Hooks.on('updateActor',actorReceipts)
   Hooks.on('updateItem',actorReceipts)
-  Hooks.on('renderChatMessageHTML',renderCard)
+  registerCardContent(Hooks,renderCard)
 }

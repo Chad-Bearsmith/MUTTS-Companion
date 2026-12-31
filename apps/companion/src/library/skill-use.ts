@@ -105,11 +105,11 @@ export function skillRange(skill: Skill) {
   return self ? 'self' : others ? 'others' : 'any'
 }
 
-export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string,interpose=false, compulsion?:string,reactionRole?:PaidSkillUse['reactionRole'], outsideCombat=false) {
+export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string,interpose=false, compulsion?:string,reactionRole?:PaidSkillUse['reactionRole'], outsideCombat=skill.function==='Expertise' && !round) {
   const state = entityPlay(play, owner?.id)
   // Both immediate and delayed table tasks pay non-AP costs at use.
   const outside=skill.function==='Expertise' && !round
-  const plan = skillCostPlan(skill, play, owner, payment, pool, outside && !play.manualCombat, roll && (() => defeatLimit(roll.sheet, state, owner)), outsideCombat)
+  const plan = skillCostPlan(skill, play, owner, payment, pool, false, roll && (() => defeatLimit(roll.sheet, state, owner)), outsideCombat)
   if (plan.restriction) throw new Error(plan.restriction)
   const prior = state.skillUses?.find(use => use.id === skill.id)
   const status = skillAvailability(skill,state,round,currentCooldown(state, skill.id))
@@ -198,9 +198,9 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
 
 // Only ask about meaningful choices. Derive the payment again when a stunt,
 // Critical, or live AP change affects available funding.
-export function paymentOptions(skill:Skill,play:PlayState,owner:IndependentSkill|undefined,method:string,preferred:string,tracked:boolean) {
+export function paymentOptions(skill:Skill,play:PlayState,owner:IndependentSkill|undefined,method:string,preferred:string,tracked:boolean,inCombat=tracked || skill.function!=='Expertise') {
   const pools=paymentPools(owner)
-  if(!tracked && !play.manualCombat){
+  if(!inCombat){
     const payment=method==='critical'?'critical':'ap'
     const pool=pools.includes(preferred)?preferred:pools[0]??''
     return {methods:[payment],payment,pool,plan:skillCostPlan(skill,play,owner,payment,pool,false,undefined,true),pools:[]}

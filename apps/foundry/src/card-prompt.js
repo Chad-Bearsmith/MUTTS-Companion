@@ -1,4 +1,4 @@
-// Render the same ChatMessage again so inline and floating controls use the same receipts.
+import {promptContent} from './card-content.js'
 import {gmChoosesCritical,rollExpired,rollEncounter} from './roll-status.js'
 import {button,el,sheetDialog} from './controls.js'
 import {icon} from './icons.js'
@@ -11,13 +11,16 @@ function hasPending(content){
   return !!content.querySelector('[data-turn-pending],[data-resolution-pending]:not([data-effect-review])')
 }
 
-async function populate(message,panel){
+async function populate(message,panel,prepared){
   const revision=++panel.revision
   if(!message.visible || !message.isContentVisible){panel.dialog.close();return}
-  const element=await message.renderHTML()
-  if(!panel.dialog.open || revision!==panel.revision)return
-  const content=element.querySelector('.message-content')
+  const direct=prepared ?? promptContent(message)
+  // Older messages may have only saved HTML, with no structured card data.
+  const content=direct?.hasChildNodes() ? direct : (await message.renderHTML()).querySelector('.message-content')
+  if(!panel.dialog.open || revision!==panel.revision || !message.isContentVisible || !message.visible)return
   content?.querySelector('[data-open-card]')?.remove()
+  const card=content?.querySelector('.mutts-chat')
+  if(card && content===direct)trackCardAction(card)
   if(content){
     const restore=captureCardPosition(panel.body)
     panel.body.replaceChildren(...content.childNodes)
@@ -35,10 +38,10 @@ function addPendingLink(dialog,back){
   dialog.append(footer)
 }
 
-export async function openCardPrompt(message,automatic=false,back,existing){
+export async function openCardPrompt(message,automatic=false,back,existing,prepared){
   if(!message.visible || !message.isContentVisible)return
   const previous=panels.get(message.id)
-  if(previous?.dialog.open){addPendingLink(previous.dialog,back);document.body.append(previous.dialog);previous.dialog.focus({preventScroll:true});return populate(message,previous)}
+  if(previous?.dialog.open){addPendingLink(previous.dialog,back);document.body.append(previous.dialog);previous.dialog.focus({preventScroll:true});return populate(message,previous,prepared)}
   const roll=message.getFlag('mutts','rollCard')
   const title=message.getFlag('mutts','groupRoll')?(message.getFlag('mutts','groupRoll').initiator?'Assisting Skill Roll':'Group Skill Roll'):roll?.name??message.getFlag('mutts','restrictionAction')?.title??'Resolve Card'
   const step=message.getFlag('mutts','movement')
@@ -58,7 +61,7 @@ export async function openCardPrompt(message,automatic=false,back,existing){
   addPendingLink(dialog,back)
   dialog.onclose=()=>{observer.disconnect();if(panels.get(message.id)===panel)panels.delete(message.id);dialog.remove()}
   if(!existing){document.body.append(dialog);dialog.show()}
-  await populate(message,panel)
+  await populate(message,panel,prepared)
 }
 
 export function addResolutionButton(message,card){
@@ -94,8 +97,10 @@ export function reviewedAward(element){
 
 export function registerCardPrompts(){
   async function openPending(message){
-    const element=await message.renderHTML()
-    if(hasPending(element) && !reviewedAward(element) && element.querySelector('[data-open-card]') && !message.getFlag('mutts','movement')?.effect)await openCardPrompt(message,true)
+    const content=promptContent(message)
+    if(content && hasPending(content) && !reviewedAward(content) &&
+        content.querySelector('button:enabled,select:enabled,input:enabled,[data-declared-destinations]') &&
+        !message.getFlag('mutts','movement')?.effect)await openCardPrompt(message,true,undefined,undefined,content)
   }
   const {Hooks,game}=globalThis
   Hooks.on('renderChatMessageHTML',(message,element)=>{

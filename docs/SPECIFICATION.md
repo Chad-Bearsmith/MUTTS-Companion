@@ -408,7 +408,7 @@ Owner-approved corrections in Companion v.225 and Foundry 0.15.257 follow Reacti
 - Preserve [Recipient Only] scope when [Interpose] redirects [Support] to the original initiator. This prevents a recipient adjustment from spreading to the entire event.
 - Resolve Opposition and [Support] separately when combined on one Reaction. In Foundry each uses its own successful receipt. Companion applies both from the same adjusted roll. One roll still has one cost.
 - When an older Foundry roll proves that a custom and an official Restriction shared the old Source spelling, keep both matches for [On X] and [When X].
-- Clear a departing Summon's own AP immediately, including on redeployment. Leave the owner's pool and the record of this turn's grant intact. Expire unspent [Autonomous N] AP at the owner's turn start. Grant N once on the first eligible turn start, deployment or recovery during that turn. Keep this record in the encounter or Foundry Item flags so recall, repeated recovery and reloads cannot refill AP. Deployment Round grants none.
+- Clear a departing Summon's own AP immediately, including on redeployment. Leave the owner's pool and the record of this turn's grant intact. Under Edition 54, keep up to N AP at the end of the owner's turn. Allow retained AP to fund Reactions. Add N once on the first eligible turn start, deployment or recovery during that turn. Keep this record in the encounter or Foundry Item flags so recall, repeated recovery and reloads cannot refill AP. Deployment Round grants none.
 
 ### Edition 46 · Independent placement, Summon and movement
 
@@ -470,7 +470,7 @@ Owner-approved behavior for Companion v.234 and Foundry 0.15.268 keeps scene set
 
 The owner approved the following behavior for Companion v.235 and Foundry 0.15.269.
 
-- Action Points are available only during combat. Companion offers **Start Manual Combat** to track a fight at the table. Foundry requires participation in a running encounter. Outside combat, omit AP costs, prevent awards and refunds and retain the other applicable costs.
+- Action Points are available only during combat. At the table in Companion, players track combat themselves. Keep AP adjustments and Stamina for AP available. Charge [Action] and [Reaction] as usual, including Tag exceptions. [Universal] costs no AP. Only manual [Expertise] rolls offer **In Combat** beside Roll Mode, initially unchecked. Preview and spend AP only when checked. Apply other costs either way. Companion Local and Shared Combat and Foundry determine participation automatically. Outside tracked combat omit AP costs, awards and refunds.
 - Fresh and returning participants start at zero AP, including their Independents. Clear AP on departure and at combat end. Keep identity, placement and resources when reconnecting to an ongoing turn. A token change alone does not end participation.
 - In Companion, a late arrival and their Independents must complete Initiative and Deployment before participating. Exclude them from targets and Reaction offers, including [Automatic], and check again before charging for a Skill.
 - In Foundry, an [Interpose] replacement stays bound to the triggering encounter. If the interposer leaves before Opposition is recorded, check for their return at resolution. A missing recipient fails the outstanding effects.
@@ -520,3 +520,9 @@ The owner approved the following behavior for Companion v.235 and Foundry 0.15.2
 - Foundry Pass and Pass All apply only to the optional offers controlled by the user at submission. Keep separately controlled Independent offers available, including through GM handoff.
 - Foundry checks eligibility for Group and Assisting contributions on selection, refresh and confirmation. Apply the actual roller's non-AP costs in the same transaction as the result. Contributors who only supply a total and the built-in Untrained fallback spend no Skill costs.
 - If a Player reconnects during an optional Reaction, recheck the GM's fallback when the Player can see the prompt and before the GM acts. Keep GM control for genuinely hidden offers and [Automatic] Reactions.
+
+### Edition 54 · Reference links and responsive prompts
+
+- Show each [Autonomous N] Independent's AP and its own threshold N on sheets, in combat and on applicable Foundry token bars. A turn can start above the threshold. Leave other Independents' AP sharing unchanged.
+- In both readers and Reference descriptions, respect explicit links and exact names first. Link printed examples using the importer's variable matching, including nested names and singular forms. Keep their original text. Narrow by context or offer the applicable definitions. Return to the original passage.
+- In Companion, read the local roster and Zones together. In Foundry, share gameplay calculations within a synchronous operation, render prompts from the Chat Card controls and combine repeated redraws. Check current state and permissions on submission. Retain full backup validation at the import and export boundaries.

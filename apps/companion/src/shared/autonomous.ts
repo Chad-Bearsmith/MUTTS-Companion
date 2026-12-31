@@ -12,8 +12,8 @@ export function grantAutonomous(actor: {play?:PlayState; review?:Review}, round:
       remaining.push(grant)
       continue
     }
-    actor.play=editEntity(actor.play,grant.id,state=>({...state,ap:grant.ap}))
-    ;(review.automatic??=[]).push(grant.name+' · Autonomous '+grant.ap+' · '+grant.ap+' AP')
+    actor.play=editEntity(actor.play,grant.id,state=>({...state,ap:(state.ap??0)+grant.ap}))
+    ;(review.automatic??=[]).push(grant.name+' · Autonomous '+grant.ap+' · +'+grant.ap+' AP')
   }
   review.autonomousDue=remaining
 }

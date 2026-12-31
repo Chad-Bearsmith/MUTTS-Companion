@@ -1,3 +1,4 @@
+import { referenceText } from './RuleText'
 import { lazy, Suspense, useEffect } from 'react'
 import { coreReference } from '../library/core'
 import { findTags, referenceCategories, referenceCost, tagContexts } from '@mutts/core/library/reference'
@@ -65,15 +66,16 @@ export function TagLibrary({ entry, params }: { entry?: string; params?: URLSear
   const searching = Boolean(view.query.trim())
 
   function renderTag(tag: ReferenceTag) {
+    const link = (text: string) => referenceText(text, params, tag.contexts.length===1 ? tag.contexts[0] : context, tag.section)
     return <ReferenceEntry key={tag.id} id={tag.id} view={view} summary={<>
       <span>[{tag.label}] · {referenceCost(tag)}</span>
       {searching && <small className="match-context">{tag.contexts.join(', ')} · {tag.category}</small>}
     </>}>
-      <p>{tag.ruleText ?? tag.summary}</p>
+      <p>{link(tag.ruleText ?? tag.summary ?? '')}</p>
       {tag.decisionNote && <p className="sheet-note">{tag.decisionNote}</p>}
       <p className="sheet-note">{[tag.contexts.join(', '), tag.category, tag.functions?.join(', ')].filter(Boolean).join(' · ')}</p>
       {manifest.sections?.[tag.section] && <ReferenceEntry id={tag.id + '-rules'} view={view} summary="Category Rules">
-        <p className="sheet-description">{manifest.sections[tag.section]}</p>
+        <p className="sheet-description">{link(manifest.sections[tag.section])}</p>
       </ReferenceEntry>}
       <ReferenceParameters id={tag.id} parameters={tag.parameters} />
     </ReferenceEntry>
