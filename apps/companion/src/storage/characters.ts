@@ -1,4 +1,4 @@
-import { grantAutonomous } from '../shared/autonomous.ts'
+import { checkRemovedAP, grantAutonomous } from '../shared/autonomous.ts'
 import { trackCompel, resumeCompel } from '../library/priority.ts'
 import {place,type Positioned} from '../shared/movement.ts'
 import {reconcileRecipients} from './reconcile-recipients.ts'
@@ -245,6 +245,7 @@ export function savePlay(
           const combat=saved as import('./combat.ts').CombatParticipant
           const active=temporary&&combat.current&&combat.round&&combat.round>1&&combat.review?.round===combat.round
           const changed=applyPlayChange(active?resumeCompel(original):original,record.sheet??emptySheet(),update,temporary)
+          if(temporary)checkRemovedAP(combat.review,original,changed)
           if(temporary && combat.current===undefined && (changed.root.ap || changed.independent.some(i=>i.state.ap)))
             throw new Error('Action Points are available only in combat.')
           if (temporary && combat.review?.arriving) throw new Error('Complete Deployment first.')

@@ -1,4 +1,4 @@
-import {grantAutonomous} from './autonomous.ts'
+import { checkRemovedAP, grantAutonomous } from './autonomous.ts'
 import {skillRestriction, frozenBoon} from '@mutts/core/library/passive-conditions'
 import {defeatLimit} from '@mutts/core/library/official-play'
 import { permanentSources } from '@mutts/core/library/automatic-play'
@@ -536,6 +536,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       check(!deploying,'Declare active Boons through Deployment.')
       const owner = actor.sheet.skills.find(s => s.id === cmd.owner)
       check(!cmd.owner || owner?.function === 'Independent','Independent Skill is unavailable.')
+      check(!cmd.owner || availableTarget(actor,cmd.owner),'Deploy this Independent before activating Boons.')
       check(actor.revision === cmd.revision,'Review activation on the current sheet.')
       update(actor,p=>activate(actor.sheet!,p,owner?.function === 'Independent' ? owner : undefined,cmd.choice))
     } else if (cmd.type === 'play') {
@@ -550,6 +551,7 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
           check(next && source.active===next.active && (source.active || next.current===source.current),'Manage these Boons through Activated.')
         }
       }
+      checkRemovedAP(actor.review,play,cmd.play)
       // Generic sheet edits cannot create or rewrite a paid combat declaration.
       for(const [owner,state] of [[undefined,cmd.play.root] as const,...cmd.play.independent.map(i=>[i.id,i.state] as const)]){
         const previous=entityPlay(actor.play??emptyPlay(),owner)

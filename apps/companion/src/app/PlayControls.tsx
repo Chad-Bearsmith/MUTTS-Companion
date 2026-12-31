@@ -24,9 +24,9 @@ import type { EntityPlay, PlayState } from '@mutts/core/domain/play'
 import type { EditEntity } from './EffectAndCounters'
 import { PlayNumber, stepValue } from './PlayNumber'
 
-function ActionPoints({ trigger,label, state, edit }: { trigger?: React.ReactNode; label: string; state: EntityPlay; edit: EditEntity }) {
+function ActionPoints({ trigger,label, state, edit, removed }: { removed?:boolean; trigger?: React.ReactNode; label: string; state: EntityPlay; edit: EditEntity }) {
   const tracked=useContext(TrackedTurn)
-  const locked=!!tracked?.actor.review?.gmRoll?.reserved || !!tracked?.turn && tracked.round===1
+  const locked=removed || !!tracked?.actor.review?.gmRoll?.reserved || !!tracked?.turn && tracked.round===1
   return <><PlayNumber trigger={trigger} icon="Stamina" label={label} disabled={locked||state.defeated} value={state.ap ?? 0}
     onChange={(ap) => edit((current) => ({ ...current, ap: current.defeated ? 0 : ap }))}
     onStep={(delta) => edit((current) => ({ ...current, ap: current.defeated ? 0 : stepValue(current.ap ?? 0, delta) }))} />
@@ -48,6 +48,7 @@ export function PlayControls({ roll,state, play, independent, pools, thresholds,
   editParent: EditEntity
 }) {
   const tracked=useContext(TrackedTurn)
+  const removed=!!roll.owner && tracked?.actor.review?.children?.[roll.owner.id]===null
   const inCombat=!tracked || !!tracked.turn
   const damageLocked = !!state.recoveryLocked || enemy && play.enemyDamageLocked === true
   const block = recoveryBlock(state.damage, thresholds.defeat, damageLocked)
@@ -71,7 +72,7 @@ export function PlayControls({ roll,state, play, independent, pools, thresholds,
       {enemy && state.defeated && !damageLocked && <small>Recovery at GM discretion.</small>}
     </div>,
     ap: (label) => !inCombat ? null : <>{pools.parent && <ActionPoints label="Parent Action Points" state={play.root} edit={editParent}/>}
-      {pools.own && <ActionPoints trigger={<ResourceRoll {...roll} kind="ap"/>} label={label ?? (independent ? 'Autonomous AP' : 'Action Points')} state={state} edit={edit}/>}</>,
+      {pools.own && <ActionPoints removed={removed} trigger={!removed && <ResourceRoll {...roll} kind="ap"/>} label={label ?? (independent ? 'Autonomous AP' : 'Action Points')} state={state} edit={edit}/>}</>,
     apThreshold: (label) => (!independent || pools.own) && <p className="threshold-line">{label ?? 'Action Point Threshold'} <strong
       title={state.apThreshold !== null ? 'Override' : undefined}>{thresholds.ap ?? '—'}</strong>{state.apThreshold !== null && ' · saved override'}</p>,
   }

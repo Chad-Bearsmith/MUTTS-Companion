@@ -1662,7 +1662,7 @@ test('Edition 46 · one Reaction can both Defend and Support the same hit',()=>{
   }
 })
 
-test('Autonomous N · removed AP expires, deployment and recovery grant once even across reloads',()=>{
+test('Autonomous N · removed AP is retained, deployment and recovery grant once even across reloads',()=>{
   for(const defeated of [false,true]){
     const a=participant('Rowan'),room=encounter(a),id=crypto.randomUUID()
     a.sheet.skills=[{id,name:'Prism',description:'',function:'Independent',total:20,buildPoints:null,
@@ -1674,10 +1674,10 @@ test('Autonomous N · removed AP expires, deployment and recovery grant once eve
     Object.assign(a,{position:2,review:{children:{[id]:null}}})
     applyCommand(room,'gm',order(room,'start'))
     const summon=(to:number|null)=>applyCommand(room,'gm',{type:'turn-task',id:a.id,revision:a.revision,round:room.round,action:'summon',owner:id,to})
-    assert.equal(pool().ap,0)
+    assert.equal(pool().ap,defeated?0:1)
     summon(2)
     assert.equal(pool().defeated,false)
-    assert.equal(pool().ap,2)
+    assert.equal(pool().ap,defeated?2:3)
     pool().ap=0
     summon(null)
     Object.assign(a,structuredClone(a))
@@ -1687,9 +1687,9 @@ test('Autonomous N · removed AP expires, deployment and recovery grant once eve
     begin(room)
     assert.equal(pool().ap,2)
     summon(null)
-    assert.equal(pool().ap,0)
+    assert.equal(pool().ap,2)
     summon(2)
-    assert.equal(pool().ap,0)
+    assert.equal(pool().ap,2)
   }
 })
 
@@ -1739,7 +1739,7 @@ test('Detached Summon · atomically redeploy, pay the owner and preserve the tur
   assert.equal(room.actors[0].review?.children?.[id],5)
   assert.equal(a.play.root.damage,10)
   assert.equal(a.play.root.flawEvents?.length,2)
-  assert.equal(a.play.independent[0].state.ap,0)
+  assert.equal(a.play.independent[0].state.ap,1)
   assert.equal(room.actors[0].review?.reactionTask,undefined)
   tags.splice(-1,1,tag('independent.x-summon',{X:'Exhausting 2'}))
   a.play.root.ap=1
@@ -2159,4 +2159,77 @@ test('Edition 54 · cap Autonomous AP at owner turn end and add one grant after 
   assert.equal(pool().ap,3)
   begin(room)
   assert.equal(pool().ap,3)
+})
+
+test('Edition 55 · an absent Summon keeps AP until owner turn end, skips grants and cannot edit its pool',()=>{
+  const a=participant('Rowan'),room=encounter(a),id=crypto.randomUUID()
+  a.sheet.skills=[{id,name:'Prism',description:'',function:'Independent',total:20,buildPoints:null,
+    entity:emptyIndependentBuild(),tags:[tag('independent.summon'),tag('independent.detached'),tag('independent.autonomous-n',{N:'2'})]}]
+  a.play=resolveCorePlay(a.play,a.sheet)
+  const pool=()=>a.play.independent[0].state
+  Object.assign(a,{position:2,review:{children:{[id]:2}}})
+  room.round=3
+  pool().ap=2
+  applyCommand(room,'gm',order(room,'start'))
+  const summon=(to:number|null)=>applyCommand(room,'gm',{type:'turn-task',id:a.id,revision:a.revision,round:room.round,action:'summon',owner:id,to})
+  assert.equal(pool().ap,4)
+  summon(null)
+  const play=structuredClone(a.play)
+  play.independent[0].state.ap=5
+  assert.throws(()=>applyCommand(room,'gm',{type:'play',id:a.id,play}),/while the Independent is removed/)
+  Object.assign(a,structuredClone(a))
+  summon(2)
+  assert.equal(pool().ap,4)
+  summon(null)
+  assert.deepEqual(endTasks(a).excess,[{id,name:'Prism',ap:4,cap:2}])
+  for(let i=0;i<3;i++){
+    finish(a,undefined,[])
+    assert.equal(pool().ap,2)
+    room.round++
+    begin(room)
+    assert.equal(pool().ap,2)
+  }
+  summon(2)
+  assert.equal(pool().ap,4)
+})
+
+test('Edition 55 · transferring a removed Summon moves its pool and leaves the turn grant with the right owner',()=>{
+  for(const incoming of [0,2])for(const active of [0,1]){
+    const a=participant('Rowan'),b=participant('Alex'),room=encounter(a,b),id=crypto.randomUUID()
+    a.sheet.skills=[{id,name:'Prism',description:'',function:'Independent',total:20,buildPoints:null,
+      entity:emptyIndependentBuild(),tags:[tag('independent.summon'),tag('reward-unique.transferable'),
+        tag('reward-independent.no-improvement'),tag('independent.autonomous-n',{N:'2'})]}]
+    for(const h of [a,b]){
+      h.play=resolveCorePlay(h.play,h.sheet)
+      h.play.root.ap=4
+      Object.assign(h,{position:2,review:{children:h===a?{[id]:null}:{}}})
+      room.owners[h.id]=h.name
+    }
+    a.play.independent[0].state.ap=incoming
+    const owner=[a,b][active]
+    room.round=3
+    room.turn=owner.id
+    begin(room)
+    const transfer=(from:typeof a,to:typeof a)=>{
+      const ticket=crypto.randomUUID()
+      const prior=from.play.root.ap!
+      applyCommand(room,from.name,{type:'transfer',ticket,id:from.id,to:to.id,skill:id,recipientPays:false})
+      applyCommand(room,to.name,{type:'answer-transfer',ticket,answer:'accept'})
+      assert.equal(from.play.root.ap,prior-1)
+      assert.equal(from.play.independent.length,0)
+      assert.ok(!room.actors.find(h=>h.id===from.id)!.review?.autonomousDue?.length)
+      for(const h of [a,b])assert.ok(isPlayState(h.play,h.sheet))
+    }
+    transfer(a,b)
+    if(!active)transfer(b,a)
+    const summon=(to:number|null)=>applyCommand(room,owner.name,{type:'turn-task',id:owner.id,revision:owner.revision,round:room.round,action:'summon',owner:id,to})
+    summon(2)
+    assert.equal(owner.play.independent[0].state.ap,incoming+2)
+    summon(null)
+    const other=active?a:b
+    transfer(owner,other)
+    transfer(other,owner)
+    summon(2)
+    assert.equal(owner.play.independent[0].state.ap,incoming+2)
+  }
 })

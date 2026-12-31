@@ -57,6 +57,7 @@ export type Review = {
   done?: string[]
   initial?: string[]
   automatic?: string[]
+  autonomousGranted?: string[]
   autonomousDue?: {id:string; name:string; ap:number}[]
 }
 export type TaskCommand = { type: 'turn-task'; id: string; revision: number; round: number } & (
@@ -249,9 +250,9 @@ export function endTasks(a: OrderActor) {
       const reduced = g.entries.filter(e => !next.includes(e))
       return reduced.length ? [{ ...g, after, reduced }] : []
     })
-  // Edition 54 · Autonomous AP is retained independently of the owner's pool.
-  const excess=entities(a).flatMap(owner=>{
-    if(!owner || !a.play)return []
+  // Edition 55 · the owner's turn caps even an unsummoned Independent's AP.
+  const excess=(a.sheet?.skills??[]).flatMap(owner=>{
+    if(owner.function!=='Independent' || !a.play)return []
     const cap=autonomousAmount(coreReference,owner)
     const ap=entityPlay(a.play,owner.id).ap??0
     return cap && ap>cap ? [{id:owner.id,name:owner.name,ap,cap}] : []
@@ -266,10 +267,11 @@ export function finish(a: OrderActor, ap: number | undefined, fulfilled: string[
   // Keep the history when dismissed and recalled within one turn, but
   // retire it at the boundary even if the Independent is still absent.
   save(a, p=>[undefined,...a.sheet!.skills.filter(s=>s.function==='Independent')].reduce((play,owner)=>{
+    const limit=owner && excess.find(row=>row.id===owner.id)
     if(owner && !participants.includes(owner)){
-      if (!entityPlay(play,owner.id).compelTurn) return play
+      if (!limit && !entityPlay(play,owner.id).compelTurn) return play
       return editEntity(play,owner.id,state=>{
-        const next={...state}
+        const next={...state,...(limit && {ap:limit.cap})}
         delete next.compelTurn
         return next
       })
@@ -281,7 +283,6 @@ export function finish(a: OrderActor, ap: number | undefined, fulfilled: string[
       if(counts.length&&!drafts.length&&compel.some(g=>g.owner===owner&&fulfilled.includes(g.task))) counts[counts.length-1]++
       let effects=reduceCompel(state,counts,protectedIds)
       for(const g of disable)if(g.owner===owner)effects=reduceSources(effects,g.key,1,protectedIds)
-      const limit=owner && excess.find(row=>row.id===owner.id)
       const next={...state,effects,...(limit && {ap:limit.cap})}
       delete next.compelTurn
       return next
@@ -355,10 +356,10 @@ export function begin(room: Order) {
             delete updated.stuntedFreeUses
             return updated
           }),
-        autonomousDue.reduce((play,{id})=>a.review?.children?.[id]===null || entityPlay(play,id).defeated
+        autonomousDue.reduce((play,{id})=>entityPlay(play,id).defeated
           ? editEntity(play,id,s=>({...s,ap:0})) : play,p),
       ),
-    { ...a.review, round: room.round, done: [], automatic, autonomousDue, initial: undefined },
+    { ...a.review, round: room.round, done: [], automatic, autonomousDue, autonomousGranted: [], initial: undefined },
   )
   grantAutonomous(a,room.round)
   // Conditions applied during the turn wait for the next start boundary.

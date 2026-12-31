@@ -69,6 +69,11 @@ export function placementForm(plan: Deployment, root: HTMLElement, found: boolea
   }
   const body = add(root, 'turn-review pr-deploy pr-stack' + (found ? ' pr-found' : ''))
   const main = zone(body, 'Combat Zone', plan.allowed)
+  // Detached follows the owner until a separate destination is chosen.
+  const following = new Set<HTMLSelectElement>()
+  main.onchange = () => {
+    for (const field of following) field.value = main.value
+  }
   const read = plan.children
     .filter((c) => c.summon || c.detached)
     .map((c) => {
@@ -86,6 +91,12 @@ export function placementForm(plan: Deployment, root: HTMLElement, found: boolea
       } else add(row, '', c.name, 'b')
       const details = add(box, 'pr-stack')
       const separate = c.detached ? zone(details, 'Detached · Zone') : undefined
+      if (separate) {
+        following.add(separate)
+        separate.onchange = () => {
+          if (separate.value !== main.value) following.delete(separate)
+        }
+      }
       if (c.revive) add(details, 'pr-pair', 'Revive · Damage ' + c.damage + ' → 0')
       const sync = () => {
         details.style.display = (!c.summon || check.checked) && details.children.length ? '' : 'none'

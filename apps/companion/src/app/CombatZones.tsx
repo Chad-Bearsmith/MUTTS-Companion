@@ -171,6 +171,9 @@ function MovePrompt({
   } catch (e) {
     problem = (e as Error).message
   }
+  const retained = payment && owner ? entityPlay(actor.play!,owner).ap ?? 0 : 0
+  const grant = payment && owner && actor.review?.round===round && (rules?.revive || !entityPlay(actor.play!,owner).defeated)
+    ? actor.review.autonomousDue?.find(row=>row.id===owner)?.ap ?? 0 : 0
   const flaws = payment && independent ? summonFlawChanges(actor.sheet!,actor.play!.root,independent) : []
   async function commit(remove = false) {
     if (!send || !ready) return
@@ -210,6 +213,8 @@ function MovePrompt({
           <div className="zo-cost">
             <b>{payment.restrictions.join(' · ') || 'Free Action'}</b>
             {payment.costs.map((text,i) => <span key={i}>{text}</span>)}
+            {retained>0 && <span>Retained AP · {retained}</span>}
+            {grant>0 && <span>Autonomous · +{grant} AP → {retained+grant} AP</span>}
             {rules.revive && <span>Revive · Damage {entityPlay(actor.play!, owner).damage} → 0</span>}
             {flaws.map(row => <span key={row.id}>{row.name} · {row.before} → {row.after}</span>)}
           </div>

@@ -1,4 +1,6 @@
 // Wealth & Rewards → Transferable / Attached To X. Only mutate isolated copies.
+import { transferAutonomous } from '../shared/autonomous.ts'
+import type { Review } from '../shared/turn-review.ts'
 import type { Character } from '@mutts/core/domain/character'
 import { emptyPlay, entityPlay } from '@mutts/core/domain/play'
 import { isPlayState } from '@mutts/core/domain/play-validation'
@@ -18,7 +20,7 @@ import { combatZones, independentRules } from '@mutts/core/library/combat-zones'
 import { withSummons } from '@mutts/core/library/summon-flaws'
 import { availableTarget } from './combat-targets.ts'
 
-export type Holder = Character & { position?: number; sourceId?: string; review?: { children?: Record<string, number | null> } }
+export type Holder = Character & { position?: number; sourceId?: string; review?: Review }
 
 // Transferable · use the actual participant's placement, including Detached Skills.
 export function transferZone(actor: Holder, id?: string) {
@@ -133,12 +135,16 @@ export function exchange(
   // Combat placement belongs to the encounter, never to the saved library parcel.
   const independents = parcel.entries.filter(s => s.function === 'Independent')
   if (combat && independents.length) {
+    // A transfer preview must not change either owner's live grant receipts.
+    left.review = structuredClone(left.review ?? {})
+    right.review = structuredClone(right.review ?? {})
     const before = { ...left.review?.children }
     const after = { ...right.review?.children }
     for (const skill of independents) {
       const locked = entityPlay(right.play, skill.id).recoveryLocked
       const zone = before[skill.id]
       after[skill.id] = locked || zone === null ? null : zone ?? (independentRules(skill).summon ? null : left.position!)
+      transferAutonomous(left.review,right.review,skill,after[skill.id]===null || entityPlay(right.play,skill.id).defeated)
       delete before[skill.id]
     }
     left.review = { ...left.review, children: before }

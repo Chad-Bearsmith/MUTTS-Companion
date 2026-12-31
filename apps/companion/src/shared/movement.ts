@@ -109,7 +109,6 @@ export function summon(a: Positioned, id: string, to: number | null, redeploy = 
     play = editEntity(play,undefined,s=>useFlaws(a.sheet!,s,undefined,owner,'summon'))
     if (rules.revive) play = editEntity(play, id, reviveSummon)
   }
-  if(to===null || redeploy)play=editEntity(play,id,state=>state.ap ? {...state,ap:0} : state)
   place(a, id, to)
   return withSummons(play,a.sheet!,a.review?.children)
 }

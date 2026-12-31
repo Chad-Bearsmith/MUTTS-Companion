@@ -526,3 +526,9 @@ The owner approved the following behavior for Companion v.235 and Foundry 0.15.2
 - Show each [Autonomous N] Independent's AP and its own threshold N on sheets, in combat and on applicable Foundry token bars. A turn can start above the threshold. Leave other Independents' AP sharing unchanged.
 - In both readers and Reference descriptions, respect explicit links and exact names first. Link printed examples using the importer's variable matching, including nested names and singular forms. Keep their original text. Narrow by context or offer the applicable definitions. Return to the original passage.
 - In Companion, read the local roster and Zones together. In Foundry, share gameplay calculations within a synchronous operation, render prompts from the Chat Card controls and combine repeated redraws. Check current state and permissions on submission. Retain full backup validation at the import and export boundaries.
+
+### Editions 55–56 · Independent deployment
+
+- Preserve the Independent's AP and the owner's record of this turn's grant separately. In Local and Shared Combat, transferring a removed Independent moves the pool and cancels any grant owed by the former owner. Recheck entitlement when the recipient deploys it. Block AP edits while removed.
+- Show retained AP and new grants separately. Include excess AP from removed Independents in End of Turn without applying their other turn effects.
+- During Deployment, keep each [Detached] Zone in sync until the player chooses a separate Zone. In Foundry, place deployed tokens with the deployment receipt. Reuse existing tokens and have the active GM handle creation for players without permission.
