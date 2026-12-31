@@ -28,7 +28,7 @@ import { buildCard, entryCard, parentAPMeter, railView, skillList } from './shee
 import { editorWindow, independentPosition, playWindow, sheetElement, stat } from './sheet-shell.js'
 import { readItem, newItem, itemSource, reference } from './exchange.ts'
 import { gameplayBackup, adjusted, applyResource, conditionControls, recover } from './play.js'
-import { rollDialog } from './roll.js'
+import { rollDialog, rollUntrained } from './roll.js'
 import { button, choose, el, confirmPrompt, sheetDialog, showDialog } from './controls.js'
 import { tagEditor } from './tag-editor.js'
 import { placeAtViewCenter } from './independent-token.js'
@@ -303,7 +303,7 @@ export class MuttsItemSheet extends globalThis.foundry.applications.sheets.ItemS
           const start=()=>roll(data.roll==='health'?health:children.find(s=>s.id===data.roll))
           if(control.chooseRoll)await control.chooseRoll(start);else start()
         }
-        if ('untrained' in data) rollDialog(item.actor,'Untrained Skill Roll',() => ({base:25,total:25,modifiers:[]}),true,item)
+        if ('untrained' in data) rollUntrained(item)
         if ('place' in data) await placeAtViewCenter(item,data.placementAction)
         if (data.resource) {
           control.disabled = true

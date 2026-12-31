@@ -3,7 +3,7 @@ import { bareName } from '@mutts/core/domain/bound-name'
 import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import { entityPlay } from '@mutts/core/domain/play'
-import { gameplayBackup, adjusted, currentScope, defeatIssue } from './play.js'
+import { gameplayBackup, untrainedValue, currentScope, defeatIssue } from './play.js'
 import { entryCard } from './sheet-model.js'
 import { readItem, reference } from './exchange.ts'
 import { evaluateSkillRoll, markCritical, cardData } from './roll.js'
@@ -21,7 +21,7 @@ export const characters = user => globalThis.game.actors.filter(a => a.type === 
 
 // Calculate on the owner's client for the picker, then independently on the GM
 // for the public card. Only the chosen Skill and its adjusted total are shared.
-export function contributions(actor,context='ordinary') {
+export function contributions(actor) {
   if (inActiveCombat(actor)) return []
   const {sheet,play} = gameplayBackup(actor).characters[0]
   const options = []
@@ -43,7 +43,7 @@ export function contributions(actor,context='ordinary') {
       const card = entryCard(skill,skill.id,{sheet,state,editable:true})
       if (!card.rollable) continue
       const mark = owner && owner.entity?.skills.some(s => s.id===skill.id) ? doc : actor
-      const value = card.inspect(context)
+      const value = card.inspect('ordinary')
       if (mark !== doc) value.profile = rollProfile(skill,{...state,improvement:play.root.improvement},sheet.sheetType)
       add(JSON.stringify([owner?.id,skill.id]),skill.name,value,doc,mark)
     }
@@ -65,8 +65,8 @@ export function contributions(actor,context='ordinary') {
     if (entry.function !== 'Independent' || lost.has(entry.id)) continue
     collect(entry,item)
   }
-  const value = adjusted(25,{id:'untrained'},play.root.effects,context)
-  if (!play.root.defeated) add('untrained','Untrained',{...value,base:25,profile:{tags:[],targetIds:[]}})
+  const value = untrainedValue(play.root.effects)
+  if (!play.root.defeated) add('untrained','Untrained',value)
   // Compare the complete labels after adding the built-in fallback and
   // Independent names. Equal labels can still identify different owners.
   const byLabel = new Map()
@@ -89,12 +89,11 @@ export function contributions(actor,context='ordinary') {
 function inspect(data,user,existing=false) {
   const actor = user && characters(user).find(a => a.id === data.actor)
   if (!actor && !existing) throw new Error('Choose a Character you own outside combat.')
-  const context = data.context === 'other-target' ? 'other-target' : 'ordinary'
-  const option = actor && contributions(actor,context).find(o => o.key === data.key)
+  const option = actor && contributions(actor).find(o => o.key === data.key)
   if (!option && existing) return {row:{...data,unavailable:true,total:null}}
   if (!option) throw new Error('Choose an available Skill.')
   const row = {actor:actor.id,name:actor.name,key:option.key,label:option.label,user:user.id,
-    total:option.value.total,untrained:option.key==='untrained',context}
+    total:option.value.total,untrained:option.key==='untrained'}
   return {row,actor,...option}
 }
 

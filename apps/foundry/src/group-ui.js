@@ -7,7 +7,6 @@ import { openCardPrompt } from './card-prompt.js'
 
 function skillPicker(parent,actors,row,choices) {
   const actor=choices ? choose(parent,'Character',actors.map(a=>[a.id,a.name])) : null
-  const context=choose(parent,'Roll Context',[['ordinary','Standard Skill Roll'],['other-target','Targeting Others']])
   const skill=choose(parent,'Contributing Skill',[])
   const selected=()=>actor ? actors.find(a=>a.id===actor.value) : actors[0]
   parent.dataset.groupAccess=''
@@ -28,12 +27,11 @@ function skillPicker(parent,actors,row,choices) {
     }
     refresh()
   })
-  context.value=row?.context??'ordinary'
   function refresh() {
     // Seed an edit once. A cleared selection must stay empty on later updates.
     const previous=skill.options.length ? skill.value : row?.unavailable ? '' : row?.key
     skill.disabled=!selected()
-    const options=selected()?contributions(selected(),context.value):[]
+    const options=selected()?contributions(selected()):[]
     skill.replaceChildren(...options.map(o=>new Option(o.label+' · '+o.value.total,o.key)))
     if(options.some(o=>o.key===previous))skill.value=previous
     else if(previous!==undefined || row?.unavailable) {
@@ -41,13 +39,12 @@ function skillPicker(parent,actors,row,choices) {
       skill.value=''
     }
   }
-  context.onchange=refresh
   if(actor)actor.onchange=refresh
   refresh()
   return ()=>{
     if(!selected() || inActiveCombat(selected()))throw new Error('Choose an available Character.')
     if(!skill.value)throw new Error('Choose an available Skill.')
-    return {actor:selected().id,key:skill.value,context:context.value}
+    return {actor:selected().id,key:skill.value}
   }
 }
 

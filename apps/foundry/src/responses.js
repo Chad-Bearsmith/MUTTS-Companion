@@ -5,7 +5,7 @@ import {groupKey,removalId,removalOptions} from './removal.js'
 import {trackerSettings} from './combat-settings.js'
 // SRD · Reaction Skills. Use the visible scene and the same inspected Skill
 // and payment dialog as the sheet. Never enumerate a non-owned sheet.
-import { reactionHints } from '@mutts/core/library/reactions'
+import { reactionHints, taskOutcome } from '@mutts/core/library/reactions'
 import { canBypass } from '@mutts/core/library/skill-availability'
 import { allowsStunt } from './stunting.js'
 import { targetOffer, reactionFunding } from './reaction-preview.js'
@@ -28,7 +28,7 @@ const waiting = new WeakMap()
 export const waitingResponse = (message) => Boolean(waiting.get(message))
 const mode = () => globalThis.game.settings.get('mutts', 'reactionMode')
 
-export function reactionOptions(message, event, scene) {
+export function reactionOptions(message, event, scene, includeManual=false) {
   // Table rolls have no tracker to collect a Pass. Never gate them on an
   // unattended response, or reopen a prior encounter's decisions.
   const flags=message.flags?.mutts
@@ -51,7 +51,7 @@ export function reactionOptions(message, event, scene) {
     for (const entry of skills) {
       if (entry.function !== 'Reaction') continue
       const automatic = hasRule(entry, 'restriction.automatic')
-      if (mode() === 'Manual' && !automatic) continue
+      if (!includeManual && mode() === 'Manual' && !automatic) continue
       const offer = eventOffer(message, event, doc, entry, scope)
       if (!offer) continue
       // A blocked Skill with no legal waiver must not create a pending Move either.
@@ -196,7 +196,7 @@ export async function finishReactionWindow(combat) {
     const {movement,rollCard:roll}=m.flags?.mutts??{}
     if(!m.visible || !m.isContentVisible || (movement??roll)?.eventScope!==eventScope())continue
     if(movement?.pending || roll && !rollExpired(roll) && (!roll.delay || roll.delay.released) &&
-      (roll.funding&&!roll.costReceipt || roll.triggerMessage && pendingRoll(m))){
+      (roll.funding&&!roll.costReceipt || (roll.triggerMessage || roll.taskRoll) && pendingRoll(m))){
       const source=movement?.effect ? await effectSource(movement) : m
       if(source)await openCardPrompt(source)
       throw new Error(movement?.effect ? 'Resolve '+movement.effect+' on the original card first.' : 'Resolve the pending event first.')
@@ -244,6 +244,26 @@ function passableActors(rows) {
       !rows.some((r) => r.actor === a && r.automatic && !r.unavailable),
   )
 }
+// SRD 50 · A task has no declared targets or per-target effects to apply.
+// Publish the final outcome once on the original receipt, after Reactions.
+async function settleTask(message, automatic=false, version=generation) {
+  const {game}=globalThis
+  const roll=message.flags.mutts.rollCard
+  if(!roll?.taskRoll || typeof roll.outcome==='boolean' || roll.eventScope!==eventScope())return
+  if(automatic ? !game.user.isActiveGM : !message.isAuthor && !game.user.isActiveGM)return
+  const scene=reactionScene()
+  const event=await reactionEvent(message,scene)
+  if(!event || event.outcomes)return
+  if(automatic){
+    if(reactionOptions(message,event,scene,true).some(r=>!r.unavailable)||await localHold(message))return
+    if(generation!==version)return
+  }else await requireResponses(message)
+  if(roll.eventScope!==eventScope() || typeof message.flags.mutts.rollCard.outcome==='boolean')return
+  const result=taskOutcome({...roll,choice:roll.criticalChoice,
+    degrees:roll.degrees*(roll.criticalChoice==='double'?2:1)},linkedRolls(message),'all')
+  await message.update({'flags.mutts.rollCard.taskResult':result,'flags.mutts.rollCard.outcome':result.success})
+  return true
+}
 export function reactionControls(message) {
   const host = el('section')
   host.className = 'mutts-response'
@@ -287,6 +307,9 @@ export function reactionControls(message) {
     }
     host.replaceChildren()
     if(hold)host.append(el('small','Awaiting Reaction'))
+    else if(event && !event.outcomes && message.flags.mutts.rollCard?.taskRoll && mode()!=='Guided' &&
+      (message.isAuthor || globalThis.game.user.isActiveGM))
+      host.append(button('Resolve Roll',()=>settleTask(message)))
   }
   host.addEventListener('mutts-reaction-refresh', update)
   void update()
@@ -362,6 +385,10 @@ async function sync(version){
     const message=game.messages.get(id)
     if(!message)continue
     const all=reactionOptions(message,event,scene).filter(r=>!r.unavailable)
+    if(!all.length && !event.outcomes && message.flags.mutts.rollCard?.taskRoll &&
+      game.user.isActiveGM && game.combat.scene?.id===globalThis.canvas?.scene?.id){
+      if(await settleTask(message,true,version) || version!==generation)return
+    }
     const mandatory=all.some(r=>r.automatic)
     const rows=await controlledResponses(message,all.filter(r=>r.automatic===mandatory))
     if(version!==generation)return

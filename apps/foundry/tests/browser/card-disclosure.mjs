@@ -130,7 +130,8 @@ test('Targeting · native targets seed the review once and a lost target must be
     const self=controls.read({...skill,tags:['Range Self']}).targets[0].target
     const selfContext=controls.render({...skill,selfTarget:true})
     const emptyContext=rollTargets(actor,()=>{}).render(skill)
-    controls.render({fn:'Expertise'})
+    controls.render({fn:'Expertise'},false,true)
+    if(controls.read({fn:'Expertise'},false,true))throw new Error('A timed Expertise roll cannot declare targets')
     return {required,refused,declared,notice,deferred,self,othersContext,deferredContext,selfContext,emptyContext,hidden:controls.area.hidden}
   },newActor('character','Courier'))
   assert.ok(states.required&&states.refused)

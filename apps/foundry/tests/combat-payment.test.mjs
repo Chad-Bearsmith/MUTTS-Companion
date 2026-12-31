@@ -46,7 +46,10 @@ test('Action Points · base cost, Exhausting, N Free and independent non-AP cost
   const exhausting={fn:'Reaction',costs:[{kind:'ap',amount:3}]}
   await preparePayment(exhausting,[combat])
   assert.deepEqual(exhausting.payment,{amount:3})
-  for(const [fn,encounters] of [['Universal',[combat]],['Untrained',[combat]],['Expertise',[]],['Action',[]]]){
+  const untrained={fn:'Untrained'}
+  await preparePayment(untrained,[combat])
+  assert.equal(untrained.payment.amount,1)
+  for(const [fn,encounters] of [['Universal',[combat]],['Expertise',[]],['Action',[]]]){
     const roll={fn}
     await preparePayment(roll,encounters)
     assert.equal(roll.payment,undefined)

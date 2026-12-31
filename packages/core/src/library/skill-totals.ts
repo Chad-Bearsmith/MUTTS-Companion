@@ -172,6 +172,7 @@ export function selfOnly(skill: ModifierSkill) {
 }
 
 export function authoredModifier(effect: Effect, skill: ModifierSkill, context: RollContext) {
+  if (skill.function === 'Expertise') context = 'ordinary'
   const automation = effect.automation
   if (!automation || automation.incoming) return
   // Delay and Delayed N apply targeting penalties at use when targets will be chosen on resolution.
@@ -213,6 +214,7 @@ export function applyIncomingModifiers(effect: Effect, activeEffects: readonly E
 }
 
 export function skillModifiers(effects: readonly Effect[], skill: ModifierSkill, catalogKey: string, context: RollContext = 'ordinary') {
+  if (skill.function === 'Expertise') context = 'ordinary'
   const groups = new Map<string, ModifierGroup>()
   for (const effect of effects) {
     if (!isEffectActive(effect)) continue

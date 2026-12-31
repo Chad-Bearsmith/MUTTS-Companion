@@ -12,7 +12,7 @@ import { newItem } from './exchange.ts'
 import { stepWealth } from './wealth.ts'
 import { actorView } from './sheet-model.js'
 import {bindSkills} from './skill-controls.js'
-import { rollDialog } from './roll.js'
+import { rollDialog, rollUntrained } from './roll.js'
 import { el, button } from './controls.js'
 
 import { independentLink, placeAtViewCenter } from './independent-token.js'
@@ -119,7 +119,7 @@ export function actorSheetClass(exportFile) {
             if(control.chooseRoll)await control.chooseRoll(start);else start()
           }
           if ('assist' in data) createRoll(actor)
-          if ('untrained' in data) rollDialog(actor,'Untrained Skill Roll',() => ({base:25,total:25,modifiers:[]}),true)
+          if ('untrained' in data) rollUntrained(actor)
           if (data.resource && this.isEditable) {
             control.disabled = true
             if (data.resource === 'wealth') await stepWealth(actor, Number(data.delta))

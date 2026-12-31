@@ -66,6 +66,7 @@ export function fortuneGroups(groups,profile){
     if(profile.unerring && g.first.kind==='Bane')return false
     if(g.first.needsTarget || !g.value || !['fortune','fortune-x','misfortune','misfortune-x'].includes(rule))return false
     if(!rule.endsWith('-x'))return true
+    if(profile.fn==='Untrained')return false
     if(g.first.target && profile.targetIds)return profile.targetIds.includes(g.first.target) || !!profile.alternateTargets?.includes(g.first.target)
     return names.includes(name(g.first.variable)) && Boolean(g.first.variable)
   })

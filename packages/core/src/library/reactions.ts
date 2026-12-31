@@ -39,7 +39,7 @@ export function eventTags(skill: Skill, damage?: string) {
   return [...keys]
 }
 
-export function acceptsEvent(skill: Skill, self: string, event: Trigger, sourceSkill: string | undefined, keys: string[]) {
+export function acceptsEvent(skill: Skill, self: string, event: Trigger, sourceSkill: string | undefined, keys: string[], untrained = false) {
   event=relevantEvent(skill,event,keys)
   const own = event.source === self
   if (own && sourceSkill === skill.id) return false
@@ -52,7 +52,7 @@ export function acceptsEvent(skill: Skill, self: string, event: Trigger, sourceS
   if ((defend || oppose) && !(attack ? defend && !keys.includes('x:undefendable') :
       oppose && !keys.includes('x:unopposable'))) return false
   if (event.outcomes && (defend || oppose || ids.has('effect.support') || ids.has('unique.interpose'))) return false
-  if (ids.has('effect.support') && !sourceSkill) return false
+  if (ids.has('effect.support') && !sourceSkill && !untrained) return false
   // SRD 42 · Innate Trigger Loops. B → C → B is legal. The second
   // B → C edge would repeat the same ordered pair in this branch.
   const chain=event.innateChain
@@ -122,6 +122,18 @@ export function reactionTotals(links:ReactionLink[], key:string) {
     }
   }
   return totals
+}
+
+// SRD 50 · Expertise and Untrained rolls resolve once, with one set of
+// adjustments even when the initiator is also the Reaction recipient.
+// The initial value already includes the chosen Critical multiplier.
+export function taskOutcome(roll:{degrees:number;choice?:string;weak?:boolean;minimal?:boolean},
+  links:ReactionLink[], source:string) {
+  const {support,opposing}=reactionTotals(links,source)
+  const base=roll.weak && roll.degrees>0?Math.ceil(roll.degrees/2):roll.degrees
+  const degrees=reactionFinal(base+support-opposing,roll)
+  const success=roll.choice?roll.degrees>=0:degrees>=0
+  return {degrees,success,support,opposing}
 }
 
 export function effectKeys(action:string,name='',modifiers:readonly string[]=[]) {

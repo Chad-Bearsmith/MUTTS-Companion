@@ -308,3 +308,21 @@ test('Independent Health still binds Universal Flaws for ordinary and recovery r
     assert.equal((await snapshotUses(doc,roll)).length,3)
   }
 })
+
+// SRD 50 · Untrained Skill Rolls, Flaw Tags. The fallback is not a named Skill.
+test('Standalone and group Untrained outcomes qualify only for general Flaws, after Reactions',async t=>{
+  const {actor,add}=keeper(t)
+  add('Debt',[tag('flaw.n-when-success',{N:5}),tag('flaw.n-when-failure',{N:10}),
+    ...['','-success','-failure'].map(s=>tag('flaw.n-when-x'+s,{X:'Untrained',N:15}))])
+  for(const group of [false,true]){
+    const roll={roller:actor.uuid,fn:'Untrained',skillName:'Untrained',degrees:-5,effects:[],taskRoll:!group,skipAP:group}
+    roll.flawUses=await snapshotUses(actor,roll)
+    assert.equal(roll.flawUses.length,2)
+    const matches=async()=> (await matchingFlawEvents({id:'roll'+group},roll,[],true)).map(r=>r.option.n)
+    if(!group){
+      assert.deepEqual(await matches(),[])
+      roll.outcome=true
+    }
+    assert.deepEqual(await matches(),[group?10:5])
+  }
+})

@@ -45,7 +45,7 @@ export function FormerSkillReview({
   ]
   const possible = rows.some((row) => rules.reasons.get(row.key) === '')
   const impossible = delay?.deferred && !rules.hasEligible && item.fn !== 'Expertise'
-  const targets = impossible ? [] : rules.automatic ? rules.expand([]) : selected
+  const targets = item.fn==='Expertise' || impossible ? [] : rules.automatic ? rules.expand([]) : selected
   const recipients = formerRecipients(room, current)
   const missing = !impossible && use.options.some(needsCompulsion)
   const held = use.useId && heldEvent(room.actors, room.round, use.useId, room.zones)
@@ -113,7 +113,7 @@ export function FormerSkillReview({
           o.catalog?.definitionId === 'condition.bane.compel-x' &&
           o.variable && <strong key={o.id}>Compulsion · {o.variable}</strong>,
       )}
-      {delay?.deferred && send && (
+      {item.fn!=='Expertise' && delay?.deferred && send && (
         <>
           {missing && (
             <label>
@@ -185,8 +185,8 @@ export function FormerSkillReview({
           disabled={
             busy ||
             !!(
-              delay?.deferred &&
-              ((missing && !compulsion.trim()) || rules.problem(targets, possible && item.fn !== 'Expertise'))
+              delay?.deferred && item.fn!=='Expertise' &&
+              ((missing && !compulsion.trim()) || rules.problem(targets, possible))
             )
           }
           onClick={submit}

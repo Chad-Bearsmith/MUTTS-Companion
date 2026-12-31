@@ -528,3 +528,5 @@
   .sheet-dialog .skill-roll-fields .roll-options button,.skill-roll-fields .mode-reason {font-size:11.5px}
   .sheet-dialog .skill-use .skill-roll-fields:has(.mode-summary) {grid-template-columns:minmax(0,1fr) auto}
 }
+
+.sheet-dialog .skill-use .skill-roll-fields.targetless {grid-template-columns:minmax(0,1fr)}

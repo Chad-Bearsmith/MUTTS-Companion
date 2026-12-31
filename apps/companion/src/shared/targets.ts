@@ -112,7 +112,10 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
         if(pendingReaction(actors,use.useId,all)) continue
         const trigger:Trigger={source,recipients,initial:use.roll.degrees}
         if(targetlessFailure)trigger.targetlessFailure=true
-        if(use.result){
+        if(use.expertise && use.result){
+          const ok=use.result.title==='Success'
+          trigger.outcomes={success:ok?[source]:[],failure:ok?[]:[source]}
+        }else if(use.result){
           const rows=use.combat?.resolved?.filter(r=>r.mode==='apply')??[]
           const removals=use.removalOutcomes??[]
           trigger.effects=[...rows.flatMap(r=>r.effects?.map(e=>({...e,target:r.id}))??[]),...removals]
@@ -141,7 +144,7 @@ export function reactionEvents(actors: Positioned[], round: number | undefined, 
     if(item.closed || !use.useId || !use.roll || pendingReaction(actors,use.useId,all))continue
     const active=interposed(actors,use,source)
     const recipients=[...new Set([...(active.combat?.remaining??[]),...(active.removal?.targets??[])])]
-    const trigger:Trigger={source,recipients:recipients.length?recipients:active.declared??[],initial:use.roll.degrees}
+    const trigger:Trigger={source,recipients:use.expertise?[source]:recipients.length?recipients:active.declared??[],initial:use.roll.degrees}
     if(item.outcomes)trigger.outcomes=item.outcomes
     if(item.effects)trigger.effects=item.effects
     if(use.result?.title==='Failed'&&!trigger.recipients.length)trigger.targetlessFailure=true

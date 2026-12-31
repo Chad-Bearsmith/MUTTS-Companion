@@ -740,3 +740,25 @@ for (const initiator of [false, true])
     assert.deepEqual(guard.play!.root.skillUses![0].roll,paid.roll)
     assert.throws(() => applyCommand(room,'gm',request))
   })
+
+test('Edition 50 · Delayed N Expertise waits for its turn without a target even when no one else remains',()=>{
+  const {room,a,b,pay,skill,release,use,remove}=encounter(true)
+  a.sheet.skills=[{...skill,function:'Expertise',tags:[tag('expertise.broad'),tag('restriction.delayed-n',{N:'1'})]}]
+  a.review={round:3,children:{}}
+  applyCommand(room,'gm',{...pay,targets:[],compulsion:undefined})
+  const original=use().roll
+  assert.equal(use().result,undefined)
+  assert.throws(()=>applyCommand(room,'gm',release),/declared timing/)
+  remove(b.id)
+  room.round++
+  begin(room)
+  assert.equal(due(a,4,'start').length,1)
+  const points=a.play.root.ap
+  applyCommand(room,'gm',release)
+  assert.equal(use().result?.title,'Success')
+  assert.deepEqual(use().roll,original)
+  assert.equal(use().eventRound,4)
+  assert.equal(use().declared,undefined)
+  assert.equal(a.play.root.ap,points)
+  assert.ok(isPlayState(a.play,a.sheet))
+})

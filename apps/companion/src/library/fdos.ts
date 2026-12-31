@@ -411,6 +411,7 @@ export function prepareCombatUse(
   zoneIds: readonly string[] = [],
   timing?:Timing,limit?:number,
 ) {
+  if(printed.function==='Expertise' && (targets.length || timing?.deferred))throw new Error('Expertise Skills cannot target.')
   const checked = checkedDraft(printed, draft)
   const skill = effective(printed, checked)
   const options = damageTags(skill)
@@ -485,6 +486,10 @@ export function releaseDelayed(use:PaidSkillUse,self:string,targets:string[],ava
  if(!delay||!use.combat||use.result)throw new Error('This delay has ended.')
  const combat={...use.combat}
  delete combat.delay
+ if(use.expertise){
+  if(targets.length)throw new Error('Expertise Skills cannot target.')
+  return {...use,eventRound:round,combat:{...combat,remaining:[]}}
+ }
  if(delay.deferred){
   use = {...use,options:declareCompulsion(use.options,compulsion)}
   if(!Array.isArray(targets)||targets.length>delay.limit||new Set(targets).size!==targets.length||

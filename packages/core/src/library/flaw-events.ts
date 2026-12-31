@@ -92,6 +92,9 @@ export function matchesIncoming(rule:string,binding:string,effect:Incoming,succe
 }
 
 export function matchesUse(rule:string,binding:string,roll:FlawRoll,outcome?:string,target?:Binding){
+  // SRD 50 · Untrained rolls can resolve, but never match a named Skill or Tag.
+  if(roll.fn==='Untrained')return rule==='flaw.n-when-success'&&outcome==='success' ||
+    rule==='flaw.n-when-failure'&&outcome==='failure'
   if(roll.summoned)return rule==='flaw.n-when-summon' || rule==='flaw.n-when-summon-x' &&
     (target?.id && roll.skillId ? target.id===roll.skillId : same(binding,roll.skillName))
   // A Skill binding without an ID is how the original picker stored Universals.

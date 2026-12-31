@@ -1,4 +1,4 @@
-import { inActiveCombat } from './encounter.js'
+import { combatFor, inActiveCombat } from './encounter.js'
 import {delayLabel,delayStatus} from './declarations.js'
 import {skillAvailability} from '@mutts/core/library/skill-availability'
 import {el,button,sheetDialog,showDialog} from './controls.js'
@@ -7,7 +7,7 @@ import {openCardPrompt} from './card-prompt.js'
 import {rollExpired,outstanding} from './roll-status.js'
 import {reviewedCritical} from './critical.js'
 import {pendingEffects} from './transfer-rules.js'
-import {casterCombats,casterEncounter} from './turns.js'
+import {activeTurn,casterCombats,casterEncounter} from './turns.js'
 import {currentScope,defeatIssue,storedState} from './play.js'
 import {declaredLabels} from './roll-targets.js'
 
@@ -57,11 +57,14 @@ function statusText(status){
   return [status.depleted?'Charges depleted':'',status.locked?'On cooldown until Round '+status.ready:''].filter(Boolean).join(' · ')
 }
 
+function taskTurnIssue(roller){
+  if(combatFor(roller)?.combatant && !activeTurn(roller.actor??roller))return 'Wait until your turn.'
+}
 async function offer(roller,card,start,returning=false){
   const history=skillMessages(roller,card.portableId)
   const uses=unresolved(history)
   const scope=currentScope(roller)
-  const blocked=defeatIssue(scope,card.entry)
+  const blocked=defeatIssue(scope,card.entry) || card.entry.function==='Expertise' && taskTurnIssue(roller)
   const status=availability(roller,card.entry,scope.state,history)
   const spent=card.spent||status.expended
   if(!uses.length){
@@ -78,7 +81,7 @@ async function offer(roller,card,start,returning=false){
     const delay=roll.delay&&!roll.delay.released
     const labels=await declaredLabels(message,roll)
     summary.append(el('small',(round?'Round '+round+' · ':'')+'Use '+number),
-      el('strong',labels.join(', ')||(delay&&roll.delay.targets==='later'?'Targets Deferred':'At the Table')),
+      el('strong',labels.join(', ')|| (roll.fn==='Expertise'?'Expertise':undefined) ||(delay&&roll.delay.targets==='later'?'Targets Deferred':'At the Table')),
       el('small',delay?delayLabel(roll.delay):'Skill Total '+roll.total+' · '+(roll.degrees<0?'Failure ':'Initial DoS ')+roll.degrees))
     const status=delay && delayStatus(globalThis.game.combats.get(roll.delay.combat),roll.delay)
     const state=el('b',delay?status:roll.criticalChoiceRequired&&!roll.criticalChoice?'Critical':'Ready')
@@ -128,7 +131,7 @@ export function bindSkills(root,roller,cards,editable,scope){
     function refresh(){
       const reason=defeatIssue(scope,undefined,node.dataset.roll==='stamina') ||
         ('untrained' in node.dataset && (deploying(roller) ? 'Complete Deployment on the Combat Tracker first.' :
-          removed(roller) && 'Deploy this Independent before rolling.'))
+          removed(roller) ? 'Deploy this Independent before rolling.' : taskTurnIssue(roller)))
       node.disabled=!!reason
       node.title=reason||title
     }
@@ -151,7 +154,7 @@ export function bindSkills(root,roller,cards,editable,scope){
         const count=el('span',String(uses.length));count.className='pending-count'
         node.append(count)
       }
-      const blocked=scope && defeatIssue(scope,card.entry)
+      const blocked=scope && defeatIssue(scope,card.entry) || card.entry.function==='Expertise' && taskTurnIssue(roller)
       const title=[uses.length?uses.length+' pending '+(uses.length===1?'use':'uses'):'Roll',card.name,blocked||statusText(status)].filter(Boolean).join(' · ')
       node.title=title;node.setAttribute('aria-label',title)
       node.disabled=removed(roller)||(!!blocked||spent||deploying(roller))&&!uses.length

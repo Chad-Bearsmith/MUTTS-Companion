@@ -62,7 +62,7 @@ export function rollTiming(parent,entry,roller){
     section.append(el('p',last?'Last used in Round '+last.cooldown.round+' · Available in Round '+(last.cooldown.round+cooldown):'Cooldown '+cooldown+' · No recorded use in this encounter'))
   }
   const mode=flexible && !delayed && choose(section,'Resolve',[['now','Immediately'],['later','Delay Indefinitely']])
-  const targets=(delayed||flexible) && choose(section,'Targets & Selections',[['now','On Use'],['later','On Resolution']])
+  const targets=entry?.function!=='Expertise' && (delayed||flexible) && choose(section,'Targets & Selections',[['now','On Use'],['later','On Resolution']])
   const n=delayed && Number(tagVariableValue(delayed,'N'))
   if(delayed)section.append(el('p','Resolve at the start of your turn after '+n+' turn(s).'))
   function isDelayed(effective){return delayed && hasRule(effective,'restriction.delayed-n') || hasRule(effective,'unique.delay') && mode?.value==='later'}
@@ -76,9 +76,9 @@ export function rollTiming(parent,entry,roller){
       // New cards use the same private selection IDs as immediate rolls.
       // Retain range and side for GM release if an unlinked token is deleted.
       // Never copy the actor sheet or a hidden token's position onto a chat card.
-      const token=targets.value==='later' && tokenFor(roller)
+      const token=targets?.value==='later' && tokenFor(roller)
       data.delay={...(token && !token.hidden && {origin:{zone:zoneOf(token),side:tokenSide(token)}}),
-        when:mandatory?'Beginning of your turn after '+n+' turn(s)':'Indefinitely',targets:targets.value,
+        when:mandatory?'Beginning of your turn after '+n+' turn(s)':'Indefinitely',targets:targets?.value??'now',
         ...(caster && {combat:c.id,round:c.round,caster:caster.id,...(mandatory && {trackSlot:true,due:(clock?.count??0)+n})})}
     }
     return data
@@ -87,7 +87,7 @@ export function rollTiming(parent,entry,roller){
   timingData.deferTargets=effective=>{
     const active=isDelayed(effective)
     if(targets)targets.parentElement.hidden=!active
-    return active && targets.value==='later'
+    return active && targets?.value==='later'
   }
   return timingData
 }
@@ -120,7 +120,7 @@ export function delayControl(message,roll){
   section.addEventListener('mutts-turn-refresh',()=>{
     if(held || waiting())section.replaceWith(delayControl(message,roll))
   })
-  section.append(el('strong','Delayed Skill'),el('p',delayLabel(roll.delay)+' · Targets and selections declared '+(roll.delay.targets==='now'?'on use':'on resolution')))
+  section.append(el('strong','Delayed Skill'),el('p',delayLabel(roll.delay)+(roll.fn==='Expertise'?'':' · Targets and selections declared '+(roll.delay.targets==='now'?'on use':'on resolution'))))
   const combat=globalThis.game.combats.get(roll.delay.combat)
   if(roll.delay.dueNow)section.append(el('small','Due Now · Former Initiative Position'))
   const former=combat?.started && roll.delay.caster && !combat.combatants.has(roll.delay.caster)
@@ -134,7 +134,7 @@ export function delayControl(message,roll){
   }
   if(message.isAuthor || globalThis.game.user.isGM){
     const doc=globalThis.fromUuidSync(roll.roller)
-    const deferred=roll.deferredTags&&roll.delay.targets!=='now'
+    const deferred=roll.fn!=='Expertise'&&roll.deferredTags&&roll.delay.targets!=='now'
     if(deferred&&!doc?.isOwner&&!globalThis.game.user.isGM){
       section.append(el('small','Awaiting the caster or GM to choose targets.'))
       return section
@@ -180,6 +180,15 @@ export function delayControl(message,roll){
       if(waitingForTurn(c,delay))throw new Error('The declared turn has not begun.')
       if(c?.started && currentEncounter()!==c)throw new Error('Open the original encounter to release this Skill.')
       const changes={'flags.mutts.rollCard.delay.released':true,'flags.mutts.rollCard.eventScope':c?.started?eventScope():'table'}
+      if(roll.fn==='Expertise'){
+        // Legacy paid delays can still carry old token selections.
+        if(roll.declaredTargets?.length){
+          changes['flags.mutts.rollCard.declaredTargets']=[]
+          changes['flags.mutts.selectedRecipients']=Object.fromEntries(roll.declaredTargets.map(id=>[id,false]))
+        }
+        changes['flags.mutts.rollCard.taskRoll']=!!c?.started
+        if(c?.started&&!roll.eventTags)changes['flags.mutts.rollCard.eventTags']=['other']
+      }
       if(targets){
         if(!globalThis.game.user.isGM && !globalThis.fromUuidSync(roll.roller)?.isOwner)
           throw new Error('Awaiting the GM to choose targets.')

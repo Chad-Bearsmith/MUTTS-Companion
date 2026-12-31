@@ -159,11 +159,12 @@ export function rollView(r,identity=r.identity) {
     card.append(el('small','Stunted Tags'),stunted)
     if(r.declaredDamage && !r.declaredDamageId)card.append(line('Declared Damage',r.declaredDamage))
   }
-  const success = r.degrees >= 0, result = success ? 'Success' : 'Failure'
+  const final = r.taskResult
+  const success = final?.success ?? (r.degrees >= 0), result = success ? 'Success' : 'Failure'
   const panel = block('div','mc-outcome '+(success?'mc-positive':'mc-negative'))
   const status = el('div')
-  status.append(el('strong',(r.critical?'Critical ':'')+result),el('small',r.initiative !== undefined ? 'Initiative' : 'Initial Degrees of '+result))
-  panel.append(status,el('b',r.initiative ?? Math.abs(r.degrees)))
+  status.append(el('strong',(r.critical?'Critical ':'')+result),el('small',r.initiative !== undefined ? 'Initiative' : (final?'Final':'Initial')+' Degrees of '+result))
+  panel.append(status,el('b',r.initiative ?? Math.abs(final?.degrees??r.degrees)))
   card.append(panel)
   const metrics = block('div','mc-metrics')
   metrics.append(metric('Adjusted Skill Total',r.total),metric('D100 Result',r.used))
@@ -177,6 +178,12 @@ export function rollView(r,identity=r.identity) {
   detail.append(line('Difficulty',signed(r.difficulty),r.context))
   if (r.stunt) detail.append(line('Skill Stunting',signed(r.stunt)))
   detail.append(line('Adjusted Skill Total',r.total))
+  if(final){
+    detail.append(line('Initial Degrees',r.degrees))
+    if(final.opposing)detail.append(line('Opposition',-final.opposing))
+    if(final.support)detail.append(line('Support',signed(final.support)))
+    detail.append(line('Final Degrees',final.degrees))
+  }
   card.append(detail)
   if(r.originZone)detail.append(line('Mover’s Zone at Use',r.originZone))
   if(r.declaredTargets){

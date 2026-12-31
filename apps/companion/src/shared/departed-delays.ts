@@ -312,10 +312,13 @@ export function releaseFormer(room: Order, item: FormerSkill, choices: FormerCho
   if (!delay || !Array.isArray(targets) || (!delay.deferred && targets.length))
     throw new Error('Review the delayed Skill.')
   const rules = formerRules(room, item)
-  if (delay.deferred) {
-    if (!rules.hasEligible && !targets.length && item.fn !== 'Expertise')
+  if (item.fn==='Expertise'){
+    if(targets.length)throw new Error('Expertise Skills cannot target.')
+    if(use.roll && use.useId)use={...use,expertise:true,declared:undefined}
+  }else if (delay.deferred) {
+    if (!rules.hasEligible && !targets.length)
       return { ...item, indefinite: false, use: failDeferred(use, room.round), recipients: [] }
-    const problem = rules.problem(targets, item.fn !== 'Expertise')
+    const problem = rules.problem(targets, true)
     if (problem) throw new Error(problem)
     const role=rules.roleFor(targets,choices.reactionRole)
     if(role)use={...use,reactionRole:role}

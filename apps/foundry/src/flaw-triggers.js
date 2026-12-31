@@ -14,7 +14,7 @@ export function skillOutcome(roll,results,complete){
   if(roll.delay?.released && roll.delay.noEligibleTargets)return 'failure'
   if(roll.tableOutcome)return ['Success','Failure'].includes(roll.tableOutcome)?roll.tableOutcome.toLowerCase():undefined
   // On-turn Universal rolls can cross zero after Support or Opposition.
-  if(roll.apRecipient || roll.healthTurn)return typeof roll.outcome==='boolean'?(roll.outcome?'success':'failure'):undefined
+  if(roll.taskRoll || roll.apRecipient || roll.healthTurn)return typeof roll.outcome==='boolean'?(roll.outcome?'success':'failure'):undefined
   if(!roll.effects?.length)return Number.isFinite(roll.degrees)?(roll.degrees<0?'failure':'success'):undefined
   if(!complete || !results.length)return
   const outcomes=new Set(results.map(r=>r.info?.effectOutcome))

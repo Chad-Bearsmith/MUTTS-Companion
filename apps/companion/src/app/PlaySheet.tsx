@@ -126,7 +126,7 @@ function ContextualTotal({ skill, base, state, label = 'Modifier context' }: { s
   const otherTarget = state.effects.some(effect => isEffectActive(effect) && (
     (!skill.universal && conditionId(effect, conditionCatalogKey) === 'condition.bane.blind') ||
     (effect.automation?.context === 'other-target' && authoredModifier(effect, skill, 'other-target') !== undefined)))
-  if (base === null || !otherTarget) return null
+  if (skill.function === 'Expertise' || base === null || !otherTarget) return null
   const value = modifiedTotal(base, skill, state.effects, conditionCatalogKey, selected)
   return <div className="sheet-fields">
     <label>{label}

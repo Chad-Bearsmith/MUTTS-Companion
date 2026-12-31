@@ -589,3 +589,34 @@ test('Edition 48 · each owner has distinct, eligible Expertise names, totals an
 })
 
 class ForcedDeletion {}
+
+test('Edition 50 · Untrained starts at 25 with general modifiers and no named Skill or Tag bindings',async()=>{
+  const {conditionPin}=await import('@mutts/core/library/official-rules')
+  const {untrainedValue}=await import('../src/play.js')
+  const {fortuneGroups}=await import('../src/effect-rules.js')
+  const effect=(id,current)=>({id:globalThis.crypto.randomUUID(),name:id,kind:id.startsWith('bane')?'Bane':'Boon',
+    source:'Test',static:false,active:true,current,baseline:null,catalog:{...conditionPin,definitionId:'condition.'+id}})
+  const {profile,base,total}=untrainedValue([effect('bane.blind',20),effect('bane.hinder',10)])
+  assert.deepEqual([base,total],[25,15])
+  for(const kind of ['boon.fortune','bane.misfortune']){
+    const general={first:effect(kind,2),value:2}
+    const bound={first:{...effect(kind+'-x',3),variable:'Untrained'},value:3}
+    assert.deepEqual(fortuneGroups([bound,general],profile),[general])
+    assert.deepEqual(fortuneGroups([bound],{fn:'Expertise',skillName:'Untrained'}),[bound])
+  }
+})
+
+test('Edition 50 · On All/Other can Oppose or Support an Untrained roller without an invented Skill ID',async()=>{
+  const {acceptsEvent,taskOutcome}=await import('@mutts/core/library/reactions')
+  const roller='token'
+  const event={source:roller,recipients:[roller],initial:-5}
+  for(const trigger of ['trigger.on-all','trigger.on-other'])for(const adjustment of ['opposition.oppose','effect.support']){
+    const skill={id:'r',function:'Reaction',tags:[trigger,adjustment,'restriction.recipient-only'].map(id=>tag(id))}
+    assert.equal(acceptsEvent(skill,'helper',event,undefined,['other'],true),true)
+    if(adjustment==='effect.support')assert.equal(acceptsEvent(skill,'helper',event,undefined,['other']),false)
+  }
+  const support={source:'all',keys:['support'],results:[{target:'all',value:5}]}
+  assert.equal(taskOutcome({degrees:-5},[support],'all').success,true)
+  assert.equal(taskOutcome({degrees:-5,choice:'effort'},[support],'all').success,false)
+  assert.equal(taskOutcome({degrees:4},[{...support,keys:['oppose']}],'all').success,false)
+})

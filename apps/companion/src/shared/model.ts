@@ -14,7 +14,7 @@ import {place} from './movement.ts'
 import {delayedInterpose,declareDelayedInterpose,interposePreview,receipts,eligibility,reactionEvents,checkReactions,interposed} from './targets.ts'
 import {applications,stamina,allies,begin,arrivalFor,complete,due,finish,outstanding,releaseControl,skillsFor,startTasks,waitingForDelay,returnHistory,type ReturnHistory,type Review,type Advance,type TaskCommand} from './turn-review.ts'
 import {availableTarget} from '../library/combat-targets.ts'
-import {settleUnavailable} from '../library/pending-resolution.ts'
+import {resolveExpertise,settleUnavailable} from '../library/pending-resolution.ts'
 import {evaluateRoll,initiativeScore,recordRoll,type RollEntry} from '../library/rolls.ts'
 import { activate, activationGroups, type ActivationChoice } from '@mutts/core/library/activation'
 import { combatPlay } from '../library/combat-copy.ts'
@@ -565,6 +565,8 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       const independent = owner?.function === 'Independent' ? owner : undefined
       const printed = availableSkills(actor.sheet.skills, independent).find(s => s.id === cmd.skill)
       check(printed && (['Action','Reaction','Expertise'].includes(printed.function)), 'Choose a rollable Skill.')
+      const expertise=printed.function==='Expertise'
+      if(expertise && 'targets' in cmd)check(Array.isArray(cmd.targets)&&!cmd.targets.length,'Expertise Skills cannot target.')
       const key = skillUseKey(printed.id, cmd.owner, cmd.useId)
       let roll:Parameters<typeof paySkill>[10]
       let prepared
@@ -574,13 +576,12 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         check(paid&&delay&&(!room.turn||!waitingForDelay(paid,room.round,actor.surprise,room.turn===actor.id)),'Review the declared timing.')
         const source=actor.id+(cmd.owner?'/'+cmd.owner:'')
         let failed=false
-        let selected=paid
+        let selected=expertise && paid.roll && paid.useId ? {...paid,expertise:true as const,declared:undefined} : paid
         let redirect=cmd.interpose
-        if(delay.deferred){
+        if(delay.deferred && !expertise){
           const rules=eligibility(paid.deferredTags?{...printed,tags:paid.deferredTags}:printed,room.actors,source,false,paid.reactionTrigger,room.zones,true,{removal:paid.removal})
-          const required=printed.function!=='Expertise'
-          failed=required&&!rules.hasEligible&&cmd.targets.length===0
-          const issue=!failed&&rules.problem(cmd.targets,required)
+          failed=!rules.hasEligible&&cmd.targets.length===0
+          const issue=!failed&&rules.problem(cmd.targets,true)
           check(!issue,issue||'Choose eligible targets.')
           const role=rules.roleFor(cmd.targets,cmd.reactionRole)
           if(role)selected={...paid,reactionRole:role}
@@ -608,6 +609,11 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
       if (cmd.type === 'pay' || cmd.type === 'combat-pay') {
         check(availableTarget(actor,cmd.owner),cmd.owner ? 'Deploy this Independent before using a Skill.' : 'This combatant has been removed from combat.')
         check(!deploying || cmd.payment==='deployment','Wait until Deployment ends.')
+        if(expertise){
+          check(deciding || !room.turn || room.turn===actor.id,'Wait until your turn.')
+          check(cmd.type==='combat-pay' && cmd.entry && cmd.useId && cmd.assistedRemove && !cmd.triggerId &&
+            !cmd.interpose && !cmd.reactionRole && !cmd.picks?.length,'Review the Expertise roll.')
+        }
         if(cmd.payment==='deployment'){
           check(room.round===1&&room.actors.find(a=>a.id===room.turn)?.review?.closing&&skillsFor(actor).some(s=>s.available&&s.skill.id===cmd.skill&&s.owner?.id===cmd.owner),'This Deployment use is unavailable.')
           check(cmd.targets.every(id=>room.actors.some(b=>b.id===id.split('/')[0]&&allies(actor,b))),'Target yourself or an ally.')
@@ -656,9 +662,9 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         const available = [...targetDetails(room.actors),...(removal?(room.zones??[]).filter(z=>z.active&&z.interactible).map(z=>({key:z.id,name:z.name})):[])]
         check(Array.isArray(cmd.targets) && cmd.targets.length <= targetLimit(skill) && new Set(cmd.targets).size === cmd.targets.length &&
           (deciding || cmd.targets.every(t => available.some(a => a.key === t))), 'Choose eligible encounter targets.')
-        if(!deciding){
+        if(!deciding && !expertise){
           const rules=eligibility(skill,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.payment==='deployment',trigger,room.zones)
-          const issue=cmd.type==='combat-pay'&&cmd.timing?.deferred ? rules.triggerProblem : rules.problem(cmd.targets,printed.function!=='Expertise')
+          const issue=cmd.type==='combat-pay'&&cmd.timing?.deferred ? rules.triggerProblem : rules.problem(cmd.targets,true)
           check(!issue,issue||'Choose eligible targets.')
           role=rules.roleFor(cmd.targets,role)
           if(cmd.type==='combat-pay'){
@@ -696,6 +702,13 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         check(use && !use.result && !use.removal, 'This Skill has already been resolved.')
         requireResponses(room.actors,room.round,use.useId,room.zones)
         checkReactions(room.actors,use,actor.id+(cmd.owner?'/'+cmd.owner:''),cmd.type==='combat-resolve'?cmd.input:undefined)
+        if(use.expertise){
+          check(cmd.type==='resolve'&&cmd.mode==='table'&&!cmd.target,'Review the pending Expertise roll.')
+          const resolved=resolveExpertise(use,room.actors,actor.id+(cmd.owner?'/'+cmd.owner:''))
+          update(actor,p=>editEntity(p,cmd.owner,s=>replaceUse(s,resolved)))
+          delete actor.targets[key]
+          return
+        }
         let result: SkillResolution = {title: cmd.type==='resolve' && cmd.mode === 'miss' ? 'No Effect' : 'Resolved at the Table', detail: 'Cost paid.'}
         if(cmd.type==='combat-resolve'){
           check(use.combat,'This use needs the original resolution.')

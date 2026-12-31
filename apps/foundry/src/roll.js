@@ -13,7 +13,7 @@ import {definitions,tagInstance} from './tag-editor.js'
 import {removalDeclaration} from './removal.js'
 import {reference} from './exchange.ts'
 import {skillRestriction} from '@mutts/core/library/passive-conditions'
-import {currentScope,defeatIssue,previewBoonCosts} from './play.js'
+import {untrainedValue,currentScope,defeatIssue,previewBoonCosts} from './play.js'
 import {rollTargets} from './roll-targets.js'
 import {selectionId} from './card-history.js'
 import {snapshotUses} from './flaw-events.js'
@@ -63,6 +63,10 @@ export function cardData(snapshot,speaker,roller) {
   return {speaker,content:rollView(snapshot).outerHTML,flags:{mutts:{rolledSkill:snapshot.name,rollCard:snapshot,...(snapshot.declaredTargets?.length && {selectedRecipients:Object.fromEntries(snapshot.declaredTargets.map(k=>[k,true]))})}}}
 }
 
+export function rollUntrained(roller) {
+  return rollDialog(roller.actor??roller,'Untrained Skill Roll',()=>untrainedValue(currentScope(roller).state.effects),true,roller)
+}
+
 export function rollDialog(actor, name, inspectRaw, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment,initialTrigger,automatic=false) {
   const omitted=new Set()
   const removals=removalDeclaration(roller,currentScope,preview)
@@ -74,7 +78,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const delta=ignorePenalty(full,omitted,extra)
     return delta?{...value,total:value.total==null?null:value.total+delta,modifiers:[...value.modifiers,{name:'Ignore',amount:delta,sources:entryTags(full).filter(t=>t.category==='Restriction'&&omitted.has(t.id)).map(tagDisplayName)}]}:value
   }
-  const dialog=sheetDialog(name,[roller.name,profile?.fn && profile.fn+' Skill'].filter(Boolean).join(' · '))
+  const dialog=sheetDialog(name,[roller.name,!untrained && profile?.fn && profile.fn+' Skill'].filter(Boolean).join(' · '))
   const form=el('form')
   dialog.append(form)
   const chips=el('div')
@@ -88,7 +92,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   const health=profile?.fn==='Universal' && profile.skillId==='health' || profile?.fn==='Independent'
   if(health && actor.type==='character' && !recovery && !deployment && actor.isOwner)options.push(['rest','Resting'])
   if(offeredTurn)options.unshift(['turn','Turn Action Points'])
-  const context=!untrained && choose(fields,'Roll Context',options)
+  const task=untrained || profile?.fn==='Expertise'
+  const context=!task && choose(fields,'Roll Context',options)
   if(health && context)context.onchange=()=>{
     if(context.value!=='rest')return
     try {downtimeDialog(actor,'rest');dialog.close()}
@@ -361,7 +366,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
   submit.type='submit'
   async function rollReviewed() {
     const encounter=combatFor(roller)
-    if(untrained && encounter?.round===1)throw new Error('Wait until Deployment ends.')
+    if(task && encounter?.round===1)throw new Error('Wait until Deployment ends.')
+    if(task && encounter && !activeTurn(actor))throw new Error('Wait until your turn.')
     checkDeployment(roller)
     if(removed(roller))throw new Error('Deploy this Independent before rolling.')
     const value=values()
@@ -418,6 +424,11 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const id=key?await stableId(key+'/roll'):triggerId?await stableId(JSON.stringify([roller.uuid,entry.id,triggerId])):declaration?.targets.length?globalThis.foundry.utils.randomID():undefined
     if(deployment)inputs.deploymentCombat=deployment.combat.id
     if(triggerId)inputs.triggerMessage=triggerId
+    if(task && encounter){
+      inputs.taskRoll=true
+      inputs.eventTags=entry?eventTags(combined(value)):['other']
+      inputs.eventScope=eventScope(roller)
+    }
     if(entry && ['Action','Reaction'].includes(entry.function)){
       inputs.eventTags=eventTags(combined(value),inputs.declaredDamage)
       inputs.eventScope=eventScope(roller)
@@ -459,7 +470,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       requireTurn(turn)
       if(actor.getFlag('mutts','appliedCards')?.[awardKey(turn)] || globalThis.game.messages.has(id))throw new Error('Stamina has already been rolled for this turn.')
     }
-    const combats=turn || recovery || untrained ? [] : deployment ? [deployment.combat] : casterCombats(roller.uuid)
+    const combats=turn || recovery ? [] : deployment ? [deployment.combat] : casterCombats(roller.uuid)
     const round=casterEncounter(combats)?.round
     if(!deployment && deploying(roller) && (['Action','Reaction','Expertise'].includes(inputs.fn)||stamina))
       throw new Error('Wait until Deployment ends.')
@@ -480,7 +491,7 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     if(blocked)throw new Error(blocked)
     inputs.sceneRevision=(roller.actor??roller).getFlag('mutts','cleanupRevision')??'initial'
     if(!dialog.open&&!automatic)return
-    if(combatFor(roller)!==encounter || removed(roller) ||
+    if(combatFor(roller)!==encounter || removed(roller) || task && encounter && !activeTurn(actor) ||
         (inputs.eventScope && inputs.eventScope!==eventScope(roller)))
       throw new Error('Combat participation changed. Review the roll.')
     checkDeployment(roller)

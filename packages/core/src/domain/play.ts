@@ -94,6 +94,7 @@ export interface RemovalSelection {
   name: string
 }
 export interface PaidSkillUse {
+  expertise?: true
   table?: 'single'|'multiple'
   redirectNames?: {id:string; name:string}[]
   redirects?: { reaction:string; from:string[]; to:string }[]

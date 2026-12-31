@@ -55,15 +55,16 @@ function CalculatedMode({roll, change}: {roll: Roll; change: (value:string) => v
   </>
 }
 
-export function SkillRollFields({roll, context, fixed, onContext, onMode}: {
+export function SkillRollFields({roll, context, targetless, fixed, onContext, onMode}: {
   roll: Roll
   context: 'ordinary' | 'other-target'
   fixed?: string
+  targetless?: boolean
   onContext: (value: 'ordinary' | 'other-target') => void
   onMode: (value: string) => void
 }) {
-  return <div className={'roll-fields skill-roll-fields' + (fixed ? ' fixed-context' : '')}>
-    {fixed ? <div className="roll-value"><small>Roll Context</small><b>{fixed}</b></div> :
+  return <div className={'roll-fields skill-roll-fields' + (targetless ? ' targetless' : fixed ? ' fixed-context' : '')}>
+    {targetless ? null : fixed ? <div className="roll-value"><small>Roll Context</small><b>{fixed}</b></div> :
       <label>Roll Context<select value={context} onChange={e=>onContext(e.target.value==='ordinary'?'ordinary':'other-target')}>
         <option value="ordinary">Standard Skill Roll</option><option value="other-target">Other Target</option>
       </select></label>}

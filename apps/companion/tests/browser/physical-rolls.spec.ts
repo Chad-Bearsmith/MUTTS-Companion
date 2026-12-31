@@ -175,7 +175,7 @@ test('local Initiative uses signed doubled degrees, survives reload and retains 
   await expect(turn).toContainText('Round 5 · Normal Round')
 })
 
-test('Expertise in combat pays its AP and Overextended Effort once at the table', async ({ page }) => {
+test('Expertise in combat is targetless and pays its AP and Overextended Effort once', async ({ page }) => {
   const { openTextFiles } = await import('./sheet-actions')
   await page.goto('/')
   await page.getByLabel('Import TXT Sheets', { exact: true }).setInputFiles({
@@ -196,6 +196,10 @@ test('Expertise in combat pays its AP and Overextended Effort once at the table'
   const card = page.locator('.skill-card').filter({ hasText: 'Cartography' })
   await card.locator('.sheet-item > summary').click()
   await card.getByRole('button', { name: /^(Roll|Use) / }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button',{name:'Choose Targets'})).toHaveCount(0)
+  await expect(dialog.getByLabel('Roll Context')).toHaveCount(0)
+  await expect(dialog.getByLabel('Roll Mode')).toBeVisible()
   const modifier = page.getByLabel('Difficulty Modifier', { exact: true })
   await modifier.fill('')
   await modifier.pressSequentially('-2')

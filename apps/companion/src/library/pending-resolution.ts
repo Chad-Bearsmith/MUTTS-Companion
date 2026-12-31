@@ -1,6 +1,7 @@
 import {absentEffects} from './fdos.ts'
-import {heldEvent} from '../shared/responses.ts'
-import {interposed} from '../shared/targets.ts'
+import {taskOutcome} from '@mutts/core/library/reactions'
+import {committedResponse,heldEvent,responses} from '../shared/responses.ts'
+import {interposed,reactionLinks} from '../shared/targets.ts'
 import {availableTarget} from './combat-targets.ts'
 import type { Character } from '@mutts/core/domain/character'
 import type { PaidSkillUse, PlayState } from '@mutts/core/domain/play'
@@ -10,13 +11,29 @@ import { removalTarget } from './removal-declaration.ts'
 import { removalReceipt } from './removal.ts'
 import { replaceUse } from './skill-use.ts'
 
-// Resolve only missing declarations, never substitute another target or spend a second payment.
+// SRD 50 · The roller is the sole Reaction recipient. There is no target
+// selection or manual ruling about the outcome, even in Assisted mode.
+export function resolveExpertise(use:PaidSkillUse, actors:Character[], source:string):PaidSkillUse {
+  if(!use.expertise || !use.roll || use.result || use.combat?.delay)throw new Error('Review the pending Expertise roll.')
+  const {success,degrees,support,opposing}=taskOutcome(use.roll,reactionLinks(actors,use,source),source)
+  const detail=[support && 'Support +'+support,opposing && 'Opposition −'+opposing,degrees+' Final DoS'].filter(Boolean).join(' · ')
+  return {...use,result:{title:success?'Success':'Failure',detail}}
+}
+
+// Resolve missing declarations and uncontested tasks without a second payment.
 export function settleUnavailable(play: PlayState, actors: Character[], zones: EnvironmentalZone[], actorId?:string) {
   let next = play
   for (const { id, state } of [{ id: undefined, state: play.root }, ...play.independent]) {
     for (const original of state.skillUses ?? []) {
       if (original.result || original.removal?.delay || original.combat?.delay) continue
       const round = original.eventRound ?? original.round
+      if(original.expertise && original.useId && actorId && round){
+        if(committedResponse(actors,original.useId) ||
+            responses(actors,round,original.useId,zones,undefined,true).some(r=>!r.blocked&&!r.passed))continue
+        const resolved=resolveExpertise(original,actors,actorId+(id?'/'+id:''))
+        next=editEntity(next,id,s=>replaceUse(s,resolved))
+        continue
+      }
       const held = () => round && original.useId && heldEvent(actors,round,original.useId,zones)
       let use: PaidSkillUse = actorId ? interposed(actors,original,actorId+(id?'/'+id:'')) : original
       const rule = use.removal

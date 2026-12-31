@@ -21,6 +21,7 @@ export function tableOutcomes(roll) {
 export function pendingEffects(messageId, roll, selected, history, removals) {
   if ((roll.delay && !roll.delay.released) || (roll.criticalChoiceRequired && !roll.criticalChoice)) return true
   if (roll.delay?.noEligibleTargets) return false
+  if (roll.taskRoll) return typeof roll.outcome!=='boolean'
   if (roll.tableOutcome && tableRoll(messageId,{rollCard:roll,selectedRecipients:selected,history}) &&
       tableOutcomes(roll).includes(roll.tableOutcome)) return false
   const targets = Object.keys(selected ?? {}).filter((id) => selected[id])

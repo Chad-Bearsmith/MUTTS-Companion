@@ -210,8 +210,6 @@ test('Join Roll keeps eligible choices and Request Participation cannot submit a
     const actor=select('Character'),context=select('Roll Context')
     actor.value='Quarry'
     actor.dispatchEvent(new Event('change'))
-    context.value='other-target'
-    context.dispatchEvent(new Event('change'))
     const skills=select('Contributing Skill')
     const key=Array.from(skills.options).find(o=>o.text.includes('Trail Sense')).value
     skills.value=key
@@ -222,7 +220,7 @@ test('Join Roll keeps eligible choices and Request Participation cannot submit a
     const member={actor:actors[0],parent:combat}
     combat.combatants.push(member)
     notify('createCombatant',member)
-    const retained=[picker.open,actor.value,actor.options.length,context.value,select('Contributing Skill').value===key]
+    const retained=[picker.open,actor.value,actor.options.length,context===null,select('Contributing Skill').value===key]
     const empty=[send.disabled,panel.querySelectorAll('input').length]
     actors[1].isOwner=true
     globalThis.group.createRoll(actors[1])
@@ -231,7 +229,7 @@ test('Join Roll keeps eligible choices and Request Participation cannot submit a
     fixed.value=key
     const item=actors[1].items.pop()
     notify('deleteItem',item)
-    const removed=[actor.value,context.value,skills.value,skills.selectedOptions[0].text,fixed.selectedOptions[0].text]
+    const removed=[actor.value,context===null,skills.value,skills.selectedOptions[0].text,fixed.selectedOptions[0].text]
     actors[1].items.push(item)
     notify('createItem',item)
     const restored=[skills.value,Array.from(skills.options).some(o=>o.value===key)]
@@ -258,7 +256,7 @@ test('Join Roll keeps eligible choices and Request Participation cannot submit a
     const lost=[picker.open,actor.value,select('Contributing Skill').disabled,assist.open]
     return {retained,initial,empty,rejoined,chosen,disconnected,lost,removed,restored,revoked,granted}
   },[newActor('character','Rowan'),quarry])
-  assert.deepEqual(result,{retained:[true,'Quarry',1,'other-target',true],initial:false,empty:[true,0],
+  assert.deepEqual(result,{retained:[true,'Quarry',1,true,true],initial:false,empty:[true,0],
     rejoined:[true,false],chosen:false,disconnected:true,lost:[true,'',true,false],
-    removed:['Quarry','other-target','','Choose a replacement…','Choose a replacement…'],restored:['',true],revoked:[true,0],granted:[true,false]})
+    removed:['Quarry',true,'','Choose a replacement…','Choose a replacement…'],restored:['',true],revoked:[true,0],granted:[true,false]})
 })

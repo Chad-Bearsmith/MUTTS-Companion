@@ -36,7 +36,7 @@ export function responsePreview(event: ReturnType<typeof reactionEvents>[number]
   return {...targeted.value, offer: funding?.skill ?? skill, plan: funding?.value}
 }
 
-export function responses<T extends Positioned>(actors: T[], round: number, only?: string, zones?: EnvironmentalZone[], responder?: string) {
+export function responses<T extends Positioned>(actors: T[], round: number, only?: string, zones?: EnvironmentalZone[], responder?: string, includeManual=false) {
   const mode = reactionMode(actors)
   const related = only && relatedEvents(actors, only)
 
@@ -50,7 +50,7 @@ export function responses<T extends Positioned>(actors: T[], round: number, only
       if (!events.length) return []
       const printedIgnore = linked(skill).some(t => t.id === 'unique.ignore')
       const automatic = linked(skill).some((t) => t.id === 'restriction.automatic')
-      if (mode === 'Manual' && !automatic) return []
+      if (!includeManual && mode === 'Manual' && !automatic) return []
       const play = a.play!
       const state = entityPlay(play, owner?.id)
       const status = skillAvailability(skill, state, round, currentCooldown(state, skill.id))

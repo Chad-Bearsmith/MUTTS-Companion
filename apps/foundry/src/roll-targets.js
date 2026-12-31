@@ -146,7 +146,7 @@ export function rollTargets(roller,onChange,deployment,fn,initialTrigger){
     entry=skill
     profile=value
     refreshTriggers()
-    area.hidden=deferred || !(timed || ['Action','Reaction'].includes(profile?.fn))
+    area.hidden=fn==='Expertise' || profile?.fn==='Expertise' || deferred || !(timed || ['Action','Reaction'].includes(profile?.fn))
     if(area.hidden)return deferred?'deferred':undefined
     const available=rows()
     if(!targetsSelf(profile)){

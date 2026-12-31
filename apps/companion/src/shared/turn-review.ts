@@ -7,7 +7,7 @@ import { formerResults, handOffDelays, formerDelays, dueFormer, formerRecipients
 import {settleRollFlaws,useFlaws} from '../library/flaw-events.ts'
 import { editEntity, entityPlay, type PlayState } from '@mutts/core/domain/play'
 import { isEnemy } from '@mutts/core/domain/sheet-type'
-import {reactionTotals} from '@mutts/core/library/reactions'
+import {reactionTotals,taskOutcome} from '@mutts/core/library/reactions'
 import {reactionLinks,pendingReaction} from './targets.ts'
 import {responses,requireResponses} from './responses.ts'
 import {child,side,move,summon,reviveSummon,preview,position} from './movement.ts'
@@ -594,6 +594,11 @@ export function complete(room: Order, cmd: TaskCommand) {
           failure:[...new Set(effects.filter(e=>e.failed).map(e=>e.target))],
         }
         const use={...item.use,result:{title:'Resolved',detail:'Recorded by GM'}}
+        if(use.expertise && use.roll){
+          const result=taskOutcome(use.roll,reactionLinks(room.actors,use,item.source),item.source)
+          outcomes[result.success?'success':'failure']=[item.source]
+          use.result={title:result.success?'Success':'Failure',detail:result.degrees+' Final DoS'}
+        }
         // Use the same numeric receipts as a live Reaction. A GM failure
         // cannot contribute Support or Opposition to the original Skill.
         if(use.combat && use.triggerId){

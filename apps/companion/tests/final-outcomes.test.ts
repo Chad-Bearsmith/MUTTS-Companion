@@ -139,3 +139,104 @@ test('a Critical Failure adjusted to zero cannot Interpose or Resuscitate',async
     assert.deepEqual(successfulOpposition(result.acknowledge(a.play).root.skillUses![0]),critical?[]:[a.id])
   }
 })
+
+// Edition 50 · Expertise Skills in Combat, Reactions and the final Flaw trigger.
+import {fresh} from '../src/library/stunting.ts'
+import {isPlayState} from '@mutts/core/domain/play-validation'
+import {responses} from '../src/shared/responses.ts'
+for(const delayed of [false,true])for(const oppose of [false,true]){
+  test('Expertise stays targetless through '+(delayed?'release':'use')+' and waits for '+(oppose?'Oppose':'Support'),()=>{
+    const a=actor(effect('bane.blind',20),effect('bane.hinder',10)), b=actor(),room=encounter(a,b)
+    const expertise={...skill('expertise.broad',...delayed?['unique.delay']:[]),function:'Expertise' as const,name:'Read'}
+    const reaction=skill('trigger.on-other','restriction.recipient-only',oppose?'opposition.oppose':'effect.support','range.same-zone')
+    a.sheet.skills=[expertise]
+    b.sheet.skills=[reaction]
+    flaws(a,[['when-success'],['when-failure']])
+    a.play.root.ap=b.play.root.ap=3
+    const pay={type:'combat-pay' as const,id:a.id,skill:expertise.id,useId:crypto.randomUUID(),
+      payment:'ap',pool:'parent',stunt:fresh(),assistedRemove:true as const,targets:[],damageId:'',
+      difficulty:5,otherTarget:true,entry:{raw:oppose?54:56,mode:'Ordinary'},...(delayed&&{timing:{when:'Indefinitely',deferred:false}})}
+    const receipt=()=>a.play.root.skillUses![0]
+    assert.throws(()=>applyCommand(room,'gm',{...pay,targets:[a.id]}),/cannot target/)
+    applyCommand(room,'gm',pay)
+    assert.equal(a.play.root.ap,2)
+    assert.equal(receipt().declared,undefined)
+    assert.equal(receipt().roll?.degrees,oppose?1:-1)
+    assert.ok(isPlayState(a.play,a.sheet))
+    if(delayed){
+      assert.equal(responses(room.actors,3).length,0)
+      const release={type:'release-delay' as const,id:a.id,skill:expertise.id,useId:pay.useId,targets:[]}
+      assert.throws(()=>applyCommand(room,'gm',{...release,targets:[b.id]}),/cannot target/)
+      applyCommand(room,'gm',release)
+    }
+    assert.equal(receipt().result,undefined)
+    assert.deepEqual(responses(room.actors,3).map(r=>r.targets),[[a.id]])
+    assert.ok(a.play.root.flawEvents!.every(e=>e.waitFor===pay.useId))
+    const value=oppose?2:1
+    const response={...pay,id:b.id,skill:reaction.id,useId:crypto.randomUUID(),targets:[a.id],triggerId:pay.useId,
+      entry:{raw:60-value,mode:'Ordinary'},timing:undefined,otherTarget:false,difficulty:0}
+    applyCommand(room,'gm',response)
+    assert.equal(receipt().result,undefined)
+    applyCommand(room,'gm',{type:'combat-resolve',id:b.id,skill:reaction.id,useId:response.useId,
+      input:{mode:'apply',target:a.id,bindings:{},fdos:value}})
+    const final=oppose?'Failure':'Success'
+    assert.equal(receipt().result?.title,final)
+    assert.ok(receipt().result?.detail?.endsWith((oppose?'-1':'0')+' Final DoS'))
+    assert.deepEqual(a.play.root.flawEvents?.map(e=>e.trigger),['5 When '+final])
+    assert.equal(a.play.root.ap,2)
+    assert.equal(b.play.root.ap,2)
+    assert.ok(isPlayState(a.play,a.sheet))
+    const after=skill('trigger.on-other','restriction.if-'+final.toLowerCase(),'range.any','effect.recover')
+    assert.deepEqual(reactionEvents(room.actors,3,after,b.id).find(e=>e.id===pay.useId)?.trigger.recipients,[a.id])
+  })
+}
+
+test('Edition 50 · Assisted and Manual tasks accept a skip but never an invented roll result',()=>{
+  for(const mode of ['Assisted','Manual'] as const){
+    const a=actor(),b=actor(),room=encounter(a,b)
+    room.actors[0].review={reactionMode:mode}
+    const expertise={...skill('expertise.broad'),function:'Expertise' as const}
+    a.sheet.skills=[expertise]
+    b.sheet.skills=[skill('trigger.on-all','opposition.oppose','range.any')]
+    a.play.root.ap=b.play.root.ap=2
+    const id=crypto.randomUUID()
+    const pay={type:'combat-pay' as const,id:a.id,skill:expertise.id,useId:id,targets:[],
+      payment:'ap',pool:'parent',stunt:fresh(),assistedRemove:true as const,damageId:'',entry:{raw:57,mode:'Ordinary'}}
+    room.turn=b.id
+    assert.throws(()=>applyCommand(room,'gm',pay),/your turn/)
+    room.turn=a.id
+    applyCommand(room,'gm',pay)
+    const resolve={type:'resolve' as const,id:a.id,skill:expertise.id,useId:id,
+      mode:'table' as const,amount:0,option:'',binding:'',target:''}
+    const result=()=>a.play.root.skillUses?.[0].result
+    assert.equal(result(),undefined)
+    assert.throws(()=>applyCommand(room,'gm',{...resolve,mode:'miss'}),/pending Expertise/)
+    applyCommand(room,'gm',resolve)
+    assert.equal(result()?.title,'Success')
+    assert.throws(()=>applyCommand(room,'gm',resolve),/already been resolved/)
+    assert.equal(a.play.root.ap,1)
+  }
+})
+
+test('Edition 50 · outside combat an Expertise delay saves the roll without AP or a target',async()=>{
+  const {paySkill,replaceUse}=await import('../src/library/skill-use.ts')
+  const {prepareCombatUse,releaseDelayed}=await import('../src/library/fdos.ts')
+  const {resolveExpertise}=await import('../src/library/pending-resolution.ts')
+  const a=actor()
+  const expertise={...skill('expertise.broad','unique.delay'),function:'Expertise' as const}
+  a.sheet.skills=[expertise]
+  flaws(a,[['when-success'],['when-failure']])
+  a.play.root.ap=0
+  const timing={when:'Indefinitely',deferred:false}
+  const {combat}=prepareCombatUse(expertise,fresh(),'',60,[],[],timing)
+  const id=crypto.randomUUID()
+  const paid=paySkill(a.play,expertise,undefined,'ap','parent',combat,undefined,id,undefined,'Ordinary',
+    {sheet:a.sheet,entry:{raw:41,mode:'Ordinary'},base:60,ignored:[]},[])
+  assert.ok(isPlayState(paid,a.sheet))
+  assert.equal(paid.root.ap,0)
+  assert.ok(paid.root.flawEvents!.every(e=>e.waitFor===id))
+  const released=releaseDelayed(paid.root.skillUses![0],a.id,[],[])
+  const final=replaceUse(paid.root,resolveExpertise(released,[],a.id))
+  assert.equal(final.skillUses![0].result?.detail,'19 Final DoS')
+  assert.deepEqual(final.flawEvents?.map(e=>e.trigger),['5 When Success'])
+})

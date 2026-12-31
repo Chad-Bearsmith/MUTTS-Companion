@@ -42,8 +42,8 @@ async function eventParticipants(rows,movement,roll,message){
   }
   // A missing token on a player's client can just mean hidden. Only the
   // GM reconstructs a departed source, and it never enters the target list.
-  if (!origin && !movement && roll?.delay?.released && globalThis.game?.user?.isGM)
-    return {tokens,origin:{token:'unavailable/source/'+roll.roller,label:'Former caster'}}
+  if (!origin && !movement && (roll?.delay?.released || roll?.taskRoll) && globalThis.game?.user?.isGM)
+    return {tokens,origin:{token:'unavailable/source/'+roll.roller,label:roll.taskRoll?'Roller':'Former caster'}}
   return {tokens,origin}
 }
 
@@ -118,7 +118,7 @@ export async function reactionEvent(message, rows = reactionScene()) {
   const facts={}
   if(Number.isSafeInteger(roll.degrees)){
     facts.initial=roll.degrees
-    if(roll.eventTags?.includes('stamina')||roll.eventTags?.includes('health')){
+    if(roll.taskRoll || roll.eventTags?.includes('stamina')||roll.eventTags?.includes('health')){
       if(typeof roll.outcome==='boolean')facts.outcomes={success:roll.outcome?recipients:[],failure:roll.outcome?[]:recipients}
     }else if(!pendingRoll(message)){
       facts.outcomes={success:[],failure:[]}
@@ -194,7 +194,7 @@ export function eventOffer(message, event, roller, skill, responderScope, previe
   const self = [event.source, ...event.recipients].find(isSelf) ?? ownToken
   const keys = movement ? movement.keys??['move','other'] :
     rollKeys(roll)
-  const match = entry => acceptsEvent(entry, self, event, roll?.skillId, keys) || undefined
+  const match = entry => acceptsEvent(entry, self, event, roll?.skillId, keys, roll?.fn==='Untrained') || undefined
   const accepted = preview ? previewIgnore(skill, match)?.skill : match(skill) && skill
   if (!accepted) return
   const live = responderScope ?? currentScope(roller)
@@ -284,13 +284,13 @@ export function linkedRolls(message) {
 export async function reactionTargets(parent,event,roller,targets,ids,role){
   const {rollCard,movement}=parent.flags.mutts
   const self=targetsSelf(resolutionRoll(rollCard,parent))
-  const universal=rollCard?.eventTags?.some(k=>k==='health'||k==='stamina')
+  const single=rollCard?.taskRoll || rollCard?.eventTags?.some(k=>k==='health'||k==='stamina')
   const pairs=await Promise.all(targets.map(async({target},i)=>{
     const token=target===roller.uuid?reactionToken(roller,event)?.uuid:target
     if(!token)throw new Error('Review the reacting token.')
     // Health and Stamina consume one adjustment. Self rolls use the
     // document key at declaration, ordinary rolls use the exact token.
-    const all=movement?.effect || (token===event.source && (role!=='Recipient'||universal))
+    const all=movement?.effect || (token===event.source && (role!=='Recipient'||single))
     const recipient=self && token===event.source ? rollCard.roller : token
     return [ids[i],all?'all':await selectionId(parent,recipient)]
   }))

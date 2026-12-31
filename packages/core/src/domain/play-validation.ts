@@ -110,7 +110,7 @@ function isRemoval(value: unknown): value is NonNullable<PaidSkillUse['removal']
 }
 
 function isPaidUse(value: unknown): value is PaidSkillUse {
-  if (!isObject(value) || !containsOnly(value, ['table','redirectNames','redirects','removalOutcomes','eventRound','reactionRole','triggerId','eventTags','reactedTo','declared','reactionTrigger','deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen','turnsLeft', 'roll','rollMode', 'paymentReceipt']) ||
+  if (!isObject(value) || !containsOnly(value, ['expertise','table','redirectNames','redirects','removalOutcomes','eventRound','reactionRole','triggerId','eventTags','reactedTo','declared','reactionTrigger','deferredTags','id', 'options', 'range', 'result', 'deploymentSpent', 'combat', 'removal', 'useId', 'sequence', 'round', 'cooldownRound','dueWhen','turnsLeft', 'roll','rollMode', 'paymentReceipt']) ||
       (value.redirectNames!==undefined&&(!Array.isArray(value.redirectNames)||!value.redirectNames.every(r=>
         hasShape(r,['id','name']) && isNamed(r.id) && isNamed(r.name)))) ||
       (value.redirects!==undefined&&(!Array.isArray(value.redirects)||!value.redirects.every(r=>
@@ -146,7 +146,8 @@ function isPaidUse(value: unknown): value is PaidSkillUse {
       (value.deferredTags !== undefined && (!Array.isArray(value.deferredTags)||!value.deferredTags.every(t=>isTag(t)))) ||
       (value.combat !== undefined && !isCombatDeclaration(value.combat)) ||
       (value.removal !== undefined && !isRemoval(value.removal)) ||
-      (value.result === undefined && !value.options.length && !value.combat && !value.removal) ||
+      (value.expertise!==undefined && (value.expertise!==true || !value.roll || !value.useId || value.declared?.length || value.removal || value.combat?.remaining.length)) ||
+      (value.result === undefined && !value.options.length && !value.combat && !value.removal && !value.expertise) ||
       !['self', 'others', 'any'].some(range => range === value.range)) return false
   if (value.table!==undefined && (value.table!=='single' && value.table!=='multiple' ||
       value.round!==undefined || !value.useId || !value.roll || !!value.result ||

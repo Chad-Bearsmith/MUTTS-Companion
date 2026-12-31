@@ -61,6 +61,11 @@ export function adjusted(base, skill, effects, context = 'ordinary',ignored) {
   return modifiedTotal(base,skill,unerring?effects.filter(e=>e.kind!=='Bane'):effects,catalogKey,context)
 }
 
+// SRD 50 · Untrained Skill Rolls. No Skill, Function or Tag bindings.
+export function untrainedValue(effects) {
+  return {base:25,...adjusted(25,{id:''},effects),profile:{fn:'Untrained',tags:[],targetIds:[]}}
+}
+
 export function actorBackup(actor) {
   return exportActor(actor)
 }
@@ -722,7 +727,7 @@ export function registerCards() {
           critical:r.critical,degrees:r.degrees},t.key,()=>requireTurn(t,true)))
       }else if(r.apRecipient && r.initiative===undefined){
         card.append(staminaAward(message,r))
-      }else if (r.initiative === undefined && ((r.fn !== 'Expertise' && !r.skipAP) || r.effects.length)) {
+      }else if (r.initiative === undefined && ((!['Expertise','Untrained'].includes(r.fn) && !r.skipAP) || r.effects.length)) {
         const pane = resolutionView(message,r,currentScope,applyRollEffect)
         card.append(pane)
       }

@@ -10,7 +10,7 @@ import {casterEncounter} from './turns.js'
 import {phaseAt} from './combat-phases.js'
 
 export function actionPointTerms(roll){
-  if(!['Action','Reaction','Expertise'].includes(roll.fn))return null
+  if(!['Action','Reaction','Expertise','Untrained'].includes(roll.fn))return null
   const ap=roll.costs?.find(c=>c.kind==='ap')
   return {amount:ap?.manual?null:ap?.amount??1,...(roll.fn==='Reaction' && roll.innate && {innate:true})}
 }
