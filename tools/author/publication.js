@@ -92,6 +92,9 @@ export async function hasEditorialUpdate(base, next) {
   // Edition 48 changes Expertise and Group rolls. Merge only unchanged chapters.
   if (base.rulesRevision === 'sha256:a07983360a4b1fadea376b19a8a553ec558a85d9f5f8851f89d35afb6f117569' &&
       next.rulesRevision === 'sha256:e544ebe3d02f7a5310fc6700516948bd2d907a84e99e53bfb5c0c9ec5511d037') return true;
+  // Edition 56 updates the three Autonomous examples. Keep private chapter edits.
+  if (base.rulesRevision === 'sha256:11367b7bb83b6bd5eef7318f26e0d9b2c85e7234dcd527edf1321dfd310e2735' &&
+      next.rulesRevision === 'sha256:2e3aefdaa3bfc96fed2b81bd7eb9396706f33757539f93f2977922f49d2744e5') return true;
   const previous = base.draft, updated = next.draft;
   // Pull published removals and availability corrections alongside formatting updates.
   for (const key of ['tags', 'conditions']) {
