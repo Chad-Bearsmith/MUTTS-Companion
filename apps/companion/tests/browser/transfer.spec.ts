@@ -138,7 +138,7 @@ test('Transferable · two seats decline then approve, each consenting to update 
   await expect(player.locator('.shared-tracker [role=status]')).toContainText('ended')
   await player.goto(source)
   await expect(damage).toHaveValue('27')
-  await expect(player.getByLabel('Action Points',{exact:true})).toHaveCount(0)
+  await expect(player.getByLabel('Action Points',{exact:true})).toHaveValue('0')
   await host.goto(saved)
   await host.reload()
   await expect(player.locator('.play-sheet')).not.toContainText('Ember Lance')
