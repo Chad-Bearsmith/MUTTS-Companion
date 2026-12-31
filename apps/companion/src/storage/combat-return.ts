@@ -36,9 +36,13 @@ export function hostedElsewhere(id: string) {
   )
 }
 export function prepareHosted(source: Character) {
-  return transactStores<void>([combatStore, transferStore], 'readwrite', (tx, done, abort) => {
+  return transactStores<void>([characterStore, combatStore, transferStore], 'readwrite', (tx, done, abort) => {
+    // A tab that was waiting for a release must not send the old paid roll.
+    const current = tx.objectStore(characterStore).get(source.id)
     const read = tx.objectStore(combatStore).getAll()
     read.onsuccess = () => {
+      if (!current.result || current.result.revision !== source.revision || current.result.updatedAt !== source.updatedAt)
+        return abort(new Error('The library sheet changed. Reopen it before adding it to combat.'))
       if (hostedElsewhere(source.id) || read.result.some((a) => a.sourceId === source.id))
         return abort(new Error('This Character is already in combat.'))
       tx.objectStore(transferStore).put(

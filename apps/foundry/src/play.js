@@ -444,6 +444,10 @@ export function checkCosts(doc,costs,skillId){
   const {state,record}=currentScope(doc)
   const skills=availableSkills(record.sheet.skills,doc.documentName==='Item'?readItem(doc).entry:undefined,reference)
   if(lostRewards(reference,skills,state).has(skillId))throw new Error('This Reward is expended.')
+  checkStateCosts(state,costs)
+}
+
+export function checkStateCosts(state,costs){
   for(const cost of costs){
     if(cost.manual)throw new Error('Review the cost binding for '+cost.label+' before rolling.')
     if(cost.kind==='counter' && !state.trackers.some(t=>t.id===cost.counter && t.count>0))

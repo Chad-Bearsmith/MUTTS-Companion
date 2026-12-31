@@ -3,7 +3,12 @@ import { bareName } from '@mutts/core/domain/bound-name'
 import { lostRewards } from '@mutts/core/library/rewards'
 import { availableSkills } from '@mutts/core/library/shared-skills'
 import { entityPlay } from '@mutts/core/domain/play'
-import { gameplayBackup, untrainedValue, currentScope, defeatIssue } from './play.js'
+import { skillRestriction } from '@mutts/core/library/passive-conditions'
+import { nonAPCosts } from './payment.js'
+import { prepareDebit } from './skill-debit.js'
+import { commitReceipt } from './card-receipt.js'
+import { documentUpdate } from './cleanup.js'
+import { gameplayBackup, untrainedValue, currentScope, defeatIssue, thresholds, checkStateCosts } from './play.js'
 import { entryCard } from './sheet-model.js'
 import { readItem, reference } from './exchange.ts'
 import { evaluateSkillRoll, markCritical, cardData } from './roll.js'
@@ -40,11 +45,14 @@ export function contributions(actor) {
     for (const skill of skills) {
       if (expended.has(skill.id) || lost.has(skill.id)) continue
       if (skill.function !== 'Expertise') continue
+      if (skillRestriction(skill,state,reference,()=>thresholds(doc,{sheet,play},state,owner).defeat)) continue
       const card = entryCard(skill,skill.id,{sheet,state,editable:true})
       if (!card.rollable) continue
       const mark = owner && owner.entity?.skills.some(s => s.id===skill.id) ? doc : actor
       const value = card.inspect('ordinary')
       if (mark !== doc) value.profile = rollProfile(skill,{...state,improvement:play.root.improvement},sheet.sheetType)
+      try { checkStateCosts(state,nonAPCosts(value.profile.costs)) }
+      catch { continue }
       add(JSON.stringify([owner?.id,skill.id]),skill.name,value,doc,mark)
     }
     // Only eligible names within the same Character or Independent can collide.
@@ -106,6 +114,7 @@ async function finish(message,state,check,option,mode) {
   const {roll,snapshot} = await evaluateSkillRoll({
     name:titleOf(state),fn:profile.fn??'Untrained',skillName:profile.skillName ?? check.roller.label,skillId:profile.skillId,
     flawTags:profile.flawTags,flawSkillTags:profile.flawSkillTags,
+    weak:profile.weak,minimal:profile.minimal,
     improvement:profile.improvement,displayTags:[],effects:[],skipAP:true,
     context:check.roller.label,base,roller:doc.uuid,fortune:fortuneTasks(doc,groups,effective),
     usedNextModes:queued.ids,mode:effective,total:check.total,difficulty:state.difficulty,stunt:0,
@@ -115,8 +124,25 @@ async function finish(message,state,check,option,mode) {
   if (snapshot.critical) snapshot.criticalChoiceRequired=true
   const speaker=globalThis.ChatMessage.getSpeaker({actor,alias:doc.name})
   const data=cardData(snapshot,speaker,doc)
-  await message.update({content:data.content,speaker,rolls:[roll.toJSON()],
-    'flags.mutts.groupRoll':{...state,phase:'result'},'flags.mutts.groupFlaws':true,'flags.mutts.rollCard':snapshot,'flags.mutts.rolledSkill':snapshot.name})
+  const result={content:data.content,speaker,rolls:[roll.toJSON()],
+    'flags.mutts.groupRoll':{...state,phase:'result'},'flags.mutts.groupFlaws':true,'flags.mutts.rollCard':snapshot,'flags.mutts.rolledSkill':snapshot.name}
+  const costs=nonAPCosts(profile.costs)
+  if(!costs.length)await message.update(result)
+  else {
+    // The invitation already exists. Update it in the same guarded batch
+    // as the debit. Group Critical choices remain separate from Skill costs.
+    await commitReceipt(doc,message.id+'_payment','Skill Cost',()=>{
+      const live=message.getFlag('mutts','groupRoll')
+      const fresh=inspect(option.row,globalThis.game.users.get(option.row.user),true)
+      if(live.phase!=='ready'||live.revision!==state.revision||fresh.doc!==doc||
+          fresh.row.total!==option.row.total||JSON.stringify(nonAPCosts(fresh.value.profile.costs))!==JSON.stringify(costs))
+        throw new Error(stale)
+      const debit=prepareDebit(doc,{skillId:profile.skillId,costs})
+      snapshot.costReceipt=debit.details
+      debit.operations.push(documentUpdate(message,result))
+      return debit
+    })
+  }
   // Updating an invitation does not fire the normal createChatMessage hooks.
   await consumeRollModes(message)
   await settleCancelledFortune(message)

@@ -93,7 +93,9 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
     }
     if (id?.includes('.cooldown-')) manual.push(tagDisplayName(tag))
   }
-  if (innate || payment === 'free' || payment === 'deployment') points = 0
+  // An Expertise task outside combat has no AP cost, including Exhausting.
+  // Activated Passives still pay their own activation cost.
+  if (innate || payment === 'free' || payment === 'deployment' || (activation && skill.function==='Expertise')) points = 0
   const exception = (state.defeated || play.root.defeated) && canActWhileDefeated(skill, coreReference)
   const canAct = !state.defeated || exception
   const parentAvailable = !owner || !play.root.defeated || pool === 'own' || exception

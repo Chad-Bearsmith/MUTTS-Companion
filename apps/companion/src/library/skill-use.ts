@@ -107,8 +107,7 @@ export function skillRange(skill: Skill) {
 
 export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string,interpose=false, compulsion?:string,reactionRole?:PaidSkillUse['reactionRole']) {
   const state = entityPlay(play, owner?.id)
-  // Outside combat, delaying an Expertise roll still records the die and
-  // spends any non-AP costs now, with no combat action to fund.
+  // Both immediate and delayed table tasks pay non-AP costs at use.
   const outside=skill.function==='Expertise' && !round
   const plan = skillCostPlan(skill, play, owner, payment, pool, outside, roll && (() => defeatLimit(roll.sheet, state, owner)))
   if (plan.restriction) throw new Error(plan.restriction)
@@ -148,7 +147,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     ...(triggerId && {triggerId}),
     ...(reactionRole && {reactionRole}),
     ...(reactedTo.size && {reactedTo:[...reactedTo]}),
-    ...((round && useId || combat && linkKinds(keys).length || removal?.delay?.deferred || combat?.delay?.deferred) && {eventTags:keys}),
+    ...((round && useId || outside && combat?.delay || combat && linkKinds(keys).length || removal?.delay?.deferred || combat?.delay?.deferred) && {eventTags:keys}),
     ...(round && declared?.length && {declared:[...declared]}),
     ...(reactionTrigger && (combat?.delay?.deferred||removal?.delay?.deferred) && {reactionTrigger:{
       source:reactionTrigger.source,recipients:reactionTrigger.recipients,
@@ -180,12 +179,15 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     const extra=choice==='Overextended Effort'
     if(extra)use.paymentReceipt+=' · Overextended Effort −1 AP'
     if(extra)spent=editEntity(spent,plan.poolId,s=>({...s,ap:Math.max(0,(s.ap??0)-1)}))
-    if(skill.function==='Expertise' && (round || combat?.delay) && useId){
+    const nextMode=choice==='Flair'?'Advantage':choice==='Fail Miserably'?'Disadvantage':undefined
+    // No pending use, trigger or delayed outcome Flaw for an immediate table task.
+    if(outside && !combat?.delay)return recordRoll(spent,roll.sheet,r,skill,owner,nextMode).play
+    if(skill.function==='Expertise' && useId){
       if(declared?.length || removal || combat?.remaining.length)throw new Error('Expertise Skills cannot target.')
       use.expertise=true
       delete use.result
     }
-    const saved=recordRoll(spent,roll.sheet,r,skill,owner,choice==='Flair'?'Advantage':choice==='Fail Miserably'?'Disadvantage':undefined,use.result?undefined:useId)
+    const saved=recordRoll(spent,roll.sheet,r,skill,owner,nextMode,use.result?undefined:useId)
     spent=saved.play
     const ids=linked(skill).map(t=>t.id)
     use={...use,rollMode:r.mode,roll:{raw,die,degrees,choice,receipt:saved.receipt,
@@ -198,6 +200,11 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
 // Critical, or live AP change affects available funding.
 export function paymentOptions(skill:Skill,play:PlayState,owner:IndependentSkill|undefined,method:string,preferred:string,tracked:boolean) {
   const pools=paymentPools(owner)
+  if(!tracked && skill.function==='Expertise'){
+    const payment=method==='critical'?'critical':'ap'
+    const pool=pools.includes(preferred)?preferred:pools[0]??''
+    return {methods:[payment],payment,pool,plan:skillCostPlan(skill,play,owner,payment,pool,true),pools:[]}
+  }
   const plans=(kind:string)=>{
     const direct=pools.map(pool=>({pool,plan:skillCostPlan(skill,play,owner,kind,pool)}))
     const range=direct[0]?.plan.split

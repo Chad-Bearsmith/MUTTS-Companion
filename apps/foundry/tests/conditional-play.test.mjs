@@ -620,3 +620,53 @@ test('Edition 50 · On All/Other can Oppose or Support an Untrained roller witho
   assert.equal(taskOutcome({degrees:-5,choice:'effort'},[support],'all').success,false)
   assert.equal(taskOutcome({degrees:4},[{...support,keys:['oppose']}],'all').success,false)
 })
+
+test('Edition 50 · Group and Assisting use live restrictions and only the roller pays non-AP costs',async t=>{
+  const {contributions}=await import('../src/group-roll.js')
+  const {nonAPCosts}=await import('../src/payment.js')
+  const {prepareDebit}=await import('../src/skill-debit.js')
+  const {resolveCorePlay}=await import('@mutts/core/library/official-play')
+  const record=exportActor(newActor('character','Scout')).characters[0]
+  const skill=(name,...tags)=>({...readItem(newItem('skill',name,'Expertise')).entry,total:60,tags:[tag('expertise.specific'),...tags]})
+  record.sheet.skills=[skill('Wounds',tag('restriction.if-wounded')),skill('Outlay',tag('restriction.charges',{N:1}),
+    tag('restriction.draining-n',{N:5}),tag('restriction.exhausting-n',{N:2}))]
+  record.play=resolveCorePlay(record.play,record.sheet)
+  const {actor}=combatDoc(t,record)
+  const options=contributions(actor)
+  assert.deepEqual(options.map(o=>o.label),['Outlay','Untrained'])
+  const {profile}=options[0].value
+  const costs=nonAPCosts(profile.costs)
+  assert.deepEqual(costs.map(c=>c.kind).sort(),['counter','damage'])
+  const debit=prepareDebit(actor,{skillId:profile.skillId,costs})
+  actor.system.portable=debit.changes['system.portable']
+  assert.equal(JSON.parse(actor.system.portable).play.root.damage,5)
+  assert.deepEqual(contributions(actor).map(o=>o.label),['Wounds','Untrained'])
+  assert.throws(()=>prepareDebit(actor,{skillId:profile.skillId,costs}),/remaining/)
+})
+
+test('Edition 50 · table tasks show adjusted results only after release and never before Reactions',async()=>{
+  const {completedTaskResult}=await import('../src/chat-card.js')
+  const roll={fn:'Expertise',degrees:37,minimal:true}
+  assert.equal(completedTaskResult(roll).degrees,1)
+  assert.equal(completedTaskResult({...roll,minimal:false,weak:true}).degrees,19)
+  assert.equal(completedTaskResult({...roll,taskRoll:true}),undefined)
+  assert.equal(completedTaskResult({...roll,delay:{}}),undefined)
+  assert.equal(completedTaskResult({...roll,criticalChoiceRequired:true}),undefined)
+  assert.equal(completedTaskResult({...roll,delay:{released:true}}).degrees,1)
+  assert.equal(completedTaskResult({...roll,minimal:false,criticalChoice:'double'}).degrees,74)
+})
+
+test('Edition 50 · a pre-combat delay opens in the current fight only for a participant',async t=>{
+  const {releaseCombat}=await import('../src/declarations.js')
+  const before=globalThis.game
+  t.after(()=>{globalThis.game=before})
+  const doc={uuid:'Actor.participant'},original={id:'old'}
+  const combat={id:'now',started:true,combatants:[{actor:doc}]}
+  globalThis.game={combat,combats:new Map([['old',original]])}
+  const roll={fn:'Expertise',delay:{}}
+  assert.equal(releaseCombat(roll,doc),combat)
+  assert.equal(releaseCombat(roll,{uuid:'Actor.other'}),undefined)
+  assert.equal(releaseCombat({...roll,delay:{combat:'old'}},doc),original)
+  combat.started=false
+  assert.equal(releaseCombat(roll,doc),undefined)
+})

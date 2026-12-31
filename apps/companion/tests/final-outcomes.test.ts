@@ -240,3 +240,57 @@ test('Edition 50 · outside combat an Expertise delay saves the roll without AP 
   assert.equal(final.skillUses![0].result?.detail,'19 Final DoS')
   assert.deepEqual(final.flawEvents?.map(e=>e.trigger),['5 When Success'])
 })
+
+// SRD 50 · Expertise, paying Skill costs and delayed trigger timing.
+test('Table Expertise pays once, including with Exhausting, and survives entry without an early trigger',async()=>{
+  const {paySkill,paymentOptions}=await import('../src/library/skill-use.ts')
+  const {prepareCombatUse}=await import('../src/library/fdos.ts')
+  const {combatPlay}=await import('../src/library/combat-copy.ts')
+  const a=actor(),b=actor()
+  const s={...skill('expertise.broad','unique.delay'),function:'Expertise' as const}
+  s.tags.push(tag('restriction.charges',{N:'1'}),tag('restriction.draining-n',{N:'5'}),tag('restriction.exhausting-n',{N:'2'}))
+  a.sheet.skills=[s]
+  flaws(a,[['when-success'],['when-failure']])
+  a.play=resolveCorePlay(a.play,a.sheet)
+  a.play.root.ap=0
+  const outside=paymentOptions(s,a.play,undefined,'ap','parent',false)
+  assert.equal(outside.plan.available,true)
+  assert.equal(outside.plan.points,0)
+  assert.equal(paymentOptions(s,a.play,undefined,'ap','parent',true).plan.points,2)
+  const id=crypto.randomUUID()
+  function pay(delayed:boolean,play=a.play){
+    const timing=delayed?{when:'Indefinitely',deferred:false}:undefined
+    const {combat}=prepareCombatUse(s,fresh(),'',60,[],[],timing)
+    return paySkill(play,s,undefined,'ap','parent',combat,undefined,id,undefined,'Ordinary',
+      {sheet:a.sheet,entry:{raw:41,mode:'Ordinary'},base:60,ignored:[]},[])
+  }
+  const immediate=pay(false)
+  assert.equal(immediate.root.damage,25)
+  assert.equal(immediate.root.ap,0)
+  assert.equal(immediate.root.trackers.find(t=>t.skillId===s.id)?.count,0)
+  assert.deepEqual(immediate.root.flawEvents?.map(e=>e.trigger),['5 When Success'])
+  assert.throws(()=>pay(false,immediate),/cannot be paid/)
+  const paid=pay(true)
+  const enemy=combatPlay(paid,true)
+  assert.equal(enemy.root.skillUses?.length,0)
+  assert.equal(enemy.root.flawEvents?.length,0)
+  a.play=combatPlay(paid,false)
+  const room=encounter(a,b)
+  const support=skill('trigger.on-other','effect.support','range.any')
+  b.sheet.skills=[support]
+  b.play.root.ap=3
+  const events=()=>reactionEvents(room.actors,3,support,b.id).filter(e=>e.id===id)
+  assert.equal(events().length,0)
+  const release={type:'release-delay' as const,id:a.id,skill:s.id,useId:id,targets:[]}
+  applyCommand(room,'gm',release)
+  const use=a.play.root.skillUses![0]
+  assert.equal(use.result,undefined)
+  assert.equal(use.eventRound,3)
+  assert.deepEqual(events()[0].trigger.recipients,[a.id])
+  assert.deepEqual(use.roll,paid.root.skillUses![0].roll)
+  assert.ok(a.play.root.flawEvents!.every(e=>e.waitFor===id))
+  assert.equal(a.play.root.damage,25)
+  assert.equal(a.play.root.ap,0)
+  assert.throws(()=>applyCommand(room,'gm',release))
+  assert.ok(isPlayState(a.play,a.sheet))
+})

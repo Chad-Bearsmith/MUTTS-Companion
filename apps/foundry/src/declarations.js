@@ -1,4 +1,4 @@
-import {currentEncounter} from './encounter.js'
+import {combatFor,currentEncounter} from './encounter.js'
 import {trackedSelections} from './combat-recipients.js'
 import {declareCompulsion,needsCompulsion} from '@mutts/core/library/compulsion'
 import {entryTags} from './skill-tags.js'
@@ -111,6 +111,13 @@ export function delayStatus(combat,delay){
   return remaining+' Turn'+(remaining===1?'':'s')+' Left'
 }
 
+// An undeclared encounter becomes known only on release. Never move
+// a delay already tied to a different encounter into the current fight.
+export function releaseCombat(roll,doc){
+  if(roll.delay.combat)return globalThis.game.combats.get(roll.delay.combat)
+  if(roll.fn==='Expertise' && doc)return combatFor(doc)
+}
+
 export function delayControl(message,roll){
   const section=el('section');section.className='mc-action-body'
   section.dataset.resolutionPending=''
@@ -176,7 +183,7 @@ export function delayControl(message,roll){
     }
     release=button('Release Skill',async()=>{
       if(rollExpired(roll)||message.flags?.mutts?.rollCard?.delay?.released)throw new Error('This delay has ended.')
-      const delay=roll.delay,c=globalThis.game.combats.get(delay.combat)
+      const delay=roll.delay,c=releaseCombat(roll,doc)
       if(waitingForTurn(c,delay))throw new Error('The declared turn has not begun.')
       if(c?.started && currentEncounter()!==c)throw new Error('Open the original encounter to release this Skill.')
       const changes={'flags.mutts.rollCard.delay.released':true,'flags.mutts.rollCard.eventScope':c?.started?eventScope():'table'}

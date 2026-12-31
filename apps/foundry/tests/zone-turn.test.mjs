@@ -649,3 +649,32 @@ test('Edition 46 · a second unrelated Trigger Tag cannot widen the eligible rec
 
 class ForcedDeletion {}
 globalThis.foundry={data:{operators:{ForcedDeletion}}}
+
+test('Edition 50 · a reconnecting owner notifies the GM when the client can answer offer queries',async t=>{
+  const {registerResponses,controlledResponses}=await import('../src/responses.js')
+  const {stableId}=await import('../src/card-history.js')
+  const before={Hooks:globalThis.Hooks,game:globalThis.game,CONFIG:globalThis.CONFIG}
+  t.after(()=>Object.assign(globalThis,before))
+  const listeners={},init=[]
+  globalThis.Hooks={once:(event,f)=>{if(event==='init')init.push(f)},on:(event,f)=>listeners[event]=f}
+  globalThis.CONFIG={queries:{}}
+  const gm={id:'gm',isActiveGM:true,isGM:true}
+  const actor={uuid:'Actor.scout',testUserPermission:()=>true}
+  const row={actor,doc:actor,entry:{id:'ability'}},message={id:'roll'}
+  const owner={id:'p',active:true,query:async()=>{throw new Error('Connecting')}}
+  const users=Object.assign([gm,owner],{activeGM:gm})
+  globalThis.game={user:gm,users,ready:true,settings:{register(){}},messages:[],combat:{started:true}}
+  registerResponses()
+  init.forEach(fn=>fn())
+  assert.deepEqual(await controlledResponses(message,[row]),[row])
+  const signals=[]
+  gm.query=async(name,data)=>signals.push([name,data])
+  globalThis.game.user=owner
+  await listeners.ready()
+  assert.deepEqual(signals,[['mutts.reactionClientReady',{}]])
+  globalThis.game.user=gm
+  owner.query=async()=>[await stableId(JSON.stringify([message.id,actor.uuid,row.entry.id]))]
+  assert.deepEqual(await controlledResponses(message,[row]),[])
+  globalThis.game.ready=false
+  await new Promise(resolve=>globalThis.setTimeout(resolve,85))
+})

@@ -1,4 +1,5 @@
 import { isUniversalId, universalStatus } from '@mutts/core/library/universal-improvement'
+import {taskOutcome} from '@mutts/core/library/reactions'
 import {selfRange} from './scene-recipients.js'
 import {tagChips,tagLabels} from './skill-tags.js'
 import { conditionProposal } from './effect-rules.js'
@@ -109,6 +110,16 @@ function rollName(tag, cls, name) {
   heading.append(el('mutts-fit-name', name))
   return heading
 }
+// Only completed table tasks can use an unopposed result. In combat,
+// wait for the authoritative Reaction and Critical choices.
+export function completedTaskResult(r){
+  if(r.fn!=='Expertise' || r.taskRoll || r.delay&&!r.delay.released ||
+    r.criticalChoiceRequired&&!r.criticalChoice)return
+  const result=taskOutcome({...r,choice:r.criticalChoice,
+    degrees:r.degrees*(r.criticalChoice==='double'?2:1)},[],'all')
+  return result.degrees===r.degrees?undefined:result
+}
+
 export function rollView(r,identity=r.identity) {
   const card=block('article','mutts-chat')
   const header=block('header','mc-roll-header')
@@ -159,7 +170,7 @@ export function rollView(r,identity=r.identity) {
     card.append(el('small','Stunted Tags'),stunted)
     if(r.declaredDamage && !r.declaredDamageId)card.append(line('Declared Damage',r.declaredDamage))
   }
-  const final = r.taskResult
+  const final = r.taskResult ?? completedTaskResult(r)
   const success = final?.success ?? (r.degrees >= 0), result = success ? 'Success' : 'Failure'
   const panel = block('div','mc-outcome '+(success?'mc-positive':'mc-negative'))
   const status = el('div')

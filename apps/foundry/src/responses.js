@@ -119,6 +119,7 @@ function displayHold(message) {
 }
 const query = 'mutts.reactionHold'
 const visibilityQuery='mutts.visibleReactions'
+const readyQuery='mutts.reactionClientReady'
 const required = (rows) => rows.some((r) => !r.unavailable && (r.automatic || mode() === 'Guided'))
 const playerOwners = (actor) =>
   Array.from(globalThis.game.users ?? []).filter((u) => !u.isGM && actor.testUserPermission(u, 'OWNER'))
@@ -135,6 +136,11 @@ async function launch(message, event, r) {
       JSON.stringify(current) !== JSON.stringify(event)
     )
       throw new Error('Review this trigger again.')
+    const verify=async()=>{
+      if(!(await controlledResponses(message,[r])).length)
+        throw new Error('This Reaction is now controlled by its owner.')
+    }
+    await verify()
     return await rollDialog(
       r.actor,
       r.entry.name,
@@ -147,6 +153,7 @@ async function launch(message, event, r) {
       undefined,
       message.id,
       r.automatic,
+      !r.automatic && globalThis.game.user.isActiveGM ? verify : undefined,
     )
   } finally {
     rolling.delete(key)
@@ -220,17 +227,21 @@ export async function finishReactionWindow(combat) {
 }
 async function passFor(actors, message, key) {
   const other = actors.filter((a) => globalThis.game.user.isGM && playerOwners(a).length)
-  if (other.length && !globalThis.confirm('Pass for ' + other.map((a) => a.name).join(', ') + '?')) return
   const scene = reactionScene(),
     event = await reactionEvent(message, scene)
   if (!event || key !== message.id + '/' + (event.outcomes ? 'After Resolution' : 'Before Resolution'))
     throw new Error('Review the trigger again.')
   const live = reactionOptions(message, event, scene)
+  const available=live.filter(r=>!r.unavailable && actors.includes(r.actor))
+  const controlled=await controlledResponses(message,available)
+  // Pass is actor-wide. Never pass a returned player's visible offers.
+  if(controlled.length!==available.length)throw new Error('Reaction ownership changed. Review the pending Reactions.')
   for (const actor of actors) {
     const rows = live.filter((r) => r.actor === actor)
     if (!rows.length || rows.some((r) => r.automatic && !r.unavailable))
       throw new Error('Review the pending Reactions.')
   }
+  if (other.length && !globalThis.confirm('Pass for ' + other.map((a) => a.name).join(', ') + '?')) return
   for (const actor of actors) {
     const prev = actor.getFlag('mutts', 'reactionPasses') ?? []
     await actor.setFlag('mutts', 'reactionPasses', [...prev.slice(-99), key])
@@ -469,11 +480,22 @@ async function sync(version){
     dialog.append(footer)
   }
   active={signature,dialog:showPanel(dialog)}
+  // On a slow reconnect the ready hook can precede scene and sheet
+  // initialization. The visible offer is the last reliable handoff signal.
+  if(!mandatory)notifyReactionOwner()
   dialog.addEventListener('close',schedule,{once:true})
+}
+function notifyReactionOwner(){
+  const {game}=globalThis
+  if(!game.user.isGM && game.users.activeGM)
+    void game.users.activeGM.query(readyQuery,{}).catch(()=>{})
 }
 async function resume(){
   const {game}=globalThis
   if(!game.combat?.started)return
+  // userConnected can arrive well before the owner's scene and queries
+  // are ready. Send no private message or token data to request a recheck.
+  notifyReactionOwner()
   for(const m of Array.from(game.messages).reverse()){
     const {movement,rollCard:roll}=m.flags?.mutts??{}
     if(!m.visible||!m.isContentVisible||(movement??roll)?.eventScope!==eventScope()||pendingChildren(m).length)continue
@@ -486,6 +508,10 @@ export function registerResponses() {
   const { Hooks } = globalThis
   Hooks.once('init', () => {
     globalThis.CONFIG.queries[visibilityQuery]=visibleOffers
+    globalThis.CONFIG.queries[readyQuery]=(_data,{user})=>{
+      if(user?.active && !user.isGM && globalThis.game.user.isActiveGM)schedule()
+      return true
+    }
     globalThis.CONFIG.queries[query] = async ({ id }, { user }) => {
       const message = globalThis.game.messages.get(id)
       if (

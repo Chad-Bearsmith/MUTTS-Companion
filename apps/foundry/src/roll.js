@@ -67,7 +67,7 @@ export function rollUntrained(roller) {
   return rollDialog(roller.actor??roller,'Untrained Skill Roll',()=>untrainedValue(currentScope(roller).state.effects),true,roller)
 }
 
-export function rollDialog(actor, name, inspectRaw, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment,initialTrigger,automatic=false) {
+export function rollDialog(actor, name, inspectRaw, untrained = false, markTarget=actor, requestedTurn, roller=markTarget,recovery,deployment,initialTrigger,automatic=false,verifyOffer) {
   const omitted=new Set()
   const removals=removalDeclaration(roller,currentScope,preview)
   const {entry:initialEntry,profile}=inspectRaw('ordinary')
@@ -424,9 +424,9 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
     const id=key?await stableId(key+'/roll'):triggerId?await stableId(JSON.stringify([roller.uuid,entry.id,triggerId])):declaration?.targets.length?globalThis.foundry.utils.randomID():undefined
     if(deployment)inputs.deploymentCombat=deployment.combat.id
     if(triggerId)inputs.triggerMessage=triggerId
+    if(task && (encounter || inputs.delay))inputs.eventTags=entry?eventTags(combined(value)):['other']
     if(task && encounter){
       inputs.taskRoll=true
-      inputs.eventTags=entry?eventTags(combined(value)):['other']
       inputs.eventScope=eventScope(roller)
     }
     if(entry && ['Action','Reaction'].includes(entry.function)){
@@ -500,6 +500,8 @@ export function rollDialog(actor, name, inspectRaw, untrained = false, markTarge
       if(JSON.stringify(current)!==JSON.stringify(declaration))
         throw new Error('The targets changed. Review the roll.')
     }
+    if(verifyOffer)await verifyOffer()
+    if(!dialog.open&&!automatic)return
     const {roll,snapshot} = await evaluateSkillRoll(inputs)
     if(stamina && (turn || (!offeredTurn && !activeTurn(actor)))){
       snapshot.apRecipient=actor.uuid

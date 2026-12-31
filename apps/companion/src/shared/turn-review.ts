@@ -186,7 +186,8 @@ export function waitingForDelay(use: import('@mutts/core/domain/play').PaidSkill
     /^start of your turn after (\d+) turn/i,
   )
   // SRD · Delayed N. Round rollover may precede this caster's turn.
-  if(!turns || !round || !use.round)return false
+  if(!turns || !round)return false
+  if(!use.round)return use.turnsLeft!==undefined && (!casterTurn || use.turnsLeft>0)
   // Older receipts only recorded the estimated due round.
   return !casterTurn || (use.turnsLeft === undefined
     ? round < Math.max(use.round, surprise ? 1 : 2) + Number(turns[1])

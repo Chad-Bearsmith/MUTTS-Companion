@@ -20,11 +20,17 @@ function hasPrintedDeployment(roll){
   return roll.fn==='Action' && roll.deployment && !roll.stuntTags?.includes('Deployment')
 }
 
+// A contribution is made outside combat. Charges, Uses, Damage and Boon
+// costs still apply to the actual roller, even with no AP to fund.
+export function nonAPCosts(costs=[]) {
+  return costs.filter(c=>c.kind!=='ap' && !c.freeUse)
+}
+
 export async function preparePayment(roll,combats){
   const costs=roll.costs??[]
   const payment=actionPointTerms(roll)
   const free=costs.find(c=>c.freeUse)
-  roll.costs=costs.filter(c=>c.kind!=='ap' && !c.freeUse)
+  roll.costs=nonAPCosts(costs)
   if(!combats.length || !payment)return
   if(free)payment.counter=free.counter
   if(roll.stuntFreeLimit){
