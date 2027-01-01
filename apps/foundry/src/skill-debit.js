@@ -1,3 +1,5 @@
+import {rollEncounter} from './roll-status.js'
+import {combatFor} from './encounter.js'
 import {canHoldAP} from './combat-phases.js'
 // SRD 42 · Paying Skill Costs. Build one batch for the roll and all pools.
 // Reserve payment with the die. Keep the funding component separate so a
@@ -12,16 +14,27 @@ import {portableSources} from './conditions.js'
 
 // A reserved use already includes the payment. For an older card, read
 // the tentative balances in prepareDebit after applying its original cost.
-export function effortPools(user,state=doc=>currentScope(doc).state){
-  if(!user || !canHoldAP(user))return []
+// The GM can answer on a different Scene. Never borrow a pool from
+// another encounter just because the same linked Actor appears there.
+export function paymentEncounter(user,roll){
+  const id=rollEncounter(roll)
+  if(!id)return combatFor(user)
+  const {combats,combat}=globalThis.game
+  const recorded=combats?.get?.(id)??combats?.find?.(c=>c.id===id)??(combat?.id===id?combat:null)
+  return recorded?.started && recorded.active!==false ? recorded : null
+}
+
+export function effortPools(user,roll,state){
+  const combat=paymentEncounter(user,roll)
+  if(!user || !canHoldAP(user,combat))return []
   return paymentPools(user).filter(doc=>{
-    if(!doc || !canHoldAP(doc))return false
-    const balance=state(doc)
+    if(!doc?.isOwner || !canHoldAP(doc,combat))return false
+    const balance=state?state(doc):currentScope(doc,undefined,combat).state
     return !balance.defeated && balance.ap>0
   })
 }
-export function effortPayer(user,selected,state){
-  const eligible=effortPools(user,state)
+export function effortPayer(user,selected,roll,state){
+  const eligible=effortPools(user,roll,state)
   const payer=selected ? eligible.find(d=>d.uuid===selected) : eligible.length===1 && eligible[0]
   if(!eligible.length)throw new Error('No Action Points available to lose.')
   if(!payer)throw new Error('Choose an available AP pool.')
@@ -73,7 +86,7 @@ export function prepareDebit(user,roll){
     if(!records.has(doc)){
       const stored=JSON.parse(doc.system.portable)
       const target=storedState(doc,stored)
-      const live=currentScope(doc).state
+      const live=currentScope(doc,undefined,paymentEncounter(user,roll)).state
       target.trackers=globalThis.structuredClone(live.trackers)
       target.ap=live.ap
       records.set(doc,{stored,target})
@@ -114,7 +127,7 @@ export function prepareDebit(user,roll){
     }
   }
   if(roll.criticalChoice==='effort'){
-    spend(effortPayer(user,roll.effortPayer,state),1)
+    spend(effortPayer(user,roll.effortPayer,roll,state),1)
   }
   const costsAt=receipt.length
   let effects
@@ -179,19 +192,22 @@ export function settleDebit(user,roll,id,choice,selectedPool){
   }
   const pools=waived?[...paid.funding]:[]
   if(waived && paid.counter)pools.push({parent:false,amount:0})
-  if(choice==='effort')pools.push({parent:effortPayer(user,selectedPool)!==user,amount:-1})
+  if(choice==='effort')pools.push({parent:effortPayer(user,selectedPool,roll)!==user,amount:-1})
+  const combat=paymentEncounter(user,roll)
   for(const {parent,amount} of pools){
     const doc=parent?user.actor:user
-    if(!doc)continue
+    if(!doc?.isOwner)throw new Error('Ownership of the payment pool is required.')
+    if(amount && (!combat || !canHoldAP(doc,combat)))
+      throw new Error('Review participation in the original combat before settling AP.')
     const stored=JSON.parse(doc.system.portable)
-    const target=storedState(doc,stored),live=currentScope(doc).state
+    const target=storedState(doc,stored),live=currentScope(doc,undefined,combat).state
     if(waived && paid.counter){
       target.trackers=globalThis.structuredClone(live.trackers)
       const tracker=target.trackers.find(t=>t.id===paid.counter)
       if(tracker)tracker.count=Math.min(tracker.resetTo??Number.MAX_SAFE_INTEGER,tracker.count+1)
     }
-    if(amount<0 && (live.defeated || !canHoldAP(doc) || !(live.ap>0)))throw new Error('No Action Points available to lose.')
-    if(live.ap!=null && !live.defeated && amount && canHoldAP(doc)){
+    if(amount<0 && (live.defeated || !(live.ap>0)))throw new Error('No Action Points available to lose.')
+    if(live.ap!=null && !live.defeated && amount){
       target.ap=Math.max(0,live.ap+amount)
       if(!Number.isSafeInteger(target.ap))throw new Error('Action Points out of range.')
       if(amount<0 && live.ap>0)details.push('Overextended Effort −1 AP'+(user.actor?' · '+doc.name:''))

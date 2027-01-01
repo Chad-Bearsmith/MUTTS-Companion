@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { emptyPlay } from '@mutts/core/domain/play'
+import { emptyPlay, emptyEntityPlay } from '@mutts/core/domain/play'
 import { conditionPin } from '../src/library/core.ts'
 import { emptySheet } from '@mutts/core/domain/sheet'
 import {
@@ -2263,5 +2263,35 @@ test('Edition 55 · transferring a Summon moves its pool and leaves the turn gra
     transfer(other,owner)
     summon(2)
     assert.equal(owner.play.independent[0].state.ap,expected)
+  }
+})
+
+
+test('Automatic Draining Reaction offers the GM only AP remaining after Defeat',()=>{
+  for(const pool of ['own','parent']){
+    const {b,room,bite,pay}=reactionEncounter('trigger.on-attack','opposition.defend','restriction.reactive','restriction.automatic','range.self-only')
+    const reaction=b.sheet.skills[0],id=crypto.randomUUID()
+    reaction.tags.push(tag('restriction.draining-n',{N:'5'}))
+    const request={...pay(b,100,b,bite.useId),pool,owner:id,targets:[b.id+'/'+id]}
+    const entity=emptyIndependentBuild()
+    assert(reaction.function==='Reaction')
+    entity.skills.push(reaction)
+    b.sheet.skills=[{id,name:'Prism',description:'',total:50,buildPoints:null,function:'Independent',
+      tags:[tag('independent.autonomous-n',{N:'2'})],entity}]
+    b.play.root.ap=2
+    room.actors[1].review!.children={[id]:2}
+    b.play.independent=[{id,state:{...emptyEntityPlay(2),damage:245}}]
+    Object.assign(bite,{targets:request.targets})
+    applyCommand(room,'gm',bite)
+    applyCommand(room,'player',request)
+    const choice='Overextended Effort'
+    const decision={type:'gm-critical' as const,id:b.id,useId:request.useId,choice}
+    assert.deepEqual(room.actors[1].review?.gmRoll?.options.filter(o=>o.startsWith(choice)),[choice])
+    assert.throws(()=>applyCommand(room,'gm',{...decision,choice:choice+' · Independent'}),/Critical outcome/)
+    assert.equal(b.play.root.ap,2)
+    applyCommand(room,'gm',decision)
+    assert.equal(b.play.root.ap,pool==='own'?1:0)
+    assert.equal(b.play.independent[0].state.ap,0)
+    assert.equal(b.play.independent[0].state.defeated,true)
   }
 })

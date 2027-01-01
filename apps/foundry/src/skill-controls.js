@@ -86,7 +86,14 @@ async function offer(roller,card,start,returning=false){
       el('small',delay?delayLabel(roll.delay):'Skill Total '+roll.total+' · '+(roll.degrees<0?'Failure ':'Initial DoS ')+roll.degrees))
     const status=delay && delayStatus(globalThis.game.combats.get(roll.delay.combat),roll.delay)
     const state=el('b',delay?status:roll.criticalChoiceRequired&&!roll.criticalChoice?'Critical':'Ready')
-    if(delay && status!=='Ready')state.className='waiting'
+    if(delay && status!=='Ready'){
+      state.className='waiting'
+      state.dataset.delayReview=''
+      state.addEventListener('mutts-turn-refresh',()=>{
+        state.textContent=delayStatus(globalThis.game.combats.get(roll.delay.combat),roll.delay)
+        state.classList.toggle('waiting',state.textContent!=='Ready')
+      })
+    }
     row.append(summary,state,el('span','›'))
     list.append(row)
   }

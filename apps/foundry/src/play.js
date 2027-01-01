@@ -146,8 +146,8 @@ export function defeatIssue({record, state, independent}, entry, stamina=false) 
   return entry?.function === 'Reaction' ? 'Cannot react while Defeated.' : 'Cannot act while Defeated.'
 }
 
-export function withDamage(doc,damage){
-  const {state,limits}=currentScope(doc,{damage})
+export function withDamage(doc,damage,encounter){
+  const {state,limits}=currentScope(doc,{damage},encounter)
   return applyDefeatThreshold(state,limits.defeat,doc.type==='enemy'||locked(doc))
 }
 

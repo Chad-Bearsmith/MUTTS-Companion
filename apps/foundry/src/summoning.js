@@ -14,38 +14,38 @@ import {declaring,pendingStep} from './step-lock.js'
 import {independentEntry,tokenFor,placement,removed,tokenMoves} from './zone-position.js'
 import {el} from './controls.js'
 
-export function requireSummonTurn(item,scene) {
-  const combat=globalThis.game.combat,owner=item.actor
-  const turn=activeTurn(owner)
-  if(!item.isOwner || !owner.items.has(item.id) || !turn || !placement(item) ||
+export function requireSummonTurn(item,scene,combat=globalThis.game.combat) {
+  const owner=item.actor
+  const turn=activeTurn(owner,combat)
+  if(!item.isOwner || !owner.items.has(item.id) || !turn || !placement(item,combat) ||
       (combat.scene && combat.scene.id!==scene.id) || !independentRules(independentEntry(item)).summon)
     throw new Error('Summon or unsummon during the owner’s turn on the combat scene.')
   const token=tokenFor(item,scene)
-  if(token && (declaring.has(token.uuid)||pendingStep(token)))throw new Error('Complete the pending Move first.')
+  if(token && (declaring.has(token.uuid)||pendingStep(token,combat.id+'/'+combat.round)))throw new Error('Complete the pending Move first.')
   return turn
 }
 
-export function reviewSummon(item,scene){
-  return withPlayRead(()=>summonPreview(item,scene))
+export function reviewSummon(item,scene,encounter){
+  return withPlayRead(()=>summonPreview(item,scene,encounter))
 }
 
-function summonPreview(item,scene){
-  const turn=requireSummonTurn(item,scene)
+function summonPreview(item,scene,encounter){
+  const turn=requireSummonTurn(item,scene,encounter)
   const owner=item.actor,entry=independentEntry(item)
-  const scope=currentScope(owner)
+  const scope=currentScope(owner,undefined,encounter)
   const {record,state,limits}=scope
   if(locked(owner,scope))throw new Error('This owner has been removed from combat.')
   const plan=summonPlan(entry,record.play,limits.defeat)
   const revive=independentRules(entry).revive
   if(!revive && locked(item))throw new Error('This Independent cannot recover until combat ends.')
-  const child=currentScope(item).state
+  const child=currentScope(item,undefined,encounter).state
   const flaws=summonFlaws(owner,entry,scope)
   const retained=child.defeated ? 0 : child.ap??0
   const preview={ap:retained,defeated:!revive && child.defeated}
   autonomousGrant(item,preview,{turn,deployed:true})
   const grant=preview.ap-retained
   const signature=JSON.stringify([turn,entry,plan.restrictions,plan.costs,flaws,child.damage,child.defeated,retained,grant,
-    placement(item).children[entry.id],item.getFlag('mutts','autonomousTurn')])
+    placement(item,encounter).children[entry.id],item.getFlag('mutts','autonomousTurn')])
   return {entry,state,plan,flaws,revive,damage:child.damage,retained,grant,signature}
 }
 
@@ -65,17 +65,17 @@ export function renderSummonPreview(container,item,scene){
 
 // Never hide the original token as an intermediate step of Redeploy.
 // All writes, including the paid receipt, belong to one Foundry batch.
-export async function summonOperations(item,scene,zone,redeploy,expected){
+export async function summonOperations(item,scene,zone,redeploy,expected,encounter){
   const owner=item.actor
-  const {entry,state,plan,revive,signature}=reviewSummon(item,scene)
+  const {entry,state,plan,revive,signature}=reviewSummon(item,scene,encounter)
   if(expected && expected!==signature)throw new Error('Summon costs or turn changed. Review again.')
-  const combat=globalThis.game.combat
+  const combat=encounter??globalThis.game.combat
   const changes={['flags.mutts.placements.'+combat.id+'.children.'+entry.id]:zone}
   const operations=[]
   if(plan.costs.length){
     const stored=JSON.parse(owner.system.portable),target=storedState(owner,stored)
     const paid=plan.paid.root
-    const result=paid.damage!==state.damage?withDamage(owner,paid.damage):paid
+    const result=paid.damage!==state.damage?withDamage(owner,paid.damage,encounter):paid
     Object.assign(target,{ap:result.defeated?result.ap:paid.ap,damage:result.damage,defeated:result.defeated,trackers:paid.trackers})
     if(JSON.stringify(state.effects)!==JSON.stringify(paid.effects)){
       operations.push(...effectOperations(owner,portableSources(paid.effects)))
@@ -87,7 +87,7 @@ export async function summonOperations(item,scene,zone,redeploy,expected){
   const data=JSON.parse(item.system.portable),child=storedState(item,data)
   if(child.defeated && child.ap)child.ap=0
   if(revive)Object.assign(child,{damage:0,defeated:false})
-  const grant=autonomousGrant(item,child,{deployed:true})
+  const grant=autonomousGrant(item,child,{deployed:true,turn:activeTurn(owner,combat)})
   if(revive || grant)operations.push(documentUpdate(item,{'system.portable':JSON.stringify(data),...grant,
     ...(revive && item.getFlag('mutts','recoveryLock') && {'flags.mutts.recoveryLock':deleteField()})}))
 
@@ -106,7 +106,7 @@ export async function summonOperations(item,scene,zone,redeploy,expected){
   const declaration={action:'create',documentName:'ChatMessage',data:[message]}
   operations.push(declaration)
   await recordSummon(operations,owner,entry,declaration)
-  if(reviewSummon(item,scene).signature!==signature)throw new Error('Review this Summon again.')
+  if(reviewSummon(item,scene,encounter).signature!==signature)throw new Error('Review this Summon again.')
   return operations
 }
 

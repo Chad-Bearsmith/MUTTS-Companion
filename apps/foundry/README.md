@@ -1,5 +1,13 @@
 # MUTTS for Foundry VTT
 
+## Summon, turn recovery and Critical choices in 0.15.287
+
+The active GM processes paid Summons and Redeploys automatically, including reused tokens. When two people confirm for the same owner at once, let the first placement finish and reopen the other to review its current cost. The GM can handle a reused token on the active combat Scene while viewing another Scene. Creating a missing token on the Player's behalf still requires the GM to view that Scene.
+
+Start of Turn saves the clock, Autonomous grants and Free refreshes together. If the GM disconnects, the active GM resumes the unfinished prompt and due effects. A delay due during that update shows Starting Turn until release is available. New delays count from the turn already starting.
+
+Critical choices use the roll's encounter for AP payments and refunds. A crowded deployment retries positions that block the requested spaces and skips unrelated tokens.
+
 ## Turn timing and placement in 0.15.286
 
 A late deployment resumes the correct encounter while the GM is viewing another Scene. A new [Delayed N] counts from the caster's actual turn even while the GM is recording its start. An Independent can lose AP to Overextended Effort from either eligible pool. Choose the pool when both have AP after payment.

@@ -40,7 +40,7 @@ import { effectDisplayName } from '@mutts/core/domain/bound-name'
 import { effectiveThresholds, applyIncomingModifiers, modifiedTotal, skillBase, sheetUniversalTotal } from '@mutts/core/library/skill-totals'
 import { coreReference, conditionCatalogKey, resolveCorePlay } from '../library/core.ts'
 import { conditionTargets } from '../library/condition-targets.ts'
-import { pendingUse, paySkill, replaceUse, skillEffectOptions } from '../library/skill-use.ts'
+import { effortAfterCosts, pendingUse, paySkill, replaceUse, skillEffectOptions } from '../library/skill-use.ts'
 import { applyPlayChange } from '../storage/characters.ts'
 
 export interface Participant extends Character {
@@ -687,7 +687,8 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         if(!gm && printed.tags.some(t=>t.reference?.definitionId==='restriction.automatic')){
           check(cmd.type==='combat-pay'&&roll&&cmd.useId&&isId(cmd.useId),'Enter the D100 result.')
           check(!actor.review?.gmRoll,'Awaiting GM Choice')
-          const cost=skillCostPlan(skill,actor.play!,independent,cmd.payment,cmd.pool,false,undefined,!deployed)
+          const plan=skillCostPlan(skill,actor.play!,independent,cmd.payment,cmd.pool,false,undefined,!deployed)
+          const cost=effortAfterCosts(plan,actor.sheet,actor.play!,independent)
           const rolled=evaluateRoll(roll.entry,roll.base,entityPlay(resolveCorePlay(actor.play??emptyPlay(),actor.sheet),cmd.owner),skill,roll.ignored,cost)
           if(rolled.crit){
             if(!cmd.timing?.deferred)declareCompulsion(skillEffectOptions(skill,[]),cmd.compulsion)

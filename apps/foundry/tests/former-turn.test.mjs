@@ -66,7 +66,7 @@ test('Earlier applications and immediate follow-ups finish before a single incom
   const messages=new Map(),gm={id:'gm',isGM:true,isActiveGM:true}
   messages.filter=fn=>Array.from(messages.values()).filter(fn)
   const combat={id:'c',round:5,started:true,combatants:[],getFlag:(_,key)=>flags[key],
-    setFlag:(_,key,v)=>{const [name,id]=key.split('.');if(id)(flags[name]??={})[id]=v;else flags[name]=v},
+    setFlag:(_,key,v)=>{const [name,id,field]=key.split('.');if(field)flags[name][id][field]=v;else if(id)(flags[name]??={})[id]=v;else flags[name]=v},
     unsetFlag:(_,key)=>{const [name,id]=key.split('.');if(id)delete flags[name][id].removed;else delete flags[name]}}
   const incoming={id:'patient',actor,parent:combat,initiative:50,name:'Patient'}
   combat.combatants.push(incoming)
@@ -109,8 +109,21 @@ test('Earlier applications and immediate follow-ups finish before a single incom
   combat.combatant=incoming
   state.placements={c:{zone:2,children:{}}}
   await Promise.all([resumePlacement(combat),resumePlacement(combat)])
-  assert.deepEqual(flags.effectClock.patient,{round:6,count:4})
+  assert.deepEqual(flags.effectClock.patient,{round:6,count:4,starting:null})
   assert.equal(messages.size,4)
+  // A GM left after the clock and refresh batch but before posting the prompt.
+  combat.round=7
+  flags.effectClock.patient={round:7,count:5,starting:true}
+  state.turnRefresh={key:'turn_c_7_patient',lines:['Prism · Autonomous 2 · 3 AP']}
+  await Promise.all([resumePlacement(combat),resumePlacement(combat)])
+  assert.equal(messages.size,5)
+  assert.deepEqual(Object.values(state.cardPrompts).at(-1).automatic,['Prism · Autonomous 2 · 3 AP'])
+  assert.deepEqual(flags.effectClock.patient,{round:7,count:5,starting:null})
+  // A disconnect after the prompt cannot duplicate it.
+  flags.effectClock.patient.starting=true
+  await resumePlacement(combat)
+  assert.equal(messages.size,5)
+  assert.equal(flags.effectClock.patient.starting,null)
 })
 
 test('Delayed N · a cast during the pending GM clock update waits for the next actual turn',async()=>{
@@ -120,6 +133,9 @@ test('Delayed N · a cast during the pending GM clock update waits for the next 
   const combat={combatant:member,started:true,round:4,getFlag:(_,key)=>flags[key]}
   const delay={trackSlot:true,caster:'a',due:dueOnTurn(combat,member,1)}
   assert.equal(delay.due,4)
+  assert.equal(delayStatus(combat,delay),'1 Turn Left')
+  assert.equal(delayStatus(combat,{...delay,due:3}),'Starting Turn…')
+  assert.equal(waitingForTurn(combat,{...delay,due:3}),true)
   flags.effectClock.a={round:4,count:3}
   assert.equal(waitingForTurn(combat,delay),true)
   assert.equal(dueOnTurn(combat,member,1),4)

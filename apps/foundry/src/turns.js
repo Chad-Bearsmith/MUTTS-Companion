@@ -4,7 +4,7 @@ import {combatFor,currentEncounter,needsDeployment,memberFor} from './encounter.
 import { history, registerCompel } from './compel.js'
 import {inEncounter} from './combat-recipients.js'
 import {removed,tokenMoves} from './zone-position.js'
-import {activeEntities,refreshTurn,dueNow} from './turn-boundary.js'
+import {activeEntities,prepareTurnRefresh,dueNow} from './turn-boundary.js'
 import { activationPrompt,placementOf } from './activation.js'
 import {addResolutionButton,openCardPrompt} from './card-prompt.js'
 import {postPrompt,promptData} from './prompt-message.js'
@@ -149,8 +149,8 @@ function reference(combat,c,round,type){
   return {combat:combat.id,combatant:c.id,actor:c.actor.uuid,round,type}
 }
 export function awardKey(t){return 'turn_'+t.combat+'_'+t.round+'_'+t.combatant}
-export function activeTurn(actor){
-  const combat=currentEncounter(),c=combat?.combatant
+export function activeTurn(actor,combat=currentEncounter()){
+  const c=combat?.combatant
   if(combat?.started && c?.actor?.uuid===actor.uuid && participates(combat,c,combat.round))
     return reference(combat,c,combat.round,'start')
 }
@@ -379,6 +379,14 @@ export async function startPending(combat,c,round){
       return true
     }
   }
+  const clock=combat.getFlag('mutts','effectClock')?.[c.id]
+  if(clock?.round===round && clock.starting){
+    if(globalThis.game.user.isActiveGM)await resumePlacement(combat)
+    if(combat.getFlag('mutts','effectClock')?.[c.id]?.starting){
+      globalThis.ui.notifications.info('Preparing the start of this turn.')
+      return true
+    }
+  }
   const key=awardKey(reference(combat,c,round,'start'))
   const message=globalThis.game.messages.get(await stableId(key+'/start'))
   const t=promptData(message,'turnPrompt')
@@ -500,11 +508,16 @@ export async function resetPendingEntries() {
 // Recheck inside the same queue used by turn changes and former Initiative slots.
 export function resumePlacement(combat) {
   const member=combat?.combatant, round=combat?.round
-  if(!member?.actor || !(round>1) || !placementOf(member))return
+  if(!member?.actor || !(round>1))return
+  const pending=()=>{
+    const clock=combat.getFlag('mutts','effectClock')?.[member.id]
+    if(clock?.round===round)return !!clock.starting
+    return (clock?.round??0)<round && !!placementOf(member)
+  }
+  if(!pending())return
   return queueClock(combat,async()=>{
     if(!globalThis.game.user.isActiveGM || !combat.started || combat.active===false ||
-      combat.round!==round || combat.combatant!==member || !placementOf(member) ||
-      (combat.getFlag('mutts','effectClock')?.[member.id]?.round??0)>=round)return
+      combat.round!==round || combat.combatant!==member || !pending())return
     await startAfterFormer(combat,member,round)
   })
 }
@@ -802,25 +815,40 @@ async function releaseControlled(combat,controller,event){
 async function begin(combat,c,round){
   if(!participates(combat,c,round) || needsDeployment(c,combat))return
   const last=combat.getFlag('mutts','effectClock')?.[c.id]??{round:0,count:0}
-  let count=last.count
+  const ref=reference(combat,c,round,'start')
+  const clock='effectClock.'+c.id
+  const turn=awardKey(ref)
+  let count=last.count, automatic
   if(last.round<round){
+    // One batch advances the clock, grants AP and refreshes Free uses. A
+    // reconnect can replay the prompt from this receipt without paying again.
     count++
-    // Record a real turn, never an unplaced arrival or a former caster's
-    // delayed slot. Commit the grant and its clock in one GM update.
+    const refresh=prepareTurnRefresh(c,ref,turn)
+    automatic=refresh.automatic
+    const next={round,count,starting:true}
     const key=turnIdentity(c)
-    const clock='effectClock.'+c.id
-    if(key)await combat.update({
-      ['flags.mutts.'+clock]:{round,count},
-      ['flags.mutts.tokenTurns.'+key]:{member:c.id,round},
+    const changes={
+      ['flags.mutts.'+clock]:next,
+      ...(key && {['flags.mutts.tokenTurns.'+key]:{member:c.id,round}}),
+    }
+    if(refresh.ops.length){
+      await globalThis.foundry.documents.modifyBatch([...refresh.ops,documentUpdate(combat,changes)])
+    }else if(key)await combat.update(changes)
+    else await combat.setFlag('mutts',clock,next)
+  }else{
+    if(last.round!==round || !last.starting)return
+    automatic=entities(c.actor).flatMap(doc=>{
+      const receipt=doc.getFlag('mutts','turnRefresh')
+      return receipt?.key===turn ? receipt.lines : []
     })
-    else await combat.setFlag('mutts',clock,{round,count})
   }
-  const automatic=last.round<round?await refreshTurn(c,reference(combat,c,round,'start')):[]
+  // Both prompt kinds use stable per-turn IDs. Finished releases remove
+  // their own sources and cannot be applied again after a reconnect.
   await send(combat,c,round,'start',automatic)
-  if(last.round>=round)return
-  const turn=awardKey(reference(combat,c,round,'start'))
   await releaseControlled(combat,c.actor,'turn/'+round)
   await delayedTasks(combat,c.id,count,turn)
+  if(combat.getFlag('mutts','effectClock')?.[c.id]?.round===round)
+    await combat.setFlag('mutts',clock+'.starting',null)
 }
 
 // Only the active GM writes these flags, separately from player turn updates.

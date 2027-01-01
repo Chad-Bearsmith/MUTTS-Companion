@@ -677,3 +677,123 @@ test('membership reads reuse the same portable data and follow replacement on th
   assert.equal(next.fn,'Action')
   assert.notEqual(next,first)
 })
+
+test('A GM on another Scene settles both Critical AP outcomes against the original encounter',async t=>{
+  const {child,actor,pools,combat}=deployed(t)
+  const {criticalOptions}=await import('../src/critical.js')
+  const {settleDebit}=await import('../src/skill-debit.js')
+  const raw=JSON.parse(child.system.portable)
+  raw.entry.tags.push(tag('independent.autonomous-n',{N:'2'}))
+  raw.session.state.ap=1
+  child.system.portable=JSON.stringify(raw)
+  pools(3,0)
+  child.getFlag=(_,k)=>k==='appliedCards'?{card_payment:{funding:[{parent:false,amount:1}],details:'Paid',costs:[]}}:undefined
+  const roll={roller:child.uuid,encounterId:combat.id,degrees:-1,payment:{amount:1},automatic:true}
+  globalThis.canvas.scene={id:'other'}
+  globalThis.game.combat=undefined
+  assert.ok(criticalOptions(child,roll).effort)
+  const loss=settleDebit(child,roll,'card','effort',actor.uuid)
+  assert.equal(JSON.parse(loss.operations[0].updates[0]['system.portable']).play.root.ap,2)
+  const refund=()=>settleDebit(child,{...roll,degrees:11},'card','free')
+  assert.equal(JSON.parse(refund().changes['system.portable']).session.state.ap,2)
+  globalThis.game.combat={...combat,id:'another'}
+  combat.active=false
+  assert.equal(criticalOptions(child,roll).effort,undefined)
+  assert.throws(refund,/original combat/)
+  combat.active=true
+  combat.combatants=[]
+  assert.throws(refund,/original combat/)
+})
+
+test('Deployment · a different Zone cannot exhaust retries or repeat a blocked search',async t=>{
+  const {deploymentTokens}=await import('../src/deployment-tokens.js')
+  const {actor,member,scene,entry}=deployed(t)
+  scene.grid={size:100}
+  scene.dimensions={sceneRect:{x:0,y:0,right:1600,bottom:200}}
+  let checks=0
+  scene.regions=[{flags:{mutts:{zone:1}},testPoint:p=>{checks++;return p.x<400}},
+    {flags:{mutts:{zone:2}},testPoint:p=>p.x>=400}]
+  Object.assign(scene.tokens[0],{id:'a',x:800,y:0,width:2,height:2})
+  member.token={id:'main',actor,parent:scene,x:100,y:0,width:2,height:2}
+  scene.tokens.push(member.token)
+  const choices={[entry.id]:2}
+  for(const [id,x,zone] of [['d',1000,2],['z',1400,1]]){
+    const item=independent(portrait)
+    Object.assign(item,{id,uuid:actor.uuid+'.Item.'+id,actor})
+    actor.items.push(item)
+    choices[readItem(item).entry.id]=zone
+    scene.tokens.push({id,name:id,flags:{mutts:{independentItem:item.uuid}},x,y:0,width:2,height:2,parent:scene})
+  }
+  const [moves]=await deploymentTokens(member,1,choices)
+  assert.deepEqual(moves.updates.map(m=>m.x),[0,800,1000,200])
+  scene.tokens.push({id:'fixed',parent:scene,x:0,y:0,width:2,height:2})
+  checks=0
+  await assert.rejects(deploymentTokens(member,1,choices),/No open position/)
+  assert.ok(checks<300,'independent of how many positions are free in Zone 2')
+})
+
+test('Paid token reuse and Redeploy go through the active GM even with token creation permission',async t=>{
+  const {child,entry,scene,prior,writes}=deployed(t,['Draining 5'])
+  scene.tokens[0].id='old'
+  const board={ready:true,scene},requests=[]
+  globalThis.game.users={activeGM:{query:async(_,data)=>{requests.push(data);return false}}}
+  for(const redeploy of [false,true]){
+    prior.children[entry.id]=redeploy?3:null
+    const expected=reviewSummon(child,scene).signature
+    await assert.rejects(placeIndependent(child,board,{x:0,y:0},2,{expected,redeploy}),/GM could not confirm/)
+    assert.equal(requests.at(-1).token,'old')
+    assert.equal(requests.at(-1).action,redeploy?'Redeploy':'Summon')
+    assert.equal(requests.at(-1).expected,expected)
+  }
+  assert.equal(writes.length,0)
+})
+
+test('Concurrent paid Summons share the owner lock and a stale retry cannot issue another Paid receipt',async t=>{
+  const {handlePlacement}=await import('../src/independent-token.js')
+  const {child,actor,entry,scene,combat,prior,pools}=deployed(t,['Draining 5'])
+  const {game}=globalThis
+  scene.active=true
+  scene.dimensions={rect:{contains:()=>true}}
+  game.scenes=new Map([[scene.id,scene]])
+  game.combats.get=id=>combat.id===id?combat:undefined
+  game.user.isActiveGM=true
+  const player={active:true,viewedScene:scene.id}
+  actor.testUserPermission=child.testUserPermission=()=>true
+  actor.items.has=id=>actor.items.some(item=>item.id===id)
+  pools(3,10)
+  const raw=JSON.parse(child.system.portable)
+  raw.entry.id=globalThis.crypto.randomUUID()
+  const other={...child,id:'other',uuid:'Actor.a.Item.other',system:{portable:JSON.stringify(raw)}}
+  actor.items.push(other)
+  scene.tokens.push({id:'other',parent:scene,flags:{mutts:{independentItem:other.uuid}}})
+  prior.children[entry.id]=prior.children[raw.entry.id]=null
+  for(const token of scene.tokens)token.flags.mutts.removed=true
+  setup(t,{document:{createElement:()=>({append(){},outerHTML:''})},
+    ChatMessage:{getSpeaker:()=>({}),applyMode:data=>data},fromUuidSync:id=>actor.items.find(item=>item.uuid===id)})
+  const request={scene:scene.id,combat:combat.id,action:'Summon',item:child.uuid,token:'t',x:0,y:0,zone:2,
+    expected:reviewSummon(child,scene).signature}
+  const second=reviewSummon(other,scene).signature
+  const remote=()=>handlePlacement(request,{user:player})
+  const local=()=>placeIndependent(other,{ready:true,scene},{x:0,y:0},3,{expected:second})
+  let finish,started
+  const entered=new Promise(resolve=>{started=resolve})
+  let receipts=0
+  globalThis.foundry.documents.modifyBatch=async operations=>{
+    started()
+    await new Promise(resolve=>{finish=resolve})
+    actor.system.portable=operations[0].updates[0]['system.portable']
+    receipts+=operations.filter(op=>op.documentName==='ChatMessage').length
+  }
+  const first=remote()
+  await Promise.race([entered,first])
+  await assert.rejects(local(),/previous placement/)
+  finish()
+  await first
+  assert.equal(JSON.parse(actor.system.portable).play.root.damage,15)
+  await assert.rejects(local(),/Review again/)
+  assert.equal(receipts,1)
+  await assert.rejects(handlePlacement({...request,token:'other'},{user:player}),/ownership/)
+  globalThis.canvas.scene={id:'elsewhere'}
+  game.combat=undefined
+  await assert.rejects(remote(),/Review again/)
+})

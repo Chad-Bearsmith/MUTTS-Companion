@@ -1,4 +1,4 @@
-import {defeatLimit} from '@mutts/core/library/official-play'
+import {defeatLimit,resolveCorePlay} from '@mutts/core/library/official-play'
 import {declareCompulsion} from '@mutts/core/library/compulsion'
 import {tagDisplayName} from '@mutts/core/domain/bound-name'
 import {finishFlaws} from './flaw-events.ts'
@@ -8,7 +8,7 @@ import { skillAvailability } from '@mutts/core/library/skill-availability'
 import {isId} from '@mutts/core/domain/sheet-validation'
 import {removalReceipt} from './removal.ts'
 import type { CharacterSheet,IndependentSkill, Skill } from '@mutts/core/domain/sheet'
-import { editEntity, entityPlay } from '@mutts/core/domain/play'
+import { applyDefeatThreshold, editEntity, entityPlay } from '@mutts/core/domain/play'
 import type { CombatDeclaration, Effect, EntityPlay, PaidSkillUse, PlayState } from '@mutts/core/domain/play'
 import { sourceCondition,specifiedTarget,specifiesTarget } from '@mutts/core/library/automatic-play'
 import { conditionPin, coreConditions, coreReference } from '@mutts/core/library/official-rules'
@@ -105,6 +105,21 @@ export function skillRange(skill: Skill) {
   return self ? 'self' : others ? 'others' : 'any'
 }
 
+// Criticals · Overextended Effort is a loss after payment. Draining or
+// spending a Health Boon can cause Defeat, clearing even unspent AP.
+export function effortAfterCosts(plan:ReturnType<typeof skillCostPlan>,sheet:CharacterSheet|undefined,
+  play:PlayState,owner?:IndependentSkill,paid?:PlayState){
+  if(!sheet || !plan.available || !plan.canLose || (!plan.damage && !plan.boons.length))return plan
+  const projected=resolveCorePlay(paid??spendPlan(play,owner,plan),sheet)
+  const lossPools=plan.lossPools.filter(id=>{
+    const child=id==='own'?owner:undefined
+    const paidState=entityPlay(projected,child?.id)
+    const state=applyDefeatThreshold(paidState,defeatLimit(sheet,paidState,child))
+    return !state.defeated && (state.ap??0)>0
+  })
+  return {...plan,lossPools,canLose:lossPools.length>0}
+}
+
 export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string,interpose=false, compulsion?:string,reactionRole?:PaidSkillUse['reactionRole'], outsideCombat=skill.function==='Expertise' && !round) {
   const state = entityPlay(play, owner?.id)
   // Both immediate and delayed table tasks pay non-AP costs at use.
@@ -173,7 +188,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   if(!use.table && removal?.pending?.length===0 && !removal.delay)use=removalReceipt(use,'',true,removal.targets.length?'No conditions selected':'Handled at Table')
   let spent=spendPlan(play,owner,plan)
   if(roll){
-    const r=evaluateRoll(roll.entry,roll.base,state,skill,roll.ignored,plan)
+    const r=evaluateRoll(roll.entry,roll.base,state,skill,roll.ignored,effortAfterCosts(plan,roll.sheet,play,owner,spent))
     const {raw,die,degrees,choice}=r
     if((r.crit&&!choice)||(payment==='critical')!==(choice==='No Effort'&&payment!=='deployment'))throw new Error('Review the Critical outcome and payment.')
     if(r.lossPool){
@@ -202,7 +217,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
 
 // Only ask about meaningful choices. Derive the payment again when a stunt,
 // Critical, or live AP change affects available funding.
-export function paymentOptions(skill:Skill,play:PlayState,owner:IndependentSkill|undefined,method:string,preferred:string,tracked:boolean,inCombat=tracked || skill.function!=='Expertise') {
+export function paymentOptions(skill:Skill,play:PlayState,owner:IndependentSkill|undefined,method:string,preferred:string,tracked:boolean,inCombat=tracked || skill.function!=='Expertise',sheet?:CharacterSheet) {
   const pools=paymentPools(owner)
   if(!inCombat){
     const payment='ap'
@@ -231,6 +246,6 @@ export function paymentOptions(skill:Skill,play:PlayState,owner:IndependentSkill
   const available=payment==='ap'?ordinary:plans(payment)
   const choice=available.find(p=>p.pool===preferred)??available[0]
   return {methods,payment,pool:choice?.pool??preferred,
-    plan:choice?.plan??skillCostPlan(skill,play,owner,payment,preferred),
+    plan:effortAfterCosts(choice?.plan??skillCostPlan(skill,play,owner,payment,preferred),sheet,play,owner),
     pools:payment==='ap'&&base.points>0?available.map(p=>p.pool):[]}
 }

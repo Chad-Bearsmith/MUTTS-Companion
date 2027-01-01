@@ -40,10 +40,10 @@ export async function repairIndependentArt(item) {
 
 // A placed Independent and its map token have separate lifetimes. In
 // particular, replacing a deleted token must not reapply deployment effects.
-export function placementAction(item,scene=globalThis.canvas?.scene){
-  const entry=independentEntry(item),prior=placement(item)
+export function placementAction(item,scene=globalThis.canvas?.scene,encounter){
+  const entry=independentEntry(item),prior=placement(item,encounter)
   if(prior && independentRules(entry).summon){
-    if(removed(item))return 'Summon'
+    if(removed(item,encounter))return 'Summon'
     if(tokenFor(item,scene))return 'Unsummon'
   }
   return 'Place Token'
@@ -123,54 +123,71 @@ function creationGM(){
 
 export async function handlePlacement(data,{user}){
   const {game,canvas}=globalThis
-  const scene=canvas?.scene
-  if(!game.user.isActiveGM || !user?.active || !scene || !scene.active || scene.id!==data?.scene ||
-    user.viewedScene!==scene.id || !['Place Token','Summon'].includes(data.action))
+  // Only token reuse can run remotely. Creation and out-of-combat
+  // restoration still require the GM's active canvas.
+  const reuse=!!data?.token && ['Summon','Redeploy'].includes(data.action)
+  const scene=reuse?game.scenes.get(data.scene):canvas?.scene
+  const encounter=reuse?game.combats.get(data.combat):undefined
+  if(!game.user.isActiveGM || !user?.active || !scene?.active || scene.id!==data?.scene ||
+    user.viewedScene!==scene.id || !['Place Token','Summon','Redeploy'].includes(data.action))
     throw new Error('The Player and active GM must be on the same active scene.')
   const item=typeof data.item==='string' && globalThis.fromUuidSync(data.item)
   const point={x:data.x,y:data.y}
   function authorize(){
-    if(!game.user.isActiveGM || !user.active || canvas.scene!==scene || !scene.active || user.viewedScene!==scene.id ||
+    if(!game.user.isActiveGM || !user.active || !scene.active || user.viewedScene!==scene.id ||
       !item?.actor || item.pack || item.actor.pack || item.type!=='skill' ||
       !item.actor.testUserPermission(user,'OWNER') || !item.testUserPermission(user,'OWNER') ||
       (item.actor.token && item.actor.token.parent!==scene) ||
-      (data.combat??null)!==(game.combat?.id??null))
+      (reuse ? (!encounter?.started || encounter.active===false || (encounter.scene && encounter.scene.id!==scene.id) ||
+        !memberFor(item,undefined,encounter) || tokenFor(item,scene)?.id!==data.token)
+        : (canvas.scene!==scene || (data.combat??null)!==(game.combat?.id??null))))
       throw new Error('Review ownership and the current combat scene.')
   }
   authorize()
   if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||!scene.dimensions.rect.contains(point.x,point.y)||
     (data.zone!=null && !combatZones.includes(data.zone)) ||
-    (data.action==='Summon' && (typeof data.expected!=='string'||!data.expected)))
+    (data.action!=='Place Token' && (typeof data.expected!=='string'||!data.expected)))
     throw new Error('Review the placement and Summon costs.')
   const existing=tokenFor(item,scene)
-  if(existing && !(data.action==='Place Token' && reusable(item,existing)))throw new Error('This Independent already has a token.')
-  await placeIndependent(item,canvas,point,data.zone,{action:data.action,expected:data.expected,expectedOwnerZone:data.ownerZone,authorize})
+  if(!reuse && existing && !(data.action==='Place Token' && reusable(item,existing)))throw new Error('This Independent already has a token.')
+  const redeploy=data.action==='Redeploy'
+  if(redeploy && !reuse)throw new Error('Review the current deployment.')
+  const board=reuse?{ready:true,scene,grid:scene.grid}:canvas
+  await placeIndependent(item,board,point,data.zone,{action:redeploy?'Unsummon':data.action,redeploy,
+    expected:data.expected,expectedOwnerZone:data.ownerZone,authorize,encounter})
   return true
 }
 
 const placing=new Set()
-export async function placeIndependent(item,board,point,requested,{redeploy=false,expected,action,expectedOwnerZone,authorize}={}){
-  verify(item,board)
+export async function placeIndependent(item,board,point,requested,{redeploy=false,expected,action,expectedOwnerZone,authorize,encounter:remote}={}){
+  if(remote)authorize()
+  else verify(item,board)
   const key=item.actor.uuid
   if(placing.has(key))throw new Error('Wait for the previous placement to finish.')
   placing.add(key)
   try{
     const scene=board.scene
-    const encounter=combatFor(item)
+    const encounter=remote??combatFor(item)
     const existing=tokenFor(item,scene)
-    const mode=placementAction(item,scene)
+    const mode=placementAction(item,scene,remote)
     if(action && action!==mode)throw new Error('Review the current deployment.')
     const restore=mode==='Place Token' && reusable(item,existing)
     if(!redeploy && existing && mode!=='Summon' && !restore)throw new Error('This Independent already has a token.')
-    const gm=restore && !globalThis.game.user.isGM
-      ? globalThis.game.users?.activeGM
+    // Paid placements for an owner share the active GM's lock, even when
+    // the Player could update the old token or create a new one directly.
+    const {game}=globalThis
+    const paid=(redeploy || mode==='Summon') && independentRules(independentEntry(item)).costs.length>0
+    const delegate=paid && !game.user.isActiveGM
+    const gm=delegate || (restore && !game.user.isGM)
+      ? game.users?.activeGM
       : !existing && creationGM()
+    if(delegate && !gm)throw new Error('An active GM is needed to confirm Summon costs.')
     if(restore && !globalThis.game.user.isGM && !gm)throw new Error('An active GM is needed to restore this token.')
     if(gm){
       const success=await gm.query(placementQuery,{item:item.uuid,scene:scene.id,combat:globalThis.game.combat?.id,
-        action:mode,x:point.x,y:point.y,zone:requested,ownerZone:expectedOwnerZone,expected})
+        action:redeploy?'Redeploy':mode,token:existing?.id,x:point.x,y:point.y,zone:requested,ownerZone:expectedOwnerZone,expected})
       if(success!==true)throw new Error('The GM could not confirm placement. Review the scene before retrying.')
-      if(mode==='Summon' && independentRules(independentEntry(item)).costs.length)activationPrompt(item)
+      if(paid)activationPrompt(item)
       return true
     }
     if(restore){
@@ -182,22 +199,24 @@ export async function placeIndependent(item,board,point,requested,{redeploy=fals
     }
     const token=existing??await tokenAt(item,board,point)
     const entry=independentEntry(item),rules=independentRules(entry)
-    const prior=placement(item)
+    const prior=placement(item,remote)
     const saved=prior?.children?.[entry.id]
-    const current=zoneOf(existing)??saved
+    const current=zoneOf(existing,remote)??saved
     if(redeploy && (mode!=='Unsummon'||!rules.detached||rules.anchored||requested===current))
       throw new Error('Choose another Zone for a deployed Detached Summon.')
     const deploying=redeploy||mode==='Summon'
-    const ownerZone=prior && zoneOf(tokenFor(item.actor,scene))
+    const ownerZone=prior && zoneOf(tokenFor(item.actor,scene),remote)
     if(expectedOwnerZone!=null && ownerZone!==expectedOwnerZone)throw new Error('The owner moved. Review the destination again.')
     const zone=!prior?undefined:!deploying && saved!=null?saved:rules.detached?requested:ownerZone
     if((deploying||prior&&rules.detached||zone!=null) && !combatZones.includes(zone))throw new Error('Choose a Combat Zone.')
     if(zone!=null && !sceneZones(scene).includes(zone))throw new Error('Choose a mapped Combat Zone.')
-    const operations=deploying?await summonOperations(item,scene,zone,redeploy,expected):[]
-    verify(item,board)
-    if(scene!==board.scene||tokenFor(item,scene)!==existing||placementAction(item,scene)!==mode||
-      combatFor(item)!==encounter || (prior && !rules.detached && zoneOf(tokenFor(item.actor,scene))!==ownerZone)||
-      (redeploy && (zoneOf(existing)??placement(item)?.children?.[entry.id])!==current))
+    const operations=deploying?await summonOperations(item,scene,zone,redeploy,expected,remote):[]
+    if(remote)authorize()
+    else verify(item,board)
+    if(paid && !game.user.isActiveGM)throw new Error('The active GM changed. Review this Summon again.')
+    if(scene!==board.scene||tokenFor(item,scene)!==existing||placementAction(item,scene,remote)!==mode||
+      (!remote && combatFor(item)!==encounter) || (prior && !rules.detached && zoneOf(tokenFor(item.actor,scene),remote)!==ownerZone)||
+      (redeploy && (zoneOf(existing,remote)??placement(item,remote)?.children?.[entry.id])!==current))
       throw new Error('Review this deployment again.')
     const coords=zone && mapped(scene)?nearest(token,zone,new Map(),point):undefined
     if(existing)operations.push(tokenMoves(existing,zone,coords))

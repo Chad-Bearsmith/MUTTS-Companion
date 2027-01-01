@@ -6,6 +6,8 @@ Removing a Character or closing a room atomically queues the Character’s last 
 
 The Character picker shows saving progress during a return. The Worker checks for an outstanding delivery for that sheet, seat and room instance before accepting re-entry. The client saves the return to IndexedDB before acknowledging it, then reads the current sheet under the join lock. A failed save can be retried from the picker. Other Characters remain available.
 
+For an Automatic Critical Failure, the Worker projects the full payment before offering the GM an AP pool. A pool cleared by Defeat cannot fund Overextended Effort. Settlement repeats the check against current resources before committing the roll.
+
 Visible seats receive committed changes over hibernating WebSockets. Each tab keeps its latest seat-specific view in memory. When connecting, it reuses the view if the socket confirms the same revision. A missed revision fetches a current snapshot. Turn changes, sheets, per-combatant metadata, and each entity’s play state have separate SQLite records. Commands stage changes to turn reviews before saving. If the save fails, the pending GM choice and any outstanding Autonomous grants remain available at the same revision. The first access to an older room moves its data to those records in a single transaction and preserves its invite and seat credentials.
 
 From the repository root, run `npm ci` and `npm ci --prefix tools/author` to install the workspace and the repository's pinned Wrangler CLI.

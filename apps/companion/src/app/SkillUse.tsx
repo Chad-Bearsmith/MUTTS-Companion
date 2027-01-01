@@ -180,7 +180,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const [combatTask,setCombatTask]=useState(false)
   const inCombat=tracked ? !!shared?.view.turn || !!(inTracker && (character as {current?:boolean}).current!==undefined)
     : !expertise || combatTask
-  const {payment,pool,plan,methods,pools}=paymentOptions(skill,play,owner,method,preferredPool,tracked,inCombat)
+  const {payment,pool,plan,methods,pools}=paymentOptions(skill,play,owner,method,preferredPool,tracked,inCombat,character.sheet)
   const rules=eligibility(pending?.deferredTags ? {...skill,tags:pending.deferredTags} : skill,
     participants,selfKey,payment==='deployment'||review==='deployment',trigger,shared?.view.zones??zones,tracked,{removal:pending?.removal})
   const declared=expertise?[]:rules.automatic&&(shared||inTracker)?rules.expand([]):selection

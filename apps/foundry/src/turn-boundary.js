@@ -20,7 +20,7 @@ export function activeEntities(c) {
   const children = placementOf(c)?.children
   return entities(c.actor).filter((d) => d === c.actor || children?.[readItem(d).entry.id] != null)
 }
-export async function refreshTurn(c,turn) {
+export function prepareTurnRefresh(c,turn,key) {
   const automatic = [],
     ops = []
   const active=new Set(activeEntities(c))
@@ -28,7 +28,7 @@ export async function refreshTurn(c,turn) {
     const { state } = currentScope(doc)
     const raw = JSON.parse(doc.system.portable),
       target = storedState(doc, raw)
-    const previous=target.ap
+    const previous=target.ap,first=automatic.length
     const grant=doc===c.actor?undefined:autonomousGrant(doc,target,{turn,deployed:active.has(doc)})
     const reset = active.has(doc)?state.trackers.filter((t) => t.automatic && t.scope === 'Turn' && t.count !== t.resetTo):[]
     if(grant)automatic.push(doc.name+' · Autonomous '+(target.ap-(previous??0))+' · '+target.ap+' AP')
@@ -37,10 +37,14 @@ export async function refreshTurn(c,turn) {
       for (const t of reset) automatic.push(t.skillName + ' · ' + t.resetTo + ' Free refreshed')
     }
     if (reset.length || grant || target.ap!==previous)
-      ops.push(documentUpdate(doc, { 'system.portable': JSON.stringify(raw),...grant }))
+      ops.push(documentUpdate(doc, {
+        'system.portable': JSON.stringify(raw),...grant,
+        // Store only this document's latest receipt, alongside its grant.
+        // The public Combat clock must not reveal Skill names or balances.
+        'flags.mutts.turnRefresh':{key,lines:automatic.slice(first)},
+      }))
   }
-  if (ops.length) await globalThis.foundry.documents.modifyBatch(ops)
-  return automatic
+  return {automatic,ops}
 }
 
 export function dueNow(delay, combat, c, when) {

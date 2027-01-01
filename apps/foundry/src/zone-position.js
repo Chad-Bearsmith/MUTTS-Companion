@@ -114,18 +114,24 @@ export function noPosition(t,to){
 
 // Reuse the static blockers and relevant Regions while trying another destination.
 // The caller must discard this iterator if earlier reservations change.
-export function* positions(t,to,reserved,origin,keep){
+export function* positions(t,to,reserved,origin,keep,conflicts){
   const {w,h}=size(t),scene=t.parent,r=scene.dimensions.sceneRect
   const regions=to==null?null:Array.from(scene.regions??[]).filter(region=>regionZone(region)===to)
   const blocked=Array.from(scene.tokens)
     .filter(o=>o!==t && !o.flags?.mutts?.removed && !reserved.has(o.id))
     .map(o=>({...size(o),x:o.x,y:o.y}))
-    .concat([...reserved.values()].filter(Boolean))
+  const placed=[...reserved].filter(([,rect])=>rect)
   const chosen=[]
   function open(x,y){
     if(chosen.some(p=>p.x===x && p.y===y))return false
-    if(blocked.some(b=>b.x<x+w && x<b.x+b.w && b.y<y+h && y<b.y+b.h))return false
-    return !regions || regions.some(region=>region.testPoint({x:x+w/2,y:y+h/2,elevation:t.elevation}))
+    const overlaps=b=>b.x<x+w && x<b.x+b.w && b.y<y+h && y<b.y+b.h
+    if(blocked.some(overlaps))return false
+    if(regions && !regions.some(region=>region.testPoint({x:x+w/2,y:y+h/2,elevation:t.elevation})))return false
+    // Only earlier reservations that actually cover a legal candidate
+    // can unblock it. Fixed tokens never move in this batch.
+    const blocker=placed.find(([,rect])=>overlaps(rect))
+    if(blocker)conflicts?.add(blocker[0])
+    return !blocker
   }
   if(keep && open(t.x,t.y)){
     const current={x:t.x,y:t.y}

@@ -40,22 +40,29 @@ export async function deploymentTokens(member,zone,children) {
   // next footprint. Try alternatives only on failure, before any writes.
   let retries=32, failure
   function arrange(index){
-    if(index===active.length)return true
+    if(index===active.length)return null
     const {token,zone:target,key,create}=active[index]
     const origin=create ? reserved.get(main.id)??main : token
     const destination=hasZones?target:null
+    // Keep the nearest-position iterator alive while later rows try
+    // alternatives. An empty conflict set means even an empty batch fails.
+    const conflicts=new Set()
     let tried=0
-    for(const coords of positions(token,destination,reserved,origin,!create)){
+    for(const coords of positions(token,destination,reserved,origin,!create,conflicts)){
       if(tried++>0)retries--
       reserved.set(key,{...coords,...size(token)})
-      if(arrange(index+1))return true
+      const blocked=arrange(index+1)
+      if(!blocked)return null
       reserved.set(key,null)
+      // Skip unrelated placements even if they came from the same Zone.
+      if(!blocked.delete(key))return blocked
+      for(const id of blocked)conflicts.add(id)
       if(!retries || tried===8)break
     }
     failure??=noPosition(token,destination)
-    return false
+    return conflicts
   }
-  if(!arrange(0))throw failure
+  if(arrange(0))throw failure
   const updates=[],data=[]
   for(const {token,key,zone:target,create} of rows){
     const place=reserved.get(key)

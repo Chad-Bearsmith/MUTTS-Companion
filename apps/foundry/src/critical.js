@@ -1,5 +1,5 @@
 import { deleteField } from './field-deletion.js'
-import {settleDebit,effortPayer,effortPools} from './skill-debit.js'
+import {settleDebit,effortPayer,effortPools,paymentEncounter} from './skill-debit.js'
 // Basics & Dice Rules → Criticals. Specific roll tables provide their own consequences.
 import {gmChoosesCritical,rollExpired,rollEncounter} from './roll-status.js'
 import {affectedCharacters} from './group-check.js'
@@ -12,11 +12,11 @@ const success={double:'Double the Outcome',free:'No Effort',flair:'Flair · Adva
 const failure={double:'Double the Failure',effort:'Overextended Effort · Lose 1 AP',misery:'Fail Miserably · Disadvantage on Next Roll',complication:'Narrative Complication'}
 // Criticals · keep old receipts readable. New choices must have a real AP
 // consequence, including when a chat card is reopened or a GM answers later.
-export function criticalOptions(doc,roll,group){
+export function criticalOptions(doc,roll,group,pools){
   const options={...(roll.degrees<0?failure:success)}
   const combat=!group && !roll.deploymentCombat && (rollEncounter(roll) || roll.payment)
   if(!combat || roll.payment?.innate || !roll.payment)delete options.free
-  if(options.effort && (!combat || !effortPools(doc).length))delete options.effort
+  if(options.effort && (!combat || !(pools??effortPools(doc,roll)).length))delete options.effort
   return options
 }
 
@@ -71,12 +71,32 @@ export function criticalControl(message,roll,delegate){
     return message.isAuthor || (message.blind && gm)
   }
   if(!allowed()){section.append(el('p',pending?'Awaiting GM Selection':gmChoosesCritical(roll)?'Awaiting GM Choice':'Awaiting Roller’s Choice'));return section}
-  const select=!pending && choose(section,'Outcome',[['','Choose an Outcome'],...Object.entries(criticalOptions(doc,roll,group))])
-  const pools=select && !group && roll.degrees<0 && !roll.deploymentCombat ? effortPools(doc) : []
-  const pool=pools.length>1 && choose(section,'Lose 1 AP from',[['','Choose a pool'],...pools.map(p=>[p.uuid,p.name+' · '+currentScope(p).state.ap+' AP'])])
-  if(pool){
-    select.onchange=()=>{pool.parentElement.hidden=select.value!=='effort'}
-    select.onchange()
+  const select=!pending && choose(section,'Outcome',[])
+  let pools=[],pool
+  function refresh(){
+    const previous=select.value, payer=pool?.value
+    pools=!group && roll.degrees<0 && !roll.deploymentCombat ? effortPools(doc,roll) : []
+    const choices=criticalOptions(doc,roll,group,pools)
+    select.replaceChildren(new Option('Choose an Outcome',''),...Object.entries(choices).map(([key,label])=>new Option(label,key)))
+    if(Object.hasOwn(choices,previous))select.value=previous
+    pool?.parentElement.remove()
+    pool=undefined
+    if(pools.length>1){
+      const combat=paymentEncounter(doc,roll)
+      pool=choose(section,'Lose 1 AP from',[['','Choose a pool'],...pools.map(p=>[p.uuid,p.name+' · '+currentScope(p,undefined,combat).state.ap+' AP'])])
+      select.parentElement.after(pool.parentElement)
+      if(pools.some(p=>p.uuid===payer))pool.value=payer
+      pool.parentElement.hidden=select.value!=='effort'
+    }
+    if(previous==='effort' && payer && !pools.some(p=>p.uuid===payer))select.value=''
+  }
+  if(select){
+    select.onchange=()=>{if(pool)pool.parentElement.hidden=select.value!=='effort'}
+    refresh()
+    if(!group && roll.degrees<0 && !roll.deploymentCombat){
+      section.dataset.paymentReview=''
+      section.addEventListener('mutts-turn-refresh',refresh)
+    }
   }
   const boxes=[]
   if(group?.initiator && gm){
@@ -152,7 +172,7 @@ export async function commitCritical(message,roll,choice,allowed,selected,select
       if(choice==='misery'||choice==='flair')
         update(target,{['flags.mutts.nextRollModes.'+message.id]:choice==='flair'?'advantage':'disadvantage'})
       if(choice!=='effort'||debit)continue
-      const payer=effortPayer(target,selectedPool)
+      const payer=effortPayer(target,selectedPool,roll)
       if(payer){
         const stored=JSON.parse(payer.system.portable),state=storedState(payer,stored)
         if(!(state.ap>0))throw new Error('No Action Points available to lose.')

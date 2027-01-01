@@ -105,11 +105,21 @@ export function delayLabel(delay){
   return Number.isSafeInteger(delay.due) || /^Beginning of your turn after \d+ turn/i.test(delay.when) ? delay.when : 'Delayed'
 }
 
+// Only a confirmed clock unlocks release. While the GM writes this turn,
+// show the same effective count used when a new delay was declared.
+function delayCountdown(combat,delay,suffix){
+  const caster=combat.combatant
+  const count=caster?.id===delay.caster && caster && caster.actor
+    ? dueOnTurn(combat,caster,0)
+    : combat.getFlag('mutts','effectClock')?.[delay.caster]?.count??0
+  const remaining=delay.due-count
+  return remaining<=0?'Starting Turn…':remaining+' Turn'+(remaining===1?'':'s')+' '+suffix
+}
+
 export function delayStatus(combat,delay){
   if(!Number.isSafeInteger(delay.due))return delayLabel(delay)==='Delayed'?'Ready':'Delayed'
   if(!waitingForTurn(combat,delay))return 'Ready'
-  const remaining=delay.due-(combat.getFlag('mutts','effectClock')?.[delay.caster]?.count??0)
-  return remaining+' Turn'+(remaining===1?'':'s')+' Left'
+  return delayCountdown(combat,delay,'Left')
 }
 
 // An undeclared encounter becomes known only on release. Never move
@@ -135,9 +145,7 @@ export function delayControl(message,roll){
   if(former && !held && !roll.delay.dueNow && Number.isSafeInteger(roll.delay.due))
     section.append(el('small','Caster removed from combat. Confirm the declared timing at the table.'))
   if(held){
-    const count=combat.getFlag('mutts','effectClock')?.[roll.delay.caster]?.count??0
-    const remaining=roll.delay.due-count
-    section.append(el('small',(former?'Waiting for the caster’s former initiative position':'Waiting for the caster’s turn')+' · '+remaining+' Turn'+(remaining===1?'':'s')+' Remaining'))
+    section.append(el('small',(former?'Waiting for the caster’s former initiative position':'Waiting for the caster’s turn')+' · '+delayCountdown(combat,roll.delay,'Remaining')))
     return section
   }
   if(!combat && /^Beginning of your turn after/.test(roll.delay.when)){

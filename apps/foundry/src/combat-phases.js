@@ -112,10 +112,10 @@ export function navigateSurprise(combat,data,options){
 
 // Combat Rules · Action Points. The Manual Reaction setting still uses
 // tracker membership. A map token by itself never enables an AP pool.
-export function canHoldAP(doc){
-  const c=combatFor(doc)
-  if(!c || deploying(doc))return false
+export function canHoldAP(doc,c=combatFor(doc)){
+  if(!c?.started || c.active===false || c.round===1)return false
   const m=memberFor(doc,doc?.token,c)
+  if(!m || needsDeployment(m,c))return false
   if(m?.isDefeated && !doc.actor)return false
   if(doc.actor && doc.system?.portable){
     const id=itemHeader(doc).id
