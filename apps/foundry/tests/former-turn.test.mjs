@@ -103,4 +103,33 @@ test('Earlier applications and immediate follow-ups finish before a single incom
   assert.equal(flags.effectClock.patient.count,3)
   assert.equal(messages.size,3)
   assert.deepEqual(Object.values(state.cardPrompts).at(-1).tasks.map(r=>r.kind),['regenerate'])
+  // Late placement and reconnect can arrive together while the GM is elsewhere.
+  const {resumePlacement}=await import('../src/turns.js')
+  combat.round=6
+  combat.combatant=incoming
+  state.placements={c:{zone:2,children:{}}}
+  await Promise.all([resumePlacement(combat),resumePlacement(combat)])
+  assert.deepEqual(flags.effectClock.patient,{round:6,count:4})
+  assert.equal(messages.size,4)
+})
+
+test('Delayed N · a cast during the pending GM clock update waits for the next actual turn',async()=>{
+  const {dueOnTurn}=await import('../src/combat-phases.js')
+  const member={actor:{},id:'a'}
+  const flags={effectClock:{a:{round:3,count:2}}}
+  const combat={combatant:member,started:true,round:4,getFlag:(_,key)=>flags[key]}
+  const delay={trackSlot:true,caster:'a',due:dueOnTurn(combat,member,1)}
+  assert.equal(delay.due,4)
+  flags.effectClock.a={round:4,count:3}
+  assert.equal(waitingForTurn(combat,delay),true)
+  assert.equal(dueOnTurn(combat,member,1),4)
+  flags.effectClock.a={round:5,count:4}
+  assert.equal(waitingForTurn(combat,delay),false)
+  combat.round=6
+  flags.roundPhases={6:{mode:'surprise',granted:[]}}
+  assert.equal(dueOnTurn(combat,member,1),5)
+  flags.roundPhases[6].granted.push('a')
+  assert.equal(dueOnTurn(combat,member,1),6)
+  combat.combatant={id:'b'}
+  assert.equal(dueOnTurn(combat,member,1),5)
 })

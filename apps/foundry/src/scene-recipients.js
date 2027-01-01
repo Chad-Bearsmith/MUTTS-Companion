@@ -1,3 +1,4 @@
+import {itemHeader} from './play-read.js'
 import {acceptsRecipient} from './combat-recipients.js'
 import {currentEncounter} from './encounter.js'
 import {removed,tokenFor,tokenSide,zoneOf} from './zone-position.js'
@@ -21,7 +22,7 @@ export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user
     // Use only the public token identity for non-owned recipients, including linked copies.
     if(!gm && token.uuid && (doc || token.actorId) && !doc?.isOwner)doc={uuid:token.uuid,isOwner:false}
     if(!doc)continue
-    if(link && (gm || doc.isOwner || doc.visible) && (doc.documentName!=='Item' || doc.type!=='skill' || JSON.parse(doc.system.portable).entry.function!=='Independent'))continue
+    if(link && (gm || doc.isOwner || doc.visible) && (doc.documentName!=='Item' || doc.type!=='skill' || itemHeader(doc).fn!=='Independent'))continue
     const key=link || (token.actorLink && token.actorId ? 'Actor.'+token.actorId : doc.uuid)
     if(recipients.has(key)){
       if(token.uuid)(recipients.get(key).aliasTokens??=[]).push(token.uuid)
@@ -114,7 +115,7 @@ export function rollRecipients(roll, board=globalThis.canvas, gm=globalThis.game
   const doc=resolve(uuid)
   if(!doc?.isOwner || !acceptsRecipient(roll,doc))return []
   if(doc.documentName!=='Actor' && !(doc.documentName==='Item' && doc.type==='skill' &&
-    JSON.parse(doc.system.portable).entry.function==='Independent'))return []
+    itemHeader(doc).fn==='Independent'))return []
   return [{doc,label:doc.name}]
 }
 

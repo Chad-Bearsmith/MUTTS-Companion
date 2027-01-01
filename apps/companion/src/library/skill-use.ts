@@ -176,12 +176,12 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
     const r=evaluateRoll(roll.entry,roll.base,state,skill,roll.ignored,plan)
     const {raw,die,degrees,choice}=r
     if((r.crit&&!choice)||(payment==='critical')!==(choice==='No Effort'&&payment!=='deployment'))throw new Error('Review the Critical outcome and payment.')
-    const extra=choice==='Overextended Effort'
-    if(extra){
-      const balance=entityPlay(spent,plan.poolId).ap??0
+    if(r.lossPool){
+      const source=r.lossPool==='own'?owner?.id:undefined
+      const balance=entityPlay(spent,source).ap??0
       if(outsideCombat || balance<1)throw new Error('Review the Critical outcome and payment.')
-      spent=editEntity(spent,plan.poolId,s=>({...s,ap:balance-1}))
-      use.paymentReceipt+=' · Overextended Effort −1 AP'
+      spent=editEntity(spent,source,s=>({...s,ap:balance-1}))
+      use.paymentReceipt+=' · Overextended Effort −1 AP'+(owner ? ' · '+(source?owner.name:'Owner') : '')
     }
     const nextMode=choice==='Flair'?'Advantage':choice==='Fail Miserably'?'Disadvantage':undefined
     // No pending use, trigger or delayed outcome Flaw for an immediate table task.

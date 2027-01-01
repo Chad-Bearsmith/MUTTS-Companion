@@ -21,12 +21,40 @@ function sources(room: string): Record<string, string> {
   return JSON.parse(localStorage.getItem(links + room) ?? '{}')
 }
 
+// Keep the departure marker across reloads and tabs. Only the collection
+// that saw this particular departure may clear it.
+const saving = 'mutts.combat.saving.'
+function markReturns(room: string, ids: string[]) {
+  for (const id of ids) localStorage.setItem(saving + id, JSON.stringify({room, token:crypto.randomUUID()}))
+  window.dispatchEvent(new Event(saving))
+}
+export function returningRoom(id: string): string | undefined {
+  const value=localStorage.getItem(saving+id)
+  return value ? JSON.parse(value).room : undefined
+}
+function watchReturns(notify:()=>void) {
+  window.addEventListener(saving,notify)
+  window.addEventListener('storage',notify)
+  return ()=>{window.removeEventListener(saving,notify); window.removeEventListener('storage',notify)}
+}
+export function useReturningSheet(id: string) {
+  const snapshot=useSyncExternalStore(watchReturns,()=>localStorage.getItem(saving+id))
+  if (!snapshot) return
+  const {room, failed}=JSON.parse(snapshot)
+  return {failed, retry:()=>void collect(room)}
+}
+
 export function trackSeat(room: string, owned: Record<string, string>) {
   const old = sources(room)
   localStorage.setItem(links + room, JSON.stringify(owned))
-  if (Object.keys(old).some((id) => !owned[id])) void collect(room)
+  const removed=Object.keys(old).filter(id=>!owned[id]).map(id=>old[id])
+  if (removed.length) {
+    markReturns(room,removed)
+    void collect(room)
+  }
 }
 export function endSeat(room: string) {
+  markReturns(room,Object.values(sources(room)))
   localStorage.removeItem(links + room)
   forgetRoom(room)
   void collect(room)
@@ -35,11 +63,28 @@ export function endSeat(room: string) {
 // Acknowledge only after IndexedDB commits. Duplicate deliveries from another
 // tab or a lost acknowledgement are safe thanks to unique delivery IDs for each departure.
 async function collect(room: string) {
-  localStorage.setItem(pickup + room, 'pending')
+  const pending=new Map<string,string>()
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith(saving)) continue
+    const marker=JSON.parse(localStorage.getItem(key) ?? 'null')
+    if (marker?.room===room) pending.set(key,marker.token)
+  }
+  const receipt=crypto.randomUUID()
+  localStorage.setItem(pickup + room, receipt)
+  function finish(failed: boolean) {
+    for (const [key,token] of pending) {
+      // A retry in another tab may have marked this same departure failed.
+      const marker=JSON.parse(localStorage.getItem(key) ?? 'null')
+      if (marker?.token!==token) continue
+      if (failed) localStorage.setItem(key,JSON.stringify({...marker, failed:true}))
+      else localStorage.removeItem(key)
+    }
+    window.dispatchEvent(new Event(saving))
+  }
   try {
     const response = await fetchReturns(room)
     const rows = Array.isArray(response)?response:response.records
-    if (!Array.isArray(rows)) return
+    if (!Array.isArray(rows)) throw new Error('Invalid return.')
     if (rows.length) {
       const records = await receiveCombat(rows)
       if (records.length) {
@@ -56,10 +101,13 @@ async function collect(room: string) {
     }
     // Former Players no longer have a room subscription. Keep the private
     // return channel until their cleanup arrives, even across a reload.
+    finish(false)
+    if(localStorage.getItem(pickup+room)!==receipt)return
     if(!Array.isArray(response) && response.waiting)localStorage.setItem(pickup+room,'departed')
     else localStorage.removeItem(pickup + room)
   } catch {
-    playNotice('Combat progress is waiting to sync. Reconnect and reopen Companion to retry.')
+    finish(true)
+    playNotice('Combat progress is waiting to sync. Reconnect or retry from the Character picker.')
   }
 }
 

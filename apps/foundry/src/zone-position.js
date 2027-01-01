@@ -96,39 +96,71 @@ export function zoneOf(t,combat=currentEncounter()) {
 export function fixed(doc) {
   return doc?.documentName === 'Item' && independentRules(independentEntry(doc)).fixed
 }
-// Test actual token footprints against other tokens. Prefer grid positions,
-// falling back to a finer scan for narrow Regions and gridless scenes.
-export function nearest(t, to, reserved = new Map(), origin = t, keep = false) {
-  const { w, h } = size(t),
-    scene = t.parent,
-    { sceneRect: r } = scene.dimensions
-  const blocked = Array.from(scene.tokens)
-    .filter((o) => o !== t && !o.flags?.mutts?.removed && !reserved.has(o.id))
-    .map((o) => ({ ...size(o), x: o.x, y: o.y }))
-    .concat([...reserved.values()].filter(Boolean))
-  const open = (x,y) => (to == null || at(t, {x,y}).includes(to)) &&
-    !blocked.some(b => b.x < x+w && x < b.x+b.w && b.y < y+h && y < b.y+b.h)
-  if (keep && open(t.x,t.y)) return {x:t.x,y:t.y}
-  let best,
-    min = Infinity
-  for (const step of [scene.grid.size, Math.max(8, scene.grid.size / 4)]) {
-    for (let y = r.y; y <= r.bottom - h; y += step)
-      for (let x = r.x; x <= r.right - w; x += step) {
-        const distance = (origin.x - x) ** 2 + (origin.y - y) ** 2
-        if (
-          distance >= min ||
-          !open(x,y)
-        )
-          continue
-        min = distance
-        best = { x, y }
-      }
-    if (best) break
+// Visit each axis in order of distance from the desired point, preferring
+// the lower coordinate on a tie. Stop once no closer square can exist.
+function* axis(first,last,step,origin) {
+  const end=Math.floor((last-first)/step)
+  let left=Math.min(end,Math.max(-1,Math.floor((origin-first)/step))),right=left+1
+  while(left>=0 || right<=end){
+    if(right>end || (left>=0 && origin-(first+left*step)<=first+right*step-origin))
+      yield first+step*left--
+    else yield first+step*right++
   }
-  if (!best)
-    throw new Error(
-      'No open position for ' + t.name + (to == null ? '' : ' in Zone ' + to) + '. Clear space or place the token manually.',
-    )
+}
+
+export function noPosition(t,to){
+  return new Error('No open position for '+t.name+(to==null?'':' in Zone '+to)+'. Clear space or place the token manually.')
+}
+
+// Reuse the static blockers and relevant Regions while trying another destination.
+// The caller must discard this iterator if earlier reservations change.
+export function* positions(t,to,reserved,origin,keep){
+  const {w,h}=size(t),scene=t.parent,r=scene.dimensions.sceneRect
+  const regions=to==null?null:Array.from(scene.regions??[]).filter(region=>regionZone(region)===to)
+  const blocked=Array.from(scene.tokens)
+    .filter(o=>o!==t && !o.flags?.mutts?.removed && !reserved.has(o.id))
+    .map(o=>({...size(o),x:o.x,y:o.y}))
+    .concat([...reserved.values()].filter(Boolean))
+  const chosen=[]
+  function open(x,y){
+    if(chosen.some(p=>p.x===x && p.y===y))return false
+    if(blocked.some(b=>b.x<x+w && x<b.x+b.w && b.y<y+h && y<b.y+b.h))return false
+    return !regions || regions.some(region=>region.testPoint({x:x+w/2,y:y+h/2,elevation:t.elevation}))
+  }
+  if(keep && open(t.x,t.y)){
+    const current={x:t.x,y:t.y}
+    chosen.push(current)
+    yield current
+  }
+  // Prefer grid positions. Finer sampling accommodates narrow or gridless Regions.
+  for(const step of [scene.grid.size, Math.max(8,scene.grid.size/4)]){
+    if(!(step>0))continue
+    for(;;){
+      let min=Infinity,best
+      for(const y of axis(r.y,r.bottom-h,step,origin.y)){
+        const dy=(origin.y-y)**2
+        if(dy>min)break
+        for(const x of axis(r.x,r.right-w,step,origin.x)){
+          const distance=dy+(origin.x-x)**2
+          if(distance>min)break
+          if(distance===min && (y>best.y || (y===best.y && x>=best.x)))continue
+          if(!open(x,y))continue
+          min=distance
+          best={x,y}
+          break
+        }
+      }
+      if(!best)break
+      chosen.push(best)
+      yield best
+    }
+    if(chosen.length)return
+  }
+}
+
+export function nearest(t,to,reserved=new Map(),origin=t,keep=false){
+  const best=positions(t,to,reserved,origin,keep).next().value
+  if(!best)throw noPosition(t,to)
   return best
 }
 // Removal hides the token without forgetting a GM's existing visibility choice.

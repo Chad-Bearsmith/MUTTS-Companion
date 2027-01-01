@@ -1,5 +1,11 @@
 # MUTTS for Foundry VTT
 
+## Turn timing and placement in 0.15.286
+
+A late deployment resumes the correct encounter while the GM is viewing another Scene. A new [Delayed N] counts from the caster's actual turn even while the GM is recording its start. An Independent can lose AP to Overextended Effort from either eligible pool. Choose the pool when both have AP after payment.
+
+Summon shows progress during confirmation. On a crowded map, deployment tries alternative positions for the deploying tokens before asking you to clear space. Unrelated tokens stay in place.
+
 ## Deployment and Critical choices in 0.15.285
 
 Confirm Deployment to place the owner's Independents. Foundry reuses linked tokens and creates missing ones with the Independent's portrait. Keep the combat Scene open when confirming your deployment. An active GM can handle the request while viewing another map. A removed or relocating token frees its old space for the rest of the deployment. Other hidden tokens still occupy space. A Detached Independent follows your Zone choice until you pick a separate Zone. Summons marked as removed stay off the map.

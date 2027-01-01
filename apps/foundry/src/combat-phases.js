@@ -1,3 +1,4 @@
+import {itemHeader} from './play-read.js'
 import {combatFor,memberFor,needsDeployment} from './encounter.js'
 import {button, choose, el, field, promptActions, sheetDialog, showDialog} from './controls.js'
 
@@ -16,6 +17,21 @@ export function roundSchedule(granted) {
 export function phaseAt(combat,round) {
   const saved=combat.getFlag('mutts','roundPhases')??{}
   return saved[round]??{mode:round<=1?'deployment':'normal'}
+}
+
+export function participates(combat,c,round){
+  if(!c?.actor || c.token?.getFlag('mutts','independentItem') || alreadyActed(combat,c,round))return false
+  const phase=phaseAt(combat,round)
+  return phase.mode==='normal'||(phase.mode==='surprise' && phase.granted?.includes(c.id))
+}
+
+// The Player may see the new turn before the active GM commits its clock.
+// Count this start exactly once, including a granted Surprise turn.
+export function dueOnTurn(combat,caster,turns) {
+  const clock=combat.getFlag('mutts','effectClock')?.[caster.id]
+  const starting=combat.combatant===caster && participates(combat,caster,combat.round) &&
+    (clock?.round??0)<combat.round
+  return (clock?.count??0)+turns+Number(starting)
 }
 
 const starting=new WeakMap()
@@ -102,7 +118,7 @@ export function canHoldAP(doc){
   const m=memberFor(doc,doc?.token,c)
   if(m?.isDefeated && !doc.actor)return false
   if(doc.actor && doc.system?.portable){
-    const id=JSON.parse(doc.system.portable).entry?.id
+    const id=itemHeader(doc).id
     if(doc.actor.getFlag('mutts','placements')?.[c.id]?.children?.[id]===null)return false
   }
   return true

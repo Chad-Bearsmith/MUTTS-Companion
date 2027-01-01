@@ -13,3 +13,16 @@ export function readOnce(doc, build) {
   if (!reading.has(doc)) reading.set(doc, build())
   return reading.get(doc)
 }
+
+// Read-only membership checks need just two fields. Foundry replaces the
+// portable string on edit, import and remote update. Never cache mutable state.
+const headers=new WeakMap()
+export function itemHeader(item){
+  const source=item.system.portable
+  const prior=headers.get(item)
+  if(prior && prior.source===source)return prior
+  const {entry}=JSON.parse(source)
+  const header=Object.freeze({source,id:entry?.id,fn:entry?.function})
+  headers.set(item,header)
+  return header
+}

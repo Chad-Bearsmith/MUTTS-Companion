@@ -52,7 +52,7 @@ export async function preparePayment(roll,combats){
   roll.payment=payment
 }
 
-function pools(user){
+export function paymentPools(user){
   if(user.documentName!=='Item')return [user]
   const pools=independentPools(reference,readItem(user).entry)
   return [...(pools.own?[user]:[]),...(pools.parent?[user.actor]:[])]
@@ -68,7 +68,7 @@ export function paymentChoices(user,roll){
   const p=roll.payment,root=user.actor??user
   const options=[]
   if(Number.isSafeInteger(p.amount) && p.amount>0){
-    const permitted=pools(user)
+    const permitted=paymentPools(user)
     for(const doc of permitted){
       const ap=currentScope(doc).state.ap
       options.push({id:'ap/'+doc.uuid,label:doc.name+' · '+(ap??0)+' AP',receipt:'Spent '+p.amount+' AP · '+doc.name,

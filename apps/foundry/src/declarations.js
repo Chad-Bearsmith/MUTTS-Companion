@@ -1,3 +1,4 @@
+import {dueOnTurn} from './combat-phases.js'
 import {participate} from './group-roll.js'
 import {combatFor,currentEncounter} from './encounter.js'
 import {trackedSelections} from './combat-recipients.js'
@@ -73,14 +74,13 @@ export function rollTiming(parent,entry,roller){
     const mandatory=delayed && hasRule(effective,'restriction.delayed-n')
     if(isDelayed(effective)){
       const caster=c?.combatants.find(member=>member.actor?.uuid===(roller.actor??roller).uuid && !member.token?.getFlag('mutts','independentItem'))
-      const clock=caster && c.getFlag('mutts','effectClock')?.[caster.id]
       // New cards use the same private selection IDs as immediate rolls.
       // Retain range and side for GM release if an unlinked token is deleted.
       // Never copy the actor sheet or a hidden token's position onto a chat card.
       const token=targets?.value==='later' && tokenFor(roller)
       data.delay={...(token && !token.hidden && {origin:{zone:zoneOf(token),side:tokenSide(token)}}),
         when:mandatory?'Beginning of your turn after '+n+' turn(s)':'Indefinitely',targets:targets?.value??'now',
-        ...(caster && {combat:c.id,round:c.round,caster:caster.id,...(mandatory && {trackSlot:true,due:(clock?.count??0)+n})})}
+        ...(caster && {combat:c.id,round:c.round,caster:caster.id,...(mandatory && {trackSlot:true,due:dueOnTurn(c,caster,n)})})}
     }
     return data
   }

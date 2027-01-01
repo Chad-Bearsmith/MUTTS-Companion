@@ -112,12 +112,17 @@ export function skillCostPlan(skill: Skill, play: PlayState, owner: IndependentS
   const restriction = skillRestriction(skill, state, coreReference, threshold)
   const available = !restriction && valid && Number.isSafeInteger(state.damage + damage) && canAct && (((activation || outsideCombat) && !points) || (parentAvailable && (!!funded || freeFunding))) &&
     (payment === 'ap' || payment === 'critical' || (payment === 'free' && free) || (payment === 'deployment' && deployment && !deploymentSpent))
-  // Criticals · only offer an AP consequence the selected pool can actually pay.
+  // Using an Independent Skill · the extra Critical loss can use either
+  // permitted balance after the full payment, including an AP split.
   // No Effort can also preserve an available Free use at zero AP.
   const combatPayment = !outsideCombat && payment !== 'deployment'
   const canWaive = combatPayment && !innate && !activation
-  const canLose = combatPayment && (payer.ap ?? 0) > points - (ownShare ?? 0)
-  return { canWaive, canLose, restriction, ...(stuntSpend && {stuntSpend}), automatic, boons: [...boons.values()], poolId, split, ownShare, ap: payer.ap ?? 0, points: payment === 'critical' ? 0 : points, damage, counters, manual, free, deployment, deploymentSpent, available }
+  const ownCost = ownShare ?? (pool === 'own' ? points : 0)
+  const lossPools = combatPayment ? pools.filter(id => {
+    const source = id === 'own' ? state : play.root
+    return !source.defeated && (source.ap ?? 0) > (id === 'own' ? ownCost : points - ownCost)
+  }) : []
+  return { canWaive, canLose:lossPools.length>0, lossPools, restriction, ...(stuntSpend && {stuntSpend}), automatic, boons: [...boons.values()], poolId, split, ownShare, ap: payer.ap ?? 0, points: payment === 'critical' ? 0 : points, damage, counters, manual, free, deployment, deploymentSpent, available }
 }
 
 // The tag price applies per source, which can also change the stacking bonus.

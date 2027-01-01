@@ -1,3 +1,4 @@
+import {itemHeader} from './play-read.js'
 import {combatFor} from './encounter.js'
 import { disablePools } from '@mutts/core/library/skill-payment'
 import { fulfillment, reductions } from './compel.js'
@@ -28,7 +29,7 @@ import {finalDegrees} from './final-degrees.ts'
 import { button, choose, el, field, normalizeNumbers } from './controls.js'
 
 export function entities(actor){
-  return [actor,...actor.items.filter(i=>i.type==='skill' && i.system.portable && JSON.parse(i.system.portable).entry?.function==='Independent')]
+  return [actor,...actor.items.filter(i=>i.type==='skill' && i.system.portable && itemHeader(i).fn==='Independent')]
 }
 export function locked(doc,scope){
   const revision=(doc.actor??doc).getFlag('mutts','cleanupRevision')??'initial'

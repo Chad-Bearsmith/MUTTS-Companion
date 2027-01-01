@@ -1,7 +1,6 @@
 import { deleteField } from './field-deletion.js'
-import {settleDebit} from './skill-debit.js'
+import {settleDebit,effortPayer,effortPools} from './skill-debit.js'
 // Basics & Dice Rules → Criticals. Specific roll tables provide their own consequences.
-import {canHoldAP} from './combat-phases.js'
 import {gmChoosesCritical,rollExpired,rollEncounter} from './roll-status.js'
 import {affectedCharacters} from './group-check.js'
 import {commitReceipt} from './card-receipt.js'
@@ -17,10 +16,7 @@ export function criticalOptions(doc,roll,group){
   const options={...(roll.degrees<0?failure:success)}
   const combat=!group && !roll.deploymentCombat && (rollEncounter(roll) || roll.payment)
   if(!combat || roll.payment?.innate || !roll.payment)delete options.free
-  if(options.effort){
-    const payer=combat && doc && (currentScope(doc).state.ap==null ? doc.actor : doc)
-    if(!payer || !canHoldAP(payer) || !(currentScope(payer).state.ap>0))delete options.effort
-  }
+  if(options.effort && (!combat || !effortPools(doc).length))delete options.effort
   return options
 }
 
@@ -76,6 +72,12 @@ export function criticalControl(message,roll,delegate){
   }
   if(!allowed()){section.append(el('p',pending?'Awaiting GM Selection':gmChoosesCritical(roll)?'Awaiting GM Choice':'Awaiting Roller’s Choice'));return section}
   const select=!pending && choose(section,'Outcome',[['','Choose an Outcome'],...Object.entries(criticalOptions(doc,roll,group))])
+  const pools=select && !group && roll.degrees<0 && !roll.deploymentCombat ? effortPools(doc) : []
+  const pool=pools.length>1 && choose(section,'Lose 1 AP from',[['','Choose a pool'],...pools.map(p=>[p.uuid,p.name+' · '+currentScope(p).state.ap+' AP'])])
+  if(pool){
+    select.onchange=()=>{pool.parentElement.hidden=select.value!=='effort'}
+    select.onchange()
+  }
   const boxes=[]
   if(group?.initiator && gm){
     section.append(el('strong','Affected Characters'))
@@ -93,7 +95,7 @@ export function criticalControl(message,roll,delegate){
   section.append(button('Confirm Critical Choice',async()=>{
     const choice=pending || select.value
     if(delegate)return delegate(choice)
-    await commitCritical(message,roll,choice,allowed,boxes.filter(b=>b.checked).map(b=>b.value))
+    await commitCritical(message,roll,choice,allowed,boxes.filter(b=>b.checked).map(b=>b.value),pool?pool.value:pools[0]?.uuid)
   }))
   return section
 }
@@ -111,7 +113,7 @@ export function consumeRollModes(message){
 
 // Group cards are GM-authored. The active GM validates a roller's request
 // before calling the same guarded receipt transaction as an ordinary Critical.
-export async function commitCritical(message,roll,choice,allowed,selected){
+export async function commitCritical(message,roll,choice,allowed,selected,selectedPool){
   const doc=globalThis.fromUuidSync(roll.roller)
   const options=roll.degrees<0?failure:success
   if(!Object.hasOwn(options,choice))throw new Error('Choose a Critical outcome.')
@@ -137,7 +139,7 @@ export async function commitCritical(message,roll,choice,allowed,selected){
     const targets=group?affectedCharacters(group,selected).map(row=>globalThis.game.actors.get(row.actor)):[doc]
     if(targets.some(target=>!target?.isOwner))throw new Error('An affected Character is unavailable.')
     const result={'flags.mutts.rollCard.criticalChoice':choice}
-    const debit=roll.funding?settleDebit(doc,roll,message.id,choice):null
+    const debit=roll.funding?settleDebit(doc,roll,message.id,choice,selectedPool):null
     if(debit)result['flags.mutts.rollCard.costReceipt']=debit.details
     if(group)result['flags.mutts.rollCard.criticalRecipients']=targets.map(target=>target.name)
     if(roll.pendingCritical)result['flags.mutts.rollCard.pendingCritical']=deleteField()
@@ -150,8 +152,7 @@ export async function commitCritical(message,roll,choice,allowed,selected){
       if(choice==='misery'||choice==='flair')
         update(target,{['flags.mutts.nextRollModes.'+message.id]:choice==='flair'?'advantage':'disadvantage'})
       if(choice!=='effort'||debit)continue
-      const payer=currentScope(target).state.ap==null?target.actor:target
-      if(payer && !payer.isOwner)throw new Error('An owner of the AP pool must resolve this choice.')
+      const payer=effortPayer(target,selectedPool)
       if(payer){
         const stored=JSON.parse(payer.system.portable),state=storedState(payer,stored)
         if(!(state.ap>0))throw new Error('No Action Points available to lose.')

@@ -4,7 +4,8 @@ import {Reactions} from './Reactions'
 import {TrackedTurn} from './TrackedTurn'
 import {joinOnce,prepareHosted} from '../storage/combat-return'
 import {TurnControls} from './TurnControls'
-import {trackSeat,endSeat} from './CombatSync'
+import {getCharacter} from '../storage/characters'
+import {trackSeat,endSeat,returningRoom} from './CombatSync'
 import {TransferInbox} from './TransferInbox'
 import {authorizeTransfer} from '../storage/transfer'
 import {ZoneList,ZoneSheet} from './EnvironmentalZones'
@@ -149,12 +150,23 @@ export function SharedTracker({id, segments, library, track,updateLibrary}: {upd
   const canEdit = view && actor && (view.gm || view.owned.includes(actor.id))
   const toggle = (name: string) => { setPanel(panel === name ? '' : name); setCopied(false) }
   async function add(source: Character, quantity: number) {
-    return joinOnce(source.id,async()=>{
-    if(!isEnemy(source.sheet?.sheetType))await prepareHosted(source)
-    const sheet = {id: source.id, name: source.name, sheet: source.sheet ?? emptySheet(), play: {...(source.play ?? emptyPlay()), notes: ''},
-      createdAt: source.createdAt, updatedAt: source.updatedAt, revision: source.revision}
-    return send({type:'add', sheet, quantity})
-    })
+    try {
+      await joinOnce(source.id,async()=>{
+        if (!isEnemy(source.sheet?.sheetType)) {
+          if(returningRoom(source.id))throw new Error('Saving combat progress. Try again when the save finishes.')
+          const current=await getCharacter(source.id)
+          if(!current || isEnemy(current.sheet?.sheetType))throw new Error('Choose a saved Character.')
+          source=current
+          await prepareHosted(source)
+        }
+        const sheet = {id: source.id, name: source.name, sheet: source.sheet ?? emptySheet(), play: {...(source.play ?? emptyPlay()), notes: ''},
+          createdAt: source.createdAt, updatedAt: source.updatedAt, revision: source.revision}
+        await send({type:'add', sheet, quantity})
+      })
+    } catch(e) {
+      setError((e as Error).message)
+      throw e
+    }
   }
   const saved=(id:string)=>library.find(c=>c.id===view?.sources?.[id])
   const canJoin = view && !view.gm && !view.actors.some(a => view.owned.includes(a.id) && !isEnemy(a.sheet?.sheetType))

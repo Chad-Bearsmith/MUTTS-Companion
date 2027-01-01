@@ -102,6 +102,11 @@ export class CombatRoom extends DurableObject {
     let changes
     const membershipChanged = command?.type === 'add' || command?.type === 'remove'
     try {
+      // A stale client may submit the pre-combat sheet before the private
+      // return has reached IndexedDB. Other sheets and seats can still join.
+      if (command.type === 'add' && previous.departed?.some(row => row.owner === key && row.source === command.sheet?.id)
+          && this.records.pendingSheet(previous.instance ?? '', key, command.sheet.id, Date.now()))
+        return reject('Save the returning Character’s combat progress before rejoining.', 409)
       applyCommand(room, key, command)
       if (command.type === 'end') {
         this.finish()

@@ -81,19 +81,23 @@ function updateButton(b,item){
 }
 
 export function bindPlacementButtons(root,doc){
-  for(const b of root.querySelectorAll('[data-place]')){
-    const item=b.dataset.place?doc.items.get(b.dataset.place):doc
-    if(!item?.actor||!item.isOwner){b.remove();continue}
-    b.dataset.placementItem=item.uuid
-    updateButton(b,item)
-  }
+  withPlayRead(()=>{
+    for(const b of root.querySelectorAll('[data-place]')){
+      const item=b.dataset.place?doc.items.get(b.dataset.place):doc
+      if(!item?.actor||!item.isOwner){b.remove();continue}
+      b.dataset.placementItem=item.uuid
+      updateButton(b,item)
+    }
+  })
 }
 export function refreshPlaceButtons(){
-  for(const b of document.querySelectorAll('[data-placement-item]')){
-    const item=globalThis.fromUuidSync(b.dataset.placementItem)
-    if(item?.actor && item.isOwner)updateButton(b,item)
-    else b.remove()
-  }
+  withPlayRead(()=>{
+    for(const b of document.querySelectorAll('[data-placement-item]')){
+      const item=globalThis.fromUuidSync(b.dataset.placementItem)
+      if(item?.actor && item.isOwner)updateButton(b,item)
+      else b.remove()
+    }
+  })
 }
 
 function verify(item,board){
@@ -241,8 +245,11 @@ async function requestPlacement(item,board,point,drop=false,expectedAction){
   pad.className='zp-grid'
   const confirm=button(action,async()=>{
     if(board.scene!==scene)throw new Error('The scene changed. Review this placement.')
-    await placeIndependent(item,board,point,zone,{expected,action,expectedOwnerZone})
-    dialog.close()
+    confirm.textContent=action==='Summon'?'Summoning…':'Placing…'
+    try{
+      await placeIndependent(item,board,point,zone,{expected,action,expectedOwnerZone})
+      dialog.close()
+    }finally{confirm.textContent=action}
   })
   const refresh=()=>{
     confirm.disabled=select && !zone

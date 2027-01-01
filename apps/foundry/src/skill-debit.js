@@ -3,12 +3,31 @@ import {canHoldAP} from './combat-phases.js'
 // Reserve payment with the die. Keep the funding component separate so a
 // Critical can waive it without rolling back Damage, Charges or Boon costs.
 import {button,choose,field,promptActions,sheetDialog,showDialog} from './controls.js'
-import {paymentChoices,defaultPayment} from './payment.js'
+import {paymentChoices,defaultPayment,paymentPools} from './payment.js'
 import {commitReceipt} from './card-receipt.js'
 import {rollBasis} from './roll-basis.js'
 import {documentUpdate,effectOperations} from './cleanup.js'
 import {checkCosts,currentScope,storedState,debitBoon,withDamage} from './play.js'
 import {portableSources} from './conditions.js'
+
+// A reserved use already includes the payment. For an older card, read
+// the tentative balances in prepareDebit after applying its original cost.
+export function effortPools(user,state=doc=>currentScope(doc).state){
+  if(!user || !canHoldAP(user))return []
+  return paymentPools(user).filter(doc=>{
+    if(!doc || !canHoldAP(doc))return false
+    const balance=state(doc)
+    return !balance.defeated && balance.ap>0
+  })
+}
+export function effortPayer(user,selected,state){
+  const eligible=effortPools(user,state)
+  const payer=selected ? eligible.find(d=>d.uuid===selected) : eligible.length===1 && eligible[0]
+  if(!eligible.length)throw new Error('No Action Points available to lose.')
+  if(!payer)throw new Error('Choose an available AP pool.')
+  if(!payer.isOwner)throw new Error('An owner of the AP pool must resolve this choice.')
+  return payer
+}
 
 export async function fundingChoice(user,roll,automatic){
   if(!roll.payment || roll.payment.innate)return {}
@@ -95,9 +114,7 @@ export function prepareDebit(user,roll){
     }
   }
   if(roll.criticalChoice==='effort'){
-    const payer=currentScope(user).state.ap==null?user.actor:user
-    if(!payer || !canHoldAP(payer) || !(state(payer).ap>0))throw new Error('No Action Points available to lose.')
-    spend(payer,1)
+    spend(effortPayer(user,roll.effortPayer,state),1)
   }
   const costsAt=receipt.length
   let effects
@@ -149,9 +166,9 @@ export async function postPaidRoll(user,roll,id,data){
 
 // Settle against the document receipt, never against mutable chat amounts.
 // A pre-reservation card from an older world still needs its original debit.
-export function settleDebit(user,roll,id,choice){
+export function settleDebit(user,roll,id,choice,selectedPool){
   const paid=user.getFlag('mutts','appliedCards')?.[id+'_payment']
-  if(!paid)return prepareDebit(user,{...roll,criticalChoice:choice})
+  if(!paid)return prepareDebit(user,{...roll,criticalChoice:choice,effortPayer:selectedPool})
   if(!Array.isArray(paid.funding))throw new Error('Review the original Skill payment.')
   const changes={},operations=[]
   const waived=choice==='free'&&!roll.deploymentCombat&&!roll.payment?.innate
@@ -162,7 +179,7 @@ export function settleDebit(user,roll,id,choice){
   }
   const pools=waived?[...paid.funding]:[]
   if(waived && paid.counter)pools.push({parent:false,amount:0})
-  if(choice==='effort')pools.push({parent:currentScope(user).state.ap==null,amount:-1})
+  if(choice==='effort')pools.push({parent:effortPayer(user,selectedPool)!==user,amount:-1})
   for(const {parent,amount} of pools){
     const doc=parent?user.actor:user
     if(!doc)continue
@@ -177,7 +194,7 @@ export function settleDebit(user,roll,id,choice){
     if(live.ap!=null && !live.defeated && amount && canHoldAP(doc)){
       target.ap=Math.max(0,live.ap+amount)
       if(!Number.isSafeInteger(target.ap))throw new Error('Action Points out of range.')
-      if(amount<0 && live.ap>0)details.push('Overextended Effort −1 AP')
+      if(amount<0 && live.ap>0)details.push('Overextended Effort −1 AP'+(user.actor?' · '+doc.name:''))
     }
     update(doc,{'system.portable':JSON.stringify(stored)})
   }

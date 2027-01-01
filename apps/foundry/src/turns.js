@@ -11,7 +11,7 @@ import {postPrompt,promptData} from './prompt-message.js'
 import {cardRow,receiptLine} from './card-row.js'
 import {pendingRoll,pendingChildren} from './reaction-events.js'
 import {formerSlot,advanceFormer,compareFormer} from './former-turn.js'
-import {alreadyActed, navigateSurprise, phaseAt, turnIdentity} from './combat-phases.js'
+import {dueOnTurn, participates, navigateSurprise, phaseAt, turnIdentity} from './combat-phases.js'
 // Combat Rules → Deployment, Surprise, Turns and Action Point Threshold.
 import { button, el, sheetDialog, showDialog } from './controls.js'
 import { cleanupDialog,documentUpdate,prepareCleanup } from './cleanup.js'
@@ -29,11 +29,6 @@ import { adjusted } from './play.js'
 import { rollProfile } from './chat-card.js'
 import { commitReceipt, stableId } from './card-receipt.js'
 
-function participates(combat,c,round){
-  if(!c?.actor || c.token?.getFlag('mutts','independentItem') || alreadyActed(combat,c,round))return false
-  const phase=phaseAt(combat,round)
-  return phase.mode==='normal'||(phase.mode==='surprise' && phase.granted?.includes(c.id))
-}
 export function assignee(actor){
   const {game}=globalThis
   const players=game.users.filter(u=>u.active&&!u.isGM&&actor.testUserPermission(u,'OWNER')).sort((a,b)=>a.id.localeCompare(b.id))
@@ -497,7 +492,21 @@ export async function resetPendingEntries() {
         member.actor.type!=='environment')roots.push(member.actor)
     }
     await resetDeploymentPools(roots,combat)
+    await resumePlacement(combat)
   }
+}
+
+// A placement can arrive while the GM views a different Scene or is reconnecting.
+// Recheck inside the same queue used by turn changes and former Initiative slots.
+export function resumePlacement(combat) {
+  const member=combat?.combatant, round=combat?.round
+  if(!member?.actor || !(round>1) || !placementOf(member))return
+  return queueClock(combat,async()=>{
+    if(!globalThis.game.user.isActiveGM || !combat.started || combat.active===false ||
+      combat.round!==round || combat.combatant!==member || !placementOf(member) ||
+      (combat.getFlag('mutts','effectClock')?.[member.id]?.round??0)>=round)return
+    await startAfterFormer(combat,member,round)
+  })
 }
 
 export function deploymentReady(combat, member) {
@@ -632,15 +641,17 @@ export function registerTurns(){
     offerLate(member)
   })
   Hooks.on('updateActor',(doc,changes)=>{
-    const combat=currentEncounter(), c=combat?.combatant
-    if(!combat || !changes.flags?.mutts?.placements?.[combat.id])return
-    globalThis.ui.combat?.render()
-    if(!game.user.isActiveGM || c?.actor!==doc || combat.round<=1 || !placementOf(c))return
-    const round=combat.round
-    void queueClock(combat,async()=>{
-      if(combat.combatant===c && combat.round===round &&
-        (combat.getFlag('mutts','effectClock')?.[c.id]?.round??0)<round)await begin(combat,c,round)
-    })
+    const placements=changes.flags?.mutts?.placements
+    if(!placements)return
+    for(const id of Object.keys(placements)){
+      const combat=game.combats?.get(id)
+      if(!combat?.started || combat.active===false)continue
+      globalThis.ui.combat?.render()
+      if(game.user.isActiveGM && combat.combatant?.actor===doc)void resumePlacement(combat)
+    }
+  })
+  Hooks.on('canvasReady',()=>{
+    if(game.user.isActiveGM)void resumePlacement(currentEncounter())
   })
   let pendingDeployment
   function offerDeployment(){
@@ -931,9 +942,7 @@ export async function scheduleDelayed(doc,roller,turns,application,key,validate,
   if(!Number.isSafeInteger(application.magnitude)||application.magnitude<1)throw new Error('Enter a positive whole Magnitude.')
   await commitReceipt(doc,key,'Schedule '+application.source+' · '+turns+' turn(s)',()=>{
     validate()
-    const clock=combat.getFlag('mutts','effectClock')?.[caster.id]
-    const beforeStart=caster===combat.combatant && participates(combat,caster,combat.round) && (!clock||clock.round<combat.round)
-    const due=(clock?.count??0)+turns+Number(beforeStart)
+    const due=dueOnTurn(combat,caster,turns)
     return {review,changes:{['flags.mutts.delayedEffects.'+key]:{combat:combat.id,caster:caster.id,application,due,label:application.source}}}
   })
 }

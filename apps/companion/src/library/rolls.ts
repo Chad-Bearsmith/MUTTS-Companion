@@ -26,7 +26,7 @@ export function evaluateRoll(
   state: EntityPlay,
   target: RollTarget,
   ignored: string[] = [],
-  cost?: {canWaive:boolean; canLose:boolean},
+  cost?: {canWaive:boolean; canLose:boolean; lossPools?:string[]},
 ) {
   const { raw, mode: selected, choice = '' } = entry
   const universal = typeof target === 'string'
@@ -60,9 +60,15 @@ export function evaluateRoll(
     validD100(raw) && Number.isSafeInteger(base) && modes.includes(selected) && Number.isSafeInteger((base ?? 0) - die)
   const crit = valid && critical,
     ok = deg >= 0
-  const options = (ok ? successes : failures).filter(option =>
-    !cost || (option !== 'No Effort' || cost.canWaive) && (option !== 'Overextended Effort' || cost.canLose))
+  const effort='Overextended Effort'
+  const pools=cost?.lossPools??[]
+  const effortChoices=pools.length>1 ? pools.map(id=>effort+' · '+(id==='own'?'Independent':'Owner')) : [effort]
+  const options = (ok ? successes : failures).flatMap(option => {
+    if(option===effort)return cost && !cost.canLose ? [] : effortChoices
+    return option==='No Effort' && cost && !cost.canWaive ? [] : [option]
+  })
   const accepted = crit && options.includes(choice) ? choice : ''
+  const lossPool=pools[effortChoices.indexOf(accepted)]
   const degrees = deg * (accepted.startsWith('Double') ? 2 : 1)
   const sources = [
     ...groups.map((g) => g.name + ' ' + g.magnitude),
@@ -88,7 +94,7 @@ export function evaluateRoll(
     deg,
     ok,
     options,
-    choice: accepted,
+    choice: accepted, lossPool,
     degrees,
     used,
     message,

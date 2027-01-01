@@ -1,5 +1,5 @@
 import {registerCardContent} from './card-content.js'
-import {readOnce, withPlayRead} from './play-read.js'
+import {itemHeader, readOnce, withPlayRead} from './play-read.js'
 import {canHoldAP} from './combat-phases.js'
 import { deleteField } from './field-deletion.js'
 import {combatFor,memberFor,memberPlacement} from './encounter.js'
@@ -86,7 +86,7 @@ function projectGameplay(actor, amend, encounter) {
   const placement=combat && memberPlacement(memberFor(actor,actor.token,combat),combat)
   const children=placement && !recoveryRemoved(actor,combat) ? {...placement.children} : undefined
   if(children)for(const item of actor.items){
-    if(item.type==='skill' && item.system.portable && recoveryRemoved(item,combat))children[readItem(item).entry.id]=null
+    if(item.type==='skill' && item.system.portable && recoveryRemoved(item,combat))children[itemHeader(item).id]=null
   }
   record.play=withSummons(record.play,record.sheet,children)
   const zones=Array.from(globalThis.game?.actors??[]).filter(isZone)
@@ -94,7 +94,7 @@ function projectGameplay(actor, amend, encounter) {
   function environmentalSources(independent){
     if(!zones.length)return []
     if(!independent)return occupantEffects(actor.uuid,zones)
-    itemIds??=new Map(Array.from(actor.items).filter(i=>i.type==='skill').map(i=>[readItem(i).entry.id,i.uuid]))
+    itemIds??=new Map(Array.from(actor.items).filter(i=>i.type==='skill').map(i=>[itemHeader(i).id,i.uuid]))
     return occupantEffects(itemIds.get(independent.id),zones)
   }
   record.play=livePlay(record,(state,item)=>thresholds(actor,record,state,item),

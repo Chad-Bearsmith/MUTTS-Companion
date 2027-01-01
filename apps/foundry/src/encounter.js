@@ -1,3 +1,4 @@
+import {itemHeader} from './play-read.js'
 // Combat Rules · Participation belongs to the viewed encounter. A linked Actor
 // can also have tokens on other maps or a second token outside this fight.
 export function currentEncounter(scene=globalThis.canvas?.scene) {
@@ -35,7 +36,7 @@ export function memberPlacement(member,combat=member?.parent) {
 export function needsDeployment(member,combat=member?.parent) {
   if(!member || memberPlacement(member,combat))return false
   return !!member.flags?.mutts?.lateDeployment || !!member.actor?.items?.some?.(i=>
-    i.type==='skill' && i.system?.portable && JSON.parse(i.system.portable).entry?.function==='Independent')
+    i.type==='skill' && i.system?.portable && itemHeader(i).fn==='Independent')
 }
 
 export function combatFor(doc,token=doc?.token) {

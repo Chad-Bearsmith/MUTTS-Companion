@@ -247,7 +247,11 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const gm=plan.automatic||!resultRoll.ok
   const {choice,options,degrees}=resultRoll
   const tableTask=expertise&&!tracked
-  const apPreview=inCombat&&<div><dt>Action Points</dt><dd>{payment === 'critical' ? 'No Effort · 0 AP' : plan.ownShare === null ? plan.ap + ' → ' + (plan.points <= plan.ap ? Math.max(0,plan.ap-plan.points-(choice==='Overextended Effort'?1:0)) : 'Insufficient') : plan.ownShare + ' from ' + owner?.name + ' · ' + (plan.points - plan.ownShare) + ' from ' + character.name}</dd></div>
+  const loss=resultRoll.lossPool
+  const apPreview=inCombat&&<div><dt>Action Points</dt><dd>{payment === 'critical' ? 'No Effort · 0 AP' :
+    plan.ownShare !== null ? (plan.ownShare+Number(loss==='own'))+' from '+owner?.name+' · '+(plan.points-plan.ownShare+Number(loss==='parent'))+' from '+character.name :
+    plan.ap+' → '+(plan.points<=plan.ap ? plan.ap-plan.points-Number(loss===pool) : 'Insufficient')}
+    {loss && plan.ownShare===null && loss!==pool && <> · −1 AP from {loss==='own'?owner?.name:character.name}</>}</dd></div>
   const ids=tableTask && !delayed ? linked(skill).map(t=>t.id) : []
   const final=tableTask && !delayed && resultRoll.valid
     ? taskOutcome({degrees,choice,weak:ids.includes('restriction.weak'),minimal:ids.includes('restriction.minimal')},[],selfKey).degrees

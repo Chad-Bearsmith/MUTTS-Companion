@@ -1,4 +1,4 @@
-import {independentEntry, mapped, nearest, tokenFor, tokenPlacement, size} from './zone-position.js'
+import {independentEntry, mapped, positions, noPosition, tokenFor, tokenPlacement, size} from './zone-position.js'
 
 // Imported Independent portraits live in the portable Skill. File-picker
 // images live on the Foundry Item, just as they do on the play sheet.
@@ -36,11 +36,26 @@ export async function deploymentTokens(member,zone,children) {
   const active=rows.filter(row=>row.zone!==null).sort((a,b)=>
     area(b)-area(a) || Number(b.token===main)-Number(a.token===main) ||
     Number(!!a.create)-Number(!!b.create) || a.key.localeCompare(b.key))
-  for(const {token,zone:target,key,create} of active){
+  // The nearest square can split a Zone into strips too small for the
+  // next footprint. Try alternatives only on failure, before any writes.
+  let retries=32, failure
+  function arrange(index){
+    if(index===active.length)return true
+    const {token,zone:target,key,create}=active[index]
     const origin=create ? reserved.get(main.id)??main : token
-    const coords=nearest(token,hasZones?target:null,reserved,origin,!create)
-    reserved.set(key,{...coords,...size(token)})
+    const destination=hasZones?target:null
+    let tried=0
+    for(const coords of positions(token,destination,reserved,origin,!create)){
+      if(tried++>0)retries--
+      reserved.set(key,{...coords,...size(token)})
+      if(arrange(index+1))return true
+      reserved.set(key,null)
+      if(!retries || tried===8)break
+    }
+    failure??=noPosition(token,destination)
+    return false
   }
+  if(!arrange(0))throw failure
   const updates=[],data=[]
   for(const {token,key,zone:target,create} of rows){
     const place=reserved.get(key)

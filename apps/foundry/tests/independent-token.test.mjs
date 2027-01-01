@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {itemHeader} from '../src/play-read.js'
 import {emptyIndependentBuild} from '@mutts/core/domain/sheet'
 import {emptyEntityPlay} from '@mutts/core/domain/play'
 import {conditionPin} from '@mutts/core/library/official-rules'
@@ -555,6 +556,57 @@ test('Deployment · place the missing portrait in its Region, reuse existing tok
   const [,free]=await deploymentTokens(member,1,{[entry.id]:1,[id]:1})
   assert.equal(free.data[0].y,100)
   assert.equal(child.uuid,existing.flags.mutts.independentItem)
+
+  // With two equal 2x2 footprints, centering the first one strands the second.
+  scene.regions=[{flags:{mutts:{zone:1}},testPoint:p=>p.x<400 && p.y<200}]
+  scene.dimensions.sceneRect.bottom=400
+  Object.assign(member.token,{width:2,height:2,x:100})
+  actor.getTokenDocument=data=>({parent:scene,width:2,height:2,toObject:()=>data})
+  for(const y of [0,200]){
+    member.token.y=y
+    const [move,add]=await deploymentTokens(member,1,{[entry.id]:null,[id]:1})
+    assert.deepEqual([move.updates[0].x,add.data[0].x].sort((a,b)=>a-b),[0,200])
+    assert.equal(member.token.x,100)
+  }
+})
+
+test('Deployment · search starts near the token and skips unrelated Regions',async t=>{
+  const {nearest}=await import('../src/zone-position.js')
+  const {scene}=deployed(t)
+  let checks=0
+  scene.grid={size:100}
+  scene.dimensions={sceneRect:{x:0,y:0,right:12000,bottom:12000}}
+  scene.regions=[{flags:{mutts:{zone:1}},testPoint:()=>assert.fail('unrelated Region')},
+    {flags:{mutts:{zone:2}},testPoint:()=>++checks}]
+  const token={x:11040,y:10751,parent:scene,width:1,height:1}
+  assert.deepEqual(nearest(token,2),{x:11000,y:10800})
+  assert.equal(checks,1)
+})
+
+test('Independent AP · loss checks both eligible pools after reservation and charges the selected one',async t=>{
+  const {criticalOptions}=await import('../src/critical.js')
+  const {settleDebit}=await import('../src/skill-debit.js')
+  const {child,actor,pools}=deployed(t)
+  const raw=JSON.parse(child.system.portable)
+  raw.entry.tags.push(tag('independent.autonomous-n',{N:'2'}))
+  const roll={roller:child.uuid,encounterId:'test',degrees:-1,payment:{amount:1}}
+  child.getFlag=(_,k)=>k==='appliedCards'?{card_payment:{funding:[],details:'Paid'}}:undefined
+  const pay=id=>settleDebit(child,roll,'card','effort',id)
+  for(const [own,parent] of [[0,1],[1,0],[1,1],[0,0]]){
+    pools(parent,0)
+    raw.session.state.ap=own
+    child.system.portable=JSON.stringify(raw)
+    assert.equal(!!criticalOptions(child,roll).effort,!!(own||parent))
+    if(!own&&!parent)assert.throws(()=>pay(),/No Action Points/)
+    if(own&&parent)assert.throws(()=>pay(),/Choose/)
+    if(own)assert.equal(JSON.parse(pay(child.uuid).changes['system.portable']).session.state.ap,0)
+    if(parent)assert.equal(JSON.parse(pay(actor.uuid).operations[0].updates[0]['system.portable']).play.root.ap,0)
+  }
+  pools(1,0)
+  raw.entry.tags.push(tag('independent.self-directed'))
+  child.system.portable=JSON.stringify(raw)
+  assert.equal(criticalOptions(child,roll).effort,undefined)
+  assert.throws(()=>pay(actor.uuid),/No Action Points/)
 })
 
 test('Deployment · the active GM checks the requesting player and scene before accepting choices',async t=>{
@@ -609,4 +661,19 @@ test('Edition 55 · a stale Summon preview cannot restore AP after the balance c
   child.system.portable=JSON.stringify(data)
   await assert.rejects(summonOperations(child,scene,2,false,before.signature),/Review again/)
   assert.deepEqual(writes,[])
+})
+
+test('membership reads reuse the same portable data and follow replacement on the same Item',()=>{
+  const item=independent()
+  const first=itemHeader(item)
+  assert.equal(first.fn,'Independent')
+  assert.equal(itemHeader(item),first)
+  const data=JSON.parse(item.system.portable)
+  data.entry.id='new-id'
+  data.entry.function='Action'
+  item.system.portable=JSON.stringify(data)
+  const next=itemHeader(item)
+  assert.equal(next.id,'new-id')
+  assert.equal(next.fn,'Action')
+  assert.notEqual(next,first)
 })

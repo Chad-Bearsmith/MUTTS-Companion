@@ -85,6 +85,19 @@ test('host Character sources survive storage without entering public roster chan
   assert.deepEqual(records.load(),room)
 })
 
+test('Returning Characters wait only for their own saved progress, including after hibernation',()=>{
+  const db=database(),storage=new EncounterStorage(db)
+  const record={id:'return1',sourceId:'Ada',play:{root:{damage:1}}}
+  storage.enqueue([{instance:'a',seat:'host',record}],100)
+  const next=new EncounterStorage(db)
+  assert.equal(next.pendingSheet('a','host','Ada',101),true)
+  assert.equal(next.pendingSheet('a','host','Bob',101),false)
+  assert.equal(next.pendingSheet('b','host','Ada',101),false)
+  assert.equal(next.pendingSheet('a','guest','Ada',101),false)
+  next.pickup('a','host','return1',102)
+  assert.equal(next.pendingSheet('a','host','Ada',103),false)
+})
+
 test('combat returns are private to a seat and instance until acknowledged or expired', () => {
   const db = database()
   const records = new EncounterStorage(db)

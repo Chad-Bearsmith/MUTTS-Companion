@@ -110,6 +110,9 @@ export class EncounterStorage {
   hasReturns() {
     return !!this.sql.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='returns_pending'").toArray().length
   }
+  pendingSheet(instance, seat, sourceId, now) {
+    return this.pickup(instance, seat, null, now).some(r=>r.sourceId===sourceId)
+  }
   pickup(instance, seat, ack, now) {
     if (!this.hasReturns()) return []
     if (ack) {
