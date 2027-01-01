@@ -84,3 +84,51 @@ for(const first of ['GM','Player'])test('Pass All preserves separately controlle
   await pass(gmFirst?player:gm,gmFirst?visible:hidden)
   assert.equal((await list(gm)).length,0)
 })
+
+// SRD · Reaction Skills and Expertise. A GM viewing a different Scene
+// must still honor another participant's offer in the recorded combat.
+test('Guided task on another Scene waits for the last Pass, then settles once',async t=>{
+  const {settleRemoteTask}=await import('../src/responses.js')
+  const {canvas,fromUuidSync}=globalThis
+  t.after(()=>Object.assign(globalThis,{canvas,fromUuidSync}))
+  const record=exportActor(newActor('character','Scout')).characters[0]
+  const reply={...readItem(newItem('skill','Encourage','Reaction')).entry,total:65,
+    tags:['trigger.on-all','effect.support','range.any','unique.innate'].map(id=>tag(id))}
+  record.sheet.skills=[reply]
+  const {actor,flags}=combatDoc(t,record)
+  const {game}=globalThis
+  const scene={id:'field'},gm={isGM:true,isActiveGM:true,active:true}
+  const token={id:'t',uuid:'Scene.field.Token.t',actor,name:'Scout',parent:scene,hidden:true,
+    flags:{mutts:{zone:2}},getFlag(key,id){return this.flags[key]?.[id]}}
+  scene.tokens=[token]
+  const combat={id:'c',started:true,round:2,scene,combatants:[{actor,token}]}
+  globalThis.canvas={scene:{id:'lobby',tokens:[]}}
+  globalThis.fromUuidSync=k=>[token,actor].find(t=>t.uuid===k)
+  const roll={roller:actor.uuid,skillId:'seek',fn:'Expertise',name:'Seek',eventTags:['other'],taskRoll:true,
+    eventScope:'c/2',encounterId:'c',degrees:44}
+  const updates=[]
+  const message={id:'m',visible:true,isContentVisible:true,speaker:{scene:scene.id},flags:{mutts:{rollCard:roll}},
+    async update(patch){updates.push(patch);roll.outcome=patch['flags.mutts.rollCard.outcome']}}
+  Object.assign(game,{user:gm,users:[gm],actors:[actor],settings:{get:()=> 'Guided'},
+    combats:new Map([['c',combat]]),messages:Object.assign([message],{get:()=>message})})
+  await settleRemoteTask(message)
+  assert.equal(updates.length,0)
+  flags.reactionPasses=['m/Before Resolution/'+actor.uuid+'/'+reply.id]
+  for(const [doc,key,value] of [[gm,'isActiveGM',false],[message,'isContentVisible',false],
+    [message.speaker,'scene','wrong'],[combat,'round',3],[combat,'active',false],[roll,'criticalChoiceRequired',true]]){
+    const saved=doc[key]
+    doc[key]=value
+    await settleRemoteTask(message)
+    assert.equal(updates.length,0,key)
+    doc[key]=saved
+  }
+  await Promise.all([settleRemoteTask(message),settleRemoteTask(message)])
+  assert.equal(updates.length,1)
+  assert.equal(roll.outcome,true)
+  assert.equal(updates[0]['flags.mutts.rollCard.taskResult'].degrees,44)
+  delete roll.outcome
+  Object.assign(roll,{degrees:-55,criticalChoiceRequired:true,criticalChoice:'effort'})
+  await settleRemoteTask(message)
+  assert.equal(roll.outcome,false)
+  assert.equal(updates[1]['flags.mutts.rollCard.taskResult'].degrees,-55)
+})

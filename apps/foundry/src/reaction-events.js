@@ -49,10 +49,10 @@ async function eventParticipants(rows,movement,roll,message){
 
 // SRD · Reaction Skills. Resolve only public token identities that this user
 // can see. Store a message reference, never a list of private token UUIDs.
-export async function reactionEvent(message, rows = reactionScene()) {
-  if(globalThis.game?.combat?.flags?.mutts?.closedEvents?.includes(message?.id))return
+export async function reactionEvent(message, rows = reactionScene(), encounter) {
+  if((encounter??globalThis.game?.combat)?.flags?.mutts?.closedEvents?.includes(message?.id))return
   if (!message?.visible || !message.isContentVisible) return
-  if (message.speaker?.scene && message.speaker.scene !== globalThis.canvas?.scene?.id) return
+  if (message.speaker?.scene && message.speaker.scene !== (encounter?.scene??globalThis.canvas?.scene)?.id) return
   const { movement, rollCard: roll } = message.flags?.mutts ?? {}
   if (!movement && (!roll || !roll.declaredTargets?.length && !roll.eventTags || rollExpired(roll))) return
   if (roll && (outstanding(message,roll) || roll.criticalChoiceRequired&&!roll.criticalChoice)) return
@@ -86,7 +86,7 @@ export async function reactionEvent(message, rows = reactionScene()) {
     if (r === origin) ids.push(roll.roller)
     for (const id of ids) {
       const key=await selectionId(message,id)
-      if (!declared.has(key) || departed(roll,key,r.doc,r.token)) continue
+      if (!declared.has(key) || departed(roll,key,r.doc,r.token,encounter)) continue
       hashes.set(key,r.token)
       recipients.push(r.token)
       labels.push(r.label)
@@ -163,8 +163,8 @@ function rollKeys(roll){
 
 // Scope new events to the encounter in which they occurred. A delayed
 // declaration retains its original participants after the round has changed.
-export function eventScope(roller) {
-  const c = roller ? combatFor(roller) : currentEncounter()
+export function eventScope(roller,encounter) {
+  const c = encounter ?? (roller ? combatFor(roller) : currentEncounter())
   return c?.started ? c.id + '/' + c.round : 'table'
 }
 
@@ -173,22 +173,22 @@ export function eligibleEvent(message, event, roller, skill, responderScope, pre
 }
 
 // Preview only. A paid declaration must already contain the chosen omissions.
-export function eventOffer(message, event, roller, skill, responderScope, preview = true) {
-  const combat=globalThis.game?.combat
-  if(combat?.started && combat.combatants && (!currentEncounter() || !inEncounter(combat,roller)))return
+export function eventOffer(message, event, roller, skill, responderScope, preview = true, encounter) {
+  const combat=encounter??globalThis.game?.combat
+  if(combat?.started && combat.combatants && (!encounter && !currentEncounter() || !inEncounter(combat,roller)))return
   if(combat?.started&&((combat.getFlag?.('mutts','roundPhases')?.[combat.round]?.mode??(combat.round===1?'deployment':'normal'))==='deployment'))return
   if (!event || !skill || withdrawn(roller,combat) || recoveryRemoved(roller?.actor??roller,combat) || linkedRolls(message).some(l=>l.pending)) return
   const { movement, rollCard: roll } = message.flags.mutts
   if(roll&&!Number.isSafeInteger(roll.degrees))return
   const scope = movement?.eventScope ?? roll?.eventScope
-  if (scope && scope !== eventScope()) return
+  if (scope && scope !== eventScope(undefined,encounter)) return
   const stage=event.outcomes?'After Resolution':'Before Resolution'
   if(!skill.tags.some(t=>t.reference?.definitionId==='restriction.automatic')){
     const key=message.id+'/'+stage,stamp=key+'/'+roller.uuid+'/'+skill.id
     const passes=(roller.actor??roller).getFlag?.('mutts','reactionPasses')
     if(passes?.includes(key)||passes?.includes(stamp)||roller.getFlag?.('mutts','reactionPasses')?.includes(stamp))return
   }
-  const ownToken = reactionToken(roller,event)?.uuid ?? roller.uuid
+  const ownToken = reactionToken(roller,event,encounter?.scene)?.uuid ?? roller.uuid
   const isSelf = id => {
     if(id.startsWith('unavailable/'))return false
     const t = globalThis.fromUuidSync?.(id)
@@ -200,7 +200,7 @@ export function eventOffer(message, event, roller, skill, responderScope, previe
   const match = entry => acceptsEvent(entry, self, event, roll?.skillId, keys, roll?.fn==='Untrained') || undefined
   const accepted = preview ? previewIgnore(skill, match)?.skill : match(skill) && skill
   if (!accepted) return
-  const live = responderScope ?? currentScope(roller)
+  const live = responderScope ?? currentScope(roller,undefined,encounter)
   if (defeatIssue(live, accepted)) return
   const {state, limits} = live
   const offer = reactionOffer(accepted, state, reference, () => limits.defeat)

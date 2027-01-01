@@ -16,7 +16,7 @@ import { readItem } from './exchange.ts'
 import { hasRule } from './declarations.js'
 import { removed, tokenDoc } from './zone-position.js'
 import { stableId, selectionId } from './card-history.js'
-import { rollExpired } from './roll-status.js'
+import { rollExpired, rollEncounter } from './roll-status.js'
 import { icon } from './icons.js'
 import { currentScope } from './play.js'
 import { entryCard } from './sheet-model.js'
@@ -28,18 +28,18 @@ const waiting = new WeakMap()
 export const waitingResponse = (message) => Boolean(waiting.get(message))
 const mode = () => globalThis.game.settings.get('mutts', 'reactionMode')
 
-export function reactionOptions(message, event, scene, includeManual=false) {
+export function reactionOptions(message, event, scene, includeManual=false, encounter) {
   // Table rolls have no tracker to collect a Pass. Never gate them on an
   // unattended response, or reopen a prior encounter's decisions.
   const flags=message.flags?.mutts
-  if(!globalThis.game.combat?.started||(flags?.movement??flags?.rollCard)?.eventScope!==eventScope())return []
+  if(!(encounter??globalThis.game.combat)?.started||(flags?.movement??flags?.rollCard)?.eventScope!==eventScope(undefined,encounter))return []
   scene=eventRows(scene,event)
-  const facts=scene.map(row=>targetFacts(row,currentScope))
+  const facts=scene.map(row=>targetFacts(row,currentScope,false,encounter))
   const result = []
   for (const { doc, token, label, environment } of scene) {
-    if (environment || !doc.isOwner || removed(doc)) continue
+    if (environment || !doc.isOwner || removed(doc,encounter)) continue
     const actor = doc.actor ?? doc
-    const scope = currentScope(doc)
+    const scope = currentScope(doc,undefined,encounter)
     const { state } = scope
     if (state.recoveryLocked) continue
     const items = Array.from(actor.items ?? []).filter((i) => i.type === 'skill' && i.system.portable)
@@ -52,10 +52,10 @@ export function reactionOptions(message, event, scene, includeManual=false) {
       if (entry.function !== 'Reaction') continue
       const automatic = hasRule(entry, 'restriction.automatic')
       if (!includeManual && mode() === 'Manual' && !automatic) continue
-      const offer = eventOffer(message, event, doc, entry, scope)
+      const offer = eventOffer(message, event, doc, entry, scope,true,encounter)
       if (!offer) continue
       // A blocked Skill with no legal waiver must not create a pending Move either.
-      const status = availability(doc, entry, state)
+      const status = availability(doc, entry, state,undefined,encounter)
       if (!canBypass(entry, status.blockers, allowsStunt(entry))) continue
       const remove = entry.tags.some(t => t.reference?.definitionId?.startsWith('effect.remove'))
       const tokens = scene.filter(r => !r.environment || remove).map(r => r.token)
@@ -70,7 +70,7 @@ export function reactionOptions(message, event, scene, includeManual=false) {
         return entryCard(skill, skill.id, { sheet: record.sheet, state: play, editable: true })
       }
       const card = reactionCard(entry, scope)
-      const funding = reactionFunding(doc, targeted.skill, scope)
+      const funding = reactionFunding(doc, targeted.skill, scope,encounter)
       const unavailable = card.spent || status.expended || !funding
       const cost = funding?.value ?? 'Cost unavailable'
       const inspect = (...args) => {
@@ -162,15 +162,15 @@ async function launch(message, event, r) {
 
 // Only the active GM sees every participant. Return a Boolean, never hidden
 // token data, names, Skills or the number of unobserved responders.
-async function localHold(message,seen=new Set()) {
+async function localHold(message,seen=new Set(),encounter) {
   if(seen.has(message.id))return false
   seen.add(message.id)
   if (linkedRolls(message).some((l) => l.pending)) return true
-  const scene = reactionScene()
-  const event = await reactionEvent(message, scene)
-  if(event && required(reactionOptions(message,event,scene)))return true
+  const scene = reactionScene(encounter)
+  const event = await reactionEvent(message, scene,encounter)
+  if(event && required(reactionOptions(message,event,scene,false,encounter)))return true
   for(const child of childRolls(message)){
-    if(await localHold(child,seen))return true
+    if(await localHold(child,seen,encounter))return true
   }
   return false
 }
@@ -255,23 +255,55 @@ function passableActors(rows) {
 }
 // SRD 50 · A task has no declared targets or per-target effects to apply.
 // Publish the final outcome once on the original receipt, after Reactions.
-async function settleTask(message, automatic=false, version=generation) {
+function recordedTaskCombat(message){
+  const {game}=globalThis,roll=message.flags?.mutts?.rollCard
+  if(!game.user.isActiveGM || !roll?.taskRoll || !message.visible || !message.isContentVisible)return
+  const combat=game.combats?.get?.(rollEncounter(roll))
+  if(!combat?.started || combat.active===false || !combat.scene?.tokens ||
+    roll.eventScope!==eventScope(undefined,combat) || rollExpired(roll) ||
+    message.speaker?.scene && message.speaker.scene!==combat.scene.id)return
+  return combat
+}
+
+// The GM can be viewing a different map while the roller passes. Only
+// inspect the recorded Scene, never change the GM's canvas or proxy a Pass.
+export async function settleRemoteTask(message,version=generation){
+  const roll=message.flags?.mutts?.rollCard
+  if(!roll?.taskRoll || typeof roll.outcome==='boolean' || roll.criticalChoiceRequired&&!roll.criticalChoice ||
+    roll.delay&&!roll.delay.released || mode()!=='Guided')return
+  const combat=recordedTaskCombat(message)
+  if(!combat || combat.scene.id===globalThis.canvas?.scene?.id && combat===globalThis.game.combat)return
+  return settleTask(message,true,version,combat)
+}
+
+const settling=new WeakSet()
+async function settleTask(message, automatic=false, version=generation, encounter) {
   const {game}=globalThis
   const roll=message.flags.mutts.rollCard
-  if(!roll?.taskRoll || typeof roll.outcome==='boolean' || roll.eventScope!==eventScope())return
+  if(!roll?.taskRoll || typeof roll.outcome==='boolean' || roll.eventScope!==eventScope(undefined,encounter))return
   if(automatic ? !game.user.isActiveGM : !message.isAuthor && !game.user.isActiveGM)return
-  const scene=reactionScene()
-  const event=await reactionEvent(message,scene)
+  const scene=reactionScene(encounter)
+  const event=await reactionEvent(message,scene,encounter)
   if(!event || event.outcomes)return
   if(automatic){
-    if(reactionOptions(message,event,scene,true).some(r=>!r.unavailable)||await localHold(message))return
-    if(generation!==version)return
+    if(reactionOptions(message,event,scene,true,encounter).some(r=>!r.unavailable))return
+    for(const child of childRolls(message)){
+      if(pendingRoll(child) || await localHold(child,new Set([message.id]),encounter))return
+    }
+    if(generation!==version || !game.user.isActiveGM)return
+    if(encounter && (mode()!=='Guided' || recordedTaskCombat(message)!==encounter))return
   }else await requireResponses(message)
-  if(roll.eventScope!==eventScope() || typeof message.flags.mutts.rollCard.outcome==='boolean')return
+  if(roll.eventScope!==eventScope(undefined,encounter) || roll!==message.flags.mutts.rollCard ||
+    typeof roll.outcome==='boolean' || settling.has(message) || rollExpired(roll))return
+  const linked=linkedRolls(message)
+  if(linked.some(row=>row.pending))return
   const result=taskOutcome({...roll,choice:roll.criticalChoice,
-    degrees:roll.degrees*(roll.criticalChoice==='double'?2:1)},linkedRolls(message),'all')
-  await message.update({'flags.mutts.rollCard.taskResult':result,'flags.mutts.rollCard.outcome':result.success})
-  return true
+    degrees:roll.degrees*(roll.criticalChoice==='double'?2:1)},linked,'all')
+  settling.add(message)
+  try{
+    await message.update({'flags.mutts.rollCard.taskResult':result,'flags.mutts.rollCard.outcome':result.success})
+    return true
+  }finally{settling.delete(message)}
 }
 export function reactionControls(message) {
   const host = el('section')
@@ -297,11 +329,17 @@ export function reactionControls(message) {
     let hold = required(rows) || !!children.length
     if(!hold && childRolls(message).length)hold=await localHold(message)
     if (current !== revision) return
+    const guided=event && !event.outcomes && message.flags.mutts.rollCard?.taskRoll && mode()==='Guided'
+    let reason
     if (!hold && !globalThis.game.user.isGM && globalThis.game.combat?.started && scope === eventScope()) {
       try {
         hold = await displayHold(message)
+        const gm=globalThis.game.users.activeGM
+        if(guided && hold && gm?.viewedScene && gm.viewedScene!==globalThis.game.combat.scene?.id)
+          reason='Awaiting Reaction · GM viewing another Scene'
       } catch {
         hold = true
+        if(guided)reason='Awaiting GM connection'
       }
       if (current !== revision) return
     }
@@ -315,7 +353,8 @@ export function reactionControls(message) {
       refreshParent(message.id)
     }
     host.replaceChildren()
-    if(hold)host.append(el('small','Awaiting Reaction'))
+    if(hold)host.append(el('small',reason??'Awaiting Reaction'))
+    else if(guided)host.append(el('small','Awaiting GM resolution'))
     else if(event && !event.outcomes && message.flags.mutts.rollCard?.taskRoll && mode()!=='Guided' &&
       (message.isAuthor || globalThis.game.user.isActiveGM))
       host.append(button('Resolve Roll',()=>settleTask(message)))
@@ -380,10 +419,13 @@ export async function controlledResponses(message,rows){
 async function sync(version){
   if(launching||!globalThis.game?.ready)return
   const {game}=globalThis
-  if(game.user.isActiveGM && game.combat?.started && game.combat.scene?.id===globalThis.canvas?.scene?.id){
+  if(game.user.isActiveGM && (game.combat?.started || game.combats?.some?.(c=>c.started && c.active!==false))){
+    const here=game.combat?.started && game.combat.scene?.id===globalThis.canvas?.scene?.id
     for(const message of game.messages){
       if(version!==generation)return
-      if(message.flags?.mutts?.rollCard?.declaredTargets?.length)await settleDeparted(message,game.combat,localHold)
+      const roll=message.flags?.mutts?.rollCard
+      if(roll?.taskRoll && typeof roll.outcome!=='boolean' && await settleRemoteTask(message,version))return
+      if(here && roll?.declaredTargets?.length)await settleDeparted(message,game.combat,localHold)
     }
   }
   const scene=game.combat?.started?reactionScene():[]
@@ -490,7 +532,7 @@ function notifyReactionOwner(){
 }
 async function resume(){
   const {game}=globalThis
-  if(!game.combat?.started)return
+  if(!game.combat?.started){if(game.user.isActiveGM)schedule();return}
   // userConnected can arrive well before the owner's scene and queries
   // are ready. Send no private message or token data to request a recheck.
   notifyReactionOwner()
@@ -518,6 +560,11 @@ export function registerResponses() {
         (message.whisper?.length && !user.isGM && !message.whisper.includes(user.id) && message.author?.id !== user.id)
       )
         return true
+      const roll=message.flags?.mutts?.rollCard
+      if(roll?.taskRoll && roll.eventScope!==eventScope()){
+        const combat=recordedTaskCombat(message)
+        return !combat || localHold(message,new Set(),combat)
+      }
       return localHold(message)
     }
   })

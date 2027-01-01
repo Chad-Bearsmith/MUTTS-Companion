@@ -18,7 +18,7 @@ import { zoneSetup, registerZoneMenu } from './zone-setup.js'
 import { declaring, pendingStep } from './step-lock.js'
 export { pendingStep } from './step-lock.js'
 import { placeIndependent, refreshPlaceButtons } from './independent-token.js'
-import { renderSummonPreview } from './summoning.js'
+import { pendingSummonCritical, renderSummonPreview } from './summoning.js'
 
 // SRD · Movement. A standalone token remains usable outside tracked combat.
 function trackedMember(t, doc, combat) {
@@ -279,6 +279,14 @@ function movePrompt(t, to, point, choices = sceneZones(t.parent)) {
     try {
       if(redeploy){
         preview.append(el('b','Combat Zone '+(from?from+' → ':'')+to))
+        const pending=pendingSummonCritical(doc,combat)
+        if(pending){
+          preview.append(el('small',pending.reason),button('Open Critical Choice',()=>{
+            dialog.close()
+            return openCardPrompt(pending.message)
+          }))
+          return
+        }
         expected=renderSummonPreview(preview,doc,t.parent)
         confirm.disabled=false
         return

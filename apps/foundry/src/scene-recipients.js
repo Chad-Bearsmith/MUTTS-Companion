@@ -1,10 +1,10 @@
 import {itemHeader} from './play-read.js'
-import {acceptsRecipient} from './combat-recipients.js'
+import {acceptsRecipient,inEncounter} from './combat-recipients.js'
 import {currentEncounter} from './encounter.js'
 import {removed,tokenFor,tokenSide,zoneOf} from './zone-position.js'
 // An Independent token represents the embedded Item, even though its TokenDocument
 // carries a synthetic copy of the parent Actor.
-export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user?.isGM, resolve=globalThis.fromUuidSync,prefer,includeZones=false,scope) {
+export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user?.isGM, resolve=globalThis.fromUuidSync,prefer,includeZones=false,scope,combat) {
   const recipients=new Map()
   const scene=board?.scene??(gm && board===globalThis.canvas && (globalThis.game.scenes?.viewed??globalThis.game.scenes?.active))
   const tokens=Array.from(scene?.tokens??[])
@@ -13,11 +13,11 @@ export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user
     if(!gm && (token.hidden || !token.object?.isVisible))continue
     const link=token.getFlag('mutts','independentItem')
     let doc=link?resolve(link):token.actor
-    if(token.flags?.mutts?.removed||removed(doc))continue
+    if(token.flags?.mutts?.removed||removed(doc,combat))continue
     const zone=doc?.type==='environment'
     if(zone && (!includeZones || !doc.system.interactible))continue
     // Filter before grouping linked tokens and redacting non-owned documents.
-    if(scope && !acceptsRecipient(scope,doc,token))continue
+    if(combat ? !zone && !inEncounter(combat,doc,token) : scope && !acceptsRecipient(scope,doc,token))continue
     const observed=!gm && !doc?.isOwner && doc?.testUserPermission?.(globalThis.game?.user,'OBSERVER') ? doc : null
     // Use only the public token identity for non-owned recipients, including linked copies.
     if(!gm && token.uuid && (doc || token.actorId) && !doc?.isOwner)doc={uuid:token.uuid,isOwner:false}
@@ -44,7 +44,8 @@ export function sceneRecipients(board=globalThis.canvas, gm=globalThis.game.user
 
 // Interactible areas can be selected by a rolled Remove Skill. Environmental
 // changes alone are not rolls and never create an event.
-export function reactionScene() {
+export function reactionScene(combat) {
+  if(combat)return sceneRecipients({scene:combat.scene},undefined,undefined,undefined,true,undefined,combat)
   const c=currentEncounter()
   return sceneRecipients(undefined,undefined,undefined,undefined,true,c && {eventScope:c.id+'/'+c.round})
 }
@@ -64,26 +65,26 @@ export function eventRows(scene,event) {
 
 // A linked Actor may have rolled against its second token. Use the same
 // visible event token for range, the role picker and the guard identity.
-export function reactionToken(doc,event) {
+export function reactionToken(doc,event,scene=globalThis.canvas?.scene) {
   if(!doc)return
   if(event){
     const involved=new Set([event.source,...event.recipients??[]])
-    const tokens=Array.from(globalThis.canvas?.scene?.tokens??[]).filter(t=>involved.has(t.uuid))
+    const tokens=Array.from(scene?.tokens??[]).filter(t=>involved.has(t.uuid))
     const token=tokenFor(doc,{tokens})
     if(token && involved.has(token.uuid))return token
   }
-  return tokenFor(doc)
+  return tokenFor(doc,scene)
 }
 
 // Offer, picker and final validation must agree without reading a private sheet.
-export function targetFacts(row,scope,deployment=false) {
+export function targetFacts(row,scope,deployment=false,combat) {
   const t=row.token && globalThis.fromUuidSync(row.token)
   const doc=row.observed??row.doc
   const coverage=row.environment ? Object.entries(t?.actor?.system?.coverage??{})
     .flatMap(([zone,covered])=>covered?[Number(zone)]:[]) : undefined
-  return {key:row.token??doc.uuid,zone:row.environment?undefined:zoneOf(t),side:tokenSide(t),
-    coverage,removed:removed(doc)||!!deployment&&row.environment,
-    state:doc?.isOwner||row.observed?scope(doc).state:undefined}
+  return {key:row.token??doc.uuid,zone:row.environment?undefined:zoneOf(t,combat),side:tokenSide(t),
+    coverage,removed:removed(doc,combat)||!!deployment&&row.environment,
+    state:doc?.isOwner||row.observed?scope(doc,undefined,combat).state:undefined}
 }
 
 // Range Tags belong to the roll snapshot, including any Tags added by Skill Stunting.

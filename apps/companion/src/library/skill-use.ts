@@ -109,15 +109,20 @@ export function skillRange(skill: Skill) {
 // spending a Health Boon can cause Defeat, clearing even unspent AP.
 export function effortAfterCosts(plan:ReturnType<typeof skillCostPlan>,sheet:CharacterSheet|undefined,
   play:PlayState,owner?:IndependentSkill,paid?:PlayState){
-  if(!sheet || !plan.available || !plan.canLose || (!plan.damage && !plan.boons.length))return plan
-  const projected=resolveCorePlay(paid??spendPlan(play,owner,plan),sheet)
+  if(!sheet || !plan.available || (!plan.damage && !plan.boons.length))return {...plan,defeatLoss:0}
+  const spent=paid??spendPlan(play,owner,plan)
+  const projected=resolveCorePlay(spent,sheet)
+  function balance(child?:IndependentSkill){
+    const state=entityPlay(projected,child?.id)
+    return applyDefeatThreshold(state,defeatLimit(sheet!,state,child))
+  }
+  const actor=balance(owner)
+  const defeatLoss=actor.defeated ? entityPlay(spent,owner?.id).ap??0 : 0
   const lossPools=plan.lossPools.filter(id=>{
-    const child=id==='own'?owner:undefined
-    const paidState=entityPlay(projected,child?.id)
-    const state=applyDefeatThreshold(paidState,defeatLimit(sheet,paidState,child))
+    const state=owner && id==='parent'?balance():actor
     return !state.defeated && (state.ap??0)>0
   })
-  return {...plan,lossPools,canLose:lossPools.length>0}
+  return {...plan,lossPools,canLose:lossPools.length>0,defeatLoss}
 }
 
 export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill | undefined, payment: string, pool: string, combat?:CombatDeclaration, removal?:PaidSkillUse['removal'], useId?:string, round?:number, rollMode='Ordinary',roll?:{sheet:CharacterSheet;entry:RollEntry;base:number|null;ignored:string[]},declared?:string[],reactionTrigger?:PaidSkillUse['reactionTrigger'], triggerId?: string,interpose=false, compulsion?:string,reactionRole?:PaidSkillUse['reactionRole'], outsideCombat=skill.function==='Expertise' && !round) {
@@ -222,7 +227,7 @@ export function paymentOptions(skill:Skill,play:PlayState,owner:IndependentSkill
   if(!inCombat){
     const payment='ap'
     const pool=pools.includes(preferred)?preferred:pools[0]??''
-    return {methods:[payment],payment,pool,plan:skillCostPlan(skill,play,owner,payment,pool,false,undefined,true),pools:[]}
+    return {methods:[payment],payment,pool,plan:{...skillCostPlan(skill,play,owner,payment,pool,false,undefined,true),defeatLoss:0},pools:[]}
   }
   const plans=(kind:string)=>{
     const direct=pools.map(pool=>({pool,plan:skillCostPlan(skill,play,owner,kind,pool)}))

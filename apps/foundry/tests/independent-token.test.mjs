@@ -679,9 +679,9 @@ test('membership reads reuse the same portable data and follow replacement on th
 })
 
 test('A GM on another Scene settles both Critical AP outcomes against the original encounter',async t=>{
-  const {child,actor,pools,combat}=deployed(t)
+  const {child,actor,pools,combat,prior,entry}=deployed(t)
   const {criticalOptions}=await import('../src/critical.js')
-  const {settleDebit}=await import('../src/skill-debit.js')
+  const {settleDebit,refundWaiting}=await import('../src/skill-debit.js')
   const raw=JSON.parse(child.system.portable)
   raw.entry.tags.push(tag('independent.autonomous-n',{N:'2'}))
   raw.session.state.ap=1
@@ -695,6 +695,11 @@ test('A GM on another Scene settles both Critical AP outcomes against the origin
   const loss=settleDebit(child,roll,'card','effort',actor.uuid)
   assert.equal(JSON.parse(loss.operations[0].updates[0]['system.portable']).play.root.ap,2)
   const refund=()=>settleDebit(child,{...roll,degrees:11},'card','free')
+  prior.children[entry.id]=null
+  assert.equal(refundWaiting(child,roll,'card'),true)
+  assert.throws(refund,/original combat/)
+  prior.children[entry.id]=3
+  assert.equal(refundWaiting(child,roll,'card'),false)
   assert.equal(JSON.parse(refund().changes['system.portable']).session.state.ap,2)
   globalThis.game.combat={...combat,id:'another'}
   combat.active=false
@@ -796,4 +801,54 @@ test('Concurrent paid Summons share the owner lock and a stale retry cannot issu
   globalThis.canvas.scene={id:'elsewhere'}
   game.combat=undefined
   await assert.rejects(remote(),/Review again/)
+})
+
+test('Deployment · fit four large tokens in a tightly packed Zone before exhausting retries',async t=>{
+  const {deploymentTokens}=await import('../src/deployment-tokens.js')
+  const {actor,member,scene,entry}=deployed(t)
+  scene.grid={size:100,getSnappedPoint:p=>p}
+  scene.regions=[{flags:{mutts:{zone:1}},testPoint:()=>true}]
+  scene.tokens.length=0
+  scene.tokens.get=id=>scene.tokens.find(t=>t.id===id)
+  const choices={[entry.id]:1}
+  for(const id of ['d','e']){
+    const item=independent(portrait)
+    Object.assign(item,{id,uuid:actor.uuid+'.Item.'+id,actor})
+    actor.items.push(item)
+    choices[readItem(item).entry.id]=1
+  }
+  for(const size of [3,4]){
+    const side=100*size
+    scene.dimensions={sceneRect:{x:0,y:0,right:2*side,bottom:2*side}}
+    member.token={id:'main',actor,parent:scene,x:200,y:200,width:size,height:size}
+    scene.tokens[0]=member.token
+    actor.getTokenDocument=data=>({parent:scene,width:size,height:size,toObject:()=>data})
+    const [moves,creates]=await deploymentTokens(member,1,choices)
+    const points=[...moves.updates,...creates.data].map(({x,y})=>[x,y])
+    assert.deepEqual(points.sort(),[[0,0],[0,side],[side,0],[side,side]])
+    scene.dimensions.sceneRect.right-=100
+    await assert.rejects(deploymentTokens(member,1,choices),/search limit/)
+  }
+})
+
+test('Criticals · a pending Independent choice takes precedence over Unsummon and Redeploy',async t=>{
+  const {pendingSummonCritical,summonOperations}=await import('../src/summoning.js')
+  const {child,actor,scene,combat,writes}=deployed(t)
+  const roll={roller:child.uuid,criticalChoiceRequired:true,encounterId:combat.id,degrees:5}
+  const message={id:'a',flags:{mutts:{rollCard:roll}},visible:true,isContentVisible:true}
+  globalThis.game.messages=[message]
+  assert.equal(pendingSummonCritical(child).message,message)
+  assert.equal(pendingSummonCritical(actor),undefined)
+  await assert.rejects(summonOperations(child,scene,2,true),/Finish the Critical Choice/)
+  roll.degrees=-5
+  assert.match(pendingSummonCritical(child).reason,/Awaiting GM Choice/)
+  assert.equal(pendingSummonCritical(child,{id:'other'}),undefined)
+  message.isContentVisible=false
+  assert.equal(pendingSummonCritical(child),undefined)
+  message.isContentVisible=true
+  roll.criticalChoice='effort'
+  assert.equal(pendingSummonCritical(child),undefined)
+  assert.equal(writes.length,0)
+  await unsummon(child,scene)
+  assert.equal(writes.length,1)
 })

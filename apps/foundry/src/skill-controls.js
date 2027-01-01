@@ -23,8 +23,7 @@ export function skillMessages(roller,id){
   })
 }
 
-export function availability(roller,entry,state,history){
-  const combat=casterEncounter(casterCombats(roller.uuid))
+export function availability(roller,entry,state,history,combat=casterEncounter(casterCombats(roller.uuid))){
   const last=combat && (history??skillMessages(roller,entry.id)).filter(({roll})=>roll.cooldown?.combat===combat.id).at(-1)?.roll.cooldown.round
   return skillAvailability(entry,state,combat?.round,last)
 }
@@ -85,7 +84,9 @@ async function offer(roller,card,start,returning=false){
       el('strong',labels.join(', ')|| (roll.fn==='Expertise'?'Expertise':undefined) ||(delay&&roll.delay.targets==='later'?'Targets Deferred':'At the Table')),
       el('small',delay?delayLabel(roll.delay):'Skill Total '+roll.total+' · '+(roll.degrees<0?'Failure ':'Initial DoS ')+roll.degrees))
     const status=delay && delayStatus(globalThis.game.combats.get(roll.delay.combat),roll.delay)
-    const state=el('b',delay?status:roll.criticalChoiceRequired&&!roll.criticalChoice?'Critical':'Ready')
+    const state=el('b',delay?status:roll.criticalChoiceRequired&&!roll.criticalChoice?'Critical':
+      roll.taskRoll && typeof roll.outcome!=='boolean' && globalThis.game.settings.get('mutts','reactionMode')==='Guided'
+        ? globalThis.game.users.activeGM?'Checking Reactions':'Awaiting GM connection' : 'Ready')
     if(delay && status!=='Ready'){
       state.className='waiting'
       state.dataset.delayReview=''

@@ -673,8 +673,8 @@ test('Edition 54 · manual Expertise applies the selected cost once and resets I
     await die.fill('100')
     const mode=(await dialog.getByRole('combobox',{name:'Roll Mode'}).boundingBox())!
     const checkbox=(await box.boundingBox())!
-    expect(checkbox.x).toBeGreaterThan(mode.x+mode.width)
-    expect(checkbox.y).toBeLessThan(mode.y+mode.height)
+    if(width<400)expect(checkbox.y).toBeGreaterThanOrEqual(mode.y+mode.height)
+    else expect(checkbox.x).toBeGreaterThan(mode.x+mode.width)
     await box.check()
     await expect(outcomes).toContainText('Overextended Effort')
     await expect(dialog).toContainText('3 → 1')
@@ -692,4 +692,50 @@ test('Edition 54 · manual Expertise applies the selected cost once and resets I
   await button('Done').click()
   await expect(ap).toHaveValue('1')
   await expect(page.getByRole('spinbutton',{name:'Damage Value',exact:true})).toHaveValue('10')
+})
+
+test('Expertise · In Combat stays readable and Draining previews AP cleared by Defeat',async({page})=>{
+  await page.goto('/')
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  await page.getByLabel('Import TXT Sheets',{exact:true}).setInputFiles({
+    name:'Expert.txt',mimeType:'text/plain',
+    buffer:Buffer.from('Mara Vale\n50 Health\n50 Stamina\n75 Survey [Expertise] [Limited] [Draining 5] [Exhausting 2]'),
+  })
+  await classifyTextFiles(page,['character'])
+  await button('Import 1 Sheet').click()
+  await page.getByRole('link',{name:'Mara Vale',exact:true}).click()
+  await expect(button('Start Manual Combat')).toHaveCount(0)
+  const ap=page.getByRole('spinbutton',{name:'Action Points',exact:true})
+  await ap.fill('3')
+  await ap.blur()
+  const dmg=page.getByRole('spinbutton',{name:'Damage Value',exact:true});await dmg.fill('245');await dmg.blur();await expect(dmg).toHaveValue('245')
+  await page.getByRole('link',{name:'Expertise',exact:true}).click()
+  const use=page.locator('.skill-use-trigger').first()
+  const box=page.getByRole('checkbox',{name:'In Combat',exact:true})
+  await use.click()
+  await page.evaluate(()=>document.fonts.ready)
+  const dialog=page.getByRole('dialog')
+  for(const width of [320,360,375,390,412,430,480,600,768,1200]){
+    await page.setViewportSize({width,height:800})
+    const check=(await box.boundingBox())!
+    const caption=(await dialog.getByText('In Combat',{exact:true}).boundingBox())!
+    const cost=(await dialog.locator('.expertise-combat small').boundingBox())!
+    const bounds=(await dialog.boundingBox())!
+    expect(check.width).toBeLessThan(32)
+    expect(check.x+check.width).toBeLessThanOrEqual(caption.x)
+    expect(caption.x+caption.width).toBeLessThanOrEqual(cost.x)
+    expect(cost.x+cost.width).toBeLessThanOrEqual(bounds.x+bounds.width)
+  }
+  await box.check()
+  const die=page.locator('.roll-dice input')
+  await die.fill('100')
+  await expect(dialog.getByLabel('Critical Outcome')).not.toContainText('Overextended Effort')
+  await die.fill('38')
+  await expect(dialog).toContainText('3 → 0')
+  await expect(dialog).toContainText('2 AP paid · Defeat clears 1 AP')
+  await button('Done').click()
+  await expect(dmg).toHaveValue('250')
+  await expect(ap).toHaveValue('0')
+  await page.reload()
+  await expect(ap).toHaveValue('0')
 })

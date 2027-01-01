@@ -57,6 +57,8 @@ test('Draining · preview and settlement exclude pools cleared by Defeat',()=>{
     play.root.damage=damage
     const {plan}=paymentOptions(skill,play,undefined,'ap','parent',true,true,sheet)
     assert.equal(plan.canLose,damage<245)
+    assert.equal(plan.defeatLoss,damage<245?0:1)
+    assert.equal(paymentOptions(skill,play,undefined,'critical','parent',true,true,sheet).plan.defeatLoss,damage<245?0:2)
     if(damage<245)assert.equal(roll('Overextended Effort').root.ap,0)
     else assert.throws(()=>roll('Overextended Effort'),/Critical outcome/)
     assert.equal(play.root.damage,damage)

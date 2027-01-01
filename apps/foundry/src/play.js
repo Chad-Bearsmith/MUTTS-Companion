@@ -93,9 +93,9 @@ function projectGameplay(actor, amend, encounter) {
   let itemIds
   function environmentalSources(independent){
     if(!zones.length)return []
-    if(!independent)return occupantEffects(actor.uuid,zones)
+    if(!independent)return occupantEffects(actor.uuid,zones,encounter?.scene,encounter)
     itemIds??=new Map(Array.from(actor.items).filter(i=>i.type==='skill').map(i=>[itemHeader(i).id,i.uuid]))
-    return occupantEffects(itemIds.get(independent.id),zones)
+    return occupantEffects(itemIds.get(independent.id),zones,encounter?.scene,encounter)
   }
   record.play=livePlay(record,(state,item)=>thresholds(actor,record,state,item),
     (source,item)=>adjusted(100,{id:'health',universal:true,tags:item?.tags},[{...source,eligibility:undefined}]).modifiers.length>0,environmentalSources)
@@ -450,9 +450,9 @@ function resolveFromRoll(name, proposal, estimate, cardKey, row, review) {
   dialog.showModal()
 }
 
-export function checkCosts(doc,costs,skillId){
+export function checkCosts(doc,costs,skillId,scope){
   if(!costs?.length && !skillId)return
-  const {state,record}=currentScope(doc)
+  const {state,record}=scope??currentScope(doc)
   const skills=availableSkills(record.sheet.skills,doc.documentName==='Item'?readItem(doc).entry:undefined,reference)
   if(lostRewards(reference,skills,state).has(skillId))throw new Error('This Reward is expended.')
   checkStateCosts(state,costs)

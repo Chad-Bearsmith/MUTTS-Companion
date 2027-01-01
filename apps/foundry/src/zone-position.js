@@ -133,10 +133,28 @@ export function* positions(t,to,reserved,origin,keep,conflicts){
     if(blocker)conflicts?.add(blocker[0])
     return !blocker
   }
+  // Only sample boundaries on backtracking. A central placement can
+  // split the remaining area into strips too narrow for the next token.
+  function* candidates(point,step){
+    chosen.push(point)
+    yield point
+    if(chosen.length!==1 || !(step>0))return
+    for(const box of [...(regions??[]).map(region=>region.bounds).filter(Boolean),r]){
+      const left=r.x+step*Math.max(0,Math.ceil((box.x-r.x)/step))
+      const top=r.y+step*Math.max(0,Math.ceil((box.y-r.y)/step))
+      const right=r.x+step*Math.floor((Math.min(r.right,box.right)-w-r.x)/step)
+      const bottom=r.y+step*Math.floor((Math.min(r.bottom,box.bottom)-h-r.y)/step)
+      if(!(left<=right && top<=bottom))continue
+      for(const y of new Set([top,bottom]))for(const x of new Set([left,right])){
+        if(!open(x,y))continue
+        const corner={x,y}
+        chosen.push(corner)
+        yield corner
+      }
+    }
+  }
   if(keep && open(t.x,t.y)){
-    const current={x:t.x,y:t.y}
-    chosen.push(current)
-    yield current
+    yield* candidates({x:t.x,y:t.y},scene.grid.size)
   }
   // Prefer grid positions. Finer sampling accommodates narrow or gridless Regions.
   for(const step of [scene.grid.size, Math.max(8,scene.grid.size/4)]){
@@ -157,8 +175,7 @@ export function* positions(t,to,reserved,origin,keep,conflicts){
         }
       }
       if(!best)break
-      chosen.push(best)
-      yield best
+      yield* candidates(best,step)
     }
     if(chosen.length)return
   }

@@ -38,7 +38,7 @@ export async function deploymentTokens(member,zone,children) {
     Number(!!a.create)-Number(!!b.create) || a.key.localeCompare(b.key))
   // The nearest square can split a Zone into strips too small for the
   // next footprint. Try alternatives only on failure, before any writes.
-  let retries=32, failure
+  let retries=32, failure, limited=false
   function arrange(index){
     if(index===active.length)return null
     const {token,zone:target,key,create}=active[index]
@@ -57,12 +57,15 @@ export async function deploymentTokens(member,zone,children) {
       // Skip unrelated placements even if they came from the same Zone.
       if(!blocked.delete(key))return blocked
       for(const id of blocked)conflicts.add(id)
-      if(!retries || tried===8)break
+      if(!retries || tried===8){limited=true;break}
     }
     failure??=noPosition(token,destination)
     return conflicts
   }
-  if(arrange(0))throw failure
+  if(arrange(0)){
+    if(limited)throw new Error('Deployment reached the search limit. Try a different starting position or place the tokens manually.')
+    throw failure
+  }
   const updates=[],data=[]
   for(const {token,key,zone:target,create} of rows){
     const place=reserved.get(key)

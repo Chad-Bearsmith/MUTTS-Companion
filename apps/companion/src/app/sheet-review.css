@@ -107,7 +107,7 @@ body:has(.sheet-dialog[open]) {overflow:hidden}
 .sheet-dialog .play-stepper :is(input,button){width:100%;padding:4px;text-align:center}
 .sheet-dialog .skill-use .roll-fields label{max-width:none;display:grid;gap:4px;font-size:12px;font-weight:700}
 .sheet-dialog .roll-fields,.sheet-dialog .catalog-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.sheet-dialog .roll-fields input{text-align:center;width:100%}
+.sheet-dialog .roll-fields input:not([type=checkbox],[type=radio]){text-align:center;width:100%}
 .roll-total,.target-step{background:var(--surface);padding:10px;border-radius:6px}
 .roll-total strong{font:600 23px var(--serif);color:var(--metal)}
 .sheet-dialog .target-step {background:var(--tint)}

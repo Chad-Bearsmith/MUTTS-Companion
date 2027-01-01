@@ -1,5 +1,5 @@
 import { deleteField } from './field-deletion.js'
-import {settleDebit,effortPayer,effortPools,paymentEncounter} from './skill-debit.js'
+import {refundWaiting,settleDebit,effortPayer,effortPools,paymentEncounter} from './skill-debit.js'
 // Basics & Dice Rules → Criticals. Specific roll tables provide their own consequences.
 import {gmChoosesCritical,rollExpired,rollEncounter} from './roll-status.js'
 import {affectedCharacters} from './group-check.js'
@@ -72,11 +72,16 @@ export function criticalControl(message,roll,delegate){
   }
   if(!allowed()){section.append(el('p',pending?'Awaiting GM Selection':gmChoosesCritical(roll)?'Awaiting GM Choice':'Awaiting Roller’s Choice'));return section}
   const select=!pending && choose(section,'Outcome',[])
+  const refundNote=el('small','No Effort requires the original AP payer to return to the same combat.')
+  refundNote.hidden=true
+  section.append(refundNote)
   let pools=[],pool
   function refresh(){
     const previous=select.value, payer=pool?.value
     pools=!group && roll.degrees<0 && !roll.deploymentCombat ? effortPools(doc,roll) : []
     const choices=criticalOptions(doc,roll,group,pools)
+    refundNote.hidden=!choices.free || !refundWaiting(doc,roll,message.id)
+    if(!refundNote.hidden)delete choices.free
     select.replaceChildren(new Option('Choose an Outcome',''),...Object.entries(choices).map(([key,label])=>new Option(label,key)))
     if(Object.hasOwn(choices,previous))select.value=previous
     pool?.parentElement.remove()
@@ -93,7 +98,7 @@ export function criticalControl(message,roll,delegate){
   if(select){
     select.onchange=()=>{if(pool)pool.parentElement.hidden=select.value!=='effort'}
     refresh()
-    if(!group && roll.degrees<0 && !roll.deploymentCombat){
+    if(!group && (roll.degrees<0 || roll.payment) && !roll.deploymentCombat){
       section.dataset.paymentReview=''
       section.addEventListener('mutts-turn-refresh',refresh)
     }

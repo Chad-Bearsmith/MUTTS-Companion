@@ -1,5 +1,13 @@
 # MUTTS for Foundry VTT
 
+## Guided rolls and Independent deployment in 0.15.288
+
+The active GM can finish a Guided Expertise or Untrained roll while viewing another Scene. The roll still waits for Reactions in its original combat. If the GM needs to answer a Reaction, return to the combat Scene.
+
+Finish an Independent's Critical Choice before Unsummon or Redeploy. Unsummon reopens the choice, and Redeploy links to it. If a Summon was already absent when you updated, return its original AP payer to the same combat to claim No Effort.
+
+When nearby positions leave too little space, deployment tries the corners of the Zone. If it reaches the search limit, try another starting position or place the tokens manually.
+
 ## Summon, turn recovery and Critical choices in 0.15.287
 
 The active GM processes paid Summons and Redeploys automatically, including reused tokens. When two people confirm for the same owner at once, let the first placement finish and reopen the other to review its current cost. The GM can handle a reused token on the active combat Scene while viewing another Scene. Creating a missing token on the Player's behalf still requires the GM to view that Scene.

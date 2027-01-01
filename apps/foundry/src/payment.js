@@ -64,18 +64,18 @@ export function canUseDeployment(combat,root,claim){
     !root.getFlag('mutts','deploymentPassed')?.[combat.id] && !root.getFlag('mutts','deploymentUses')?.[claim])
 }
 
-export function paymentChoices(user,roll){
+export function paymentChoices(user,roll,combat){
   const p=roll.payment,root=user.actor??user
   const options=[]
   if(Number.isSafeInteger(p.amount) && p.amount>0){
     const permitted=paymentPools(user)
     for(const doc of permitted){
-      const ap=currentScope(doc).state.ap
+      const ap=currentScope(doc,undefined,combat).state.ap
       options.push({id:'ap/'+doc.uuid,label:doc.name+' · '+(ap??0)+' AP',receipt:'Spent '+p.amount+' AP · '+doc.name,
         doc,disabled:ap==null || ap<p.amount})
     }
     if(permitted.length===2){
-      const range=splitAPRange(p.amount,currentScope(user).state.ap??0,currentScope(root).state.ap??0)
+      const range=splitAPRange(p.amount,currentScope(user,undefined,combat).state.ap??0,currentScope(root,undefined,combat).state.ap??0)
       if(range)options.push({id:'split',label:'Split Between Both',receipt:'Paid '+p.amount+' AP',range})
     }
   }
@@ -85,7 +85,7 @@ export function paymentChoices(user,roll){
     options.push({id:'stuntFree',disabled:!left,label:'Stunted Free Use · '+left+' Remaining',receipt:'Used Stunted Free Use · 0 AP',spent})
   }else if(p.stuntFreeUse)options.push({id:'stuntFree',label:'Free Use · This Roll Only',receipt:'Used Stunted Free Use · 0 AP'})
   if(p.counter){
-    const left=currentScope(user).state.trackers.find(t=>t.id===p.counter)?.count??0
+    const left=currentScope(user,undefined,combat).state.trackers.find(t=>t.id===p.counter)?.count??0
     options.push({id:'free',label:'Free Use · '+left+' Remaining',receipt:'Spent 1 Free Use',disabled:left<1})
   }
   for(const {combat,claim} of (hasPrintedDeployment(roll)?p.deployments:undefined)??[]){

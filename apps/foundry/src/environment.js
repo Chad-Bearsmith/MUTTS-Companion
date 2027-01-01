@@ -22,9 +22,9 @@ export function zoneSources(zone){
 export function onScene(zone,scene=globalThis.canvas?.scene){
   return Array.from(scene?.tokens??[]).some(t=>(zone.id && t.actorId===zone.id) || (zone.uuid && t.actor?.uuid===zone.uuid))
 }
-export function occupantEffects(uuid,zones=globalThis.game?.actors,scene=globalThis.canvas?.scene){
+export function occupantEffects(uuid,zones=globalThis.game?.actors,scene=globalThis.canvas?.scene,combat){
   if(!uuid || !zones)return []
-  const n=zoneOf(tokenFor({uuid},scene))
+  const n=zoneOf(tokenFor({uuid},scene),combat)
   const effects=[]
   for(const zone of zones){
     if(!isZone(zone) || !zone.system.coverage?.[n] || !onScene(zone,scene))continue

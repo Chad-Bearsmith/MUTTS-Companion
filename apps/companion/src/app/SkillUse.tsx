@@ -248,10 +248,13 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const {choice,options,degrees}=resultRoll
   const tableTask=expertise&&!tracked
   const loss=resultRoll.lossPool
+  const actorPays=!owner || pool==='own'
   const apPreview=inCombat&&<div><dt>Action Points</dt><dd>{payment === 'critical' ? 'No Effort · 0 AP' :
     plan.ownShare !== null ? (plan.ownShare+Number(loss==='own'))+' from '+owner?.name+' · '+(plan.points-plan.ownShare+Number(loss==='parent'))+' from '+character.name :
-    plan.ap+' → '+(plan.points<=plan.ap ? plan.ap-plan.points-Number(loss===pool) : 'Insufficient')}
-    {loss && plan.ownShare===null && loss!==pool && <> · −1 AP from {loss==='own'?owner?.name:character.name}</>}</dd></div>
+    plan.ap+' → '+(plan.points<=plan.ap ? plan.ap-plan.points-Number(loss===pool)-(actorPays?plan.defeatLoss:0) : 'Insufficient')}
+    {loss && plan.ownShare===null && loss!==pool && <> · −1 AP from {loss==='own'?owner?.name:character.name}</>}
+    {plan.defeatLoss>0 && <small> · {plan.points>0 && plan.ownShare===null && actorPays && plan.points+' AP paid · '}
+      Defeat clears {plan.defeatLoss} AP{owner && ' from '+owner.name}</small>}</dd></div>
   const ids=tableTask && !delayed ? linked(skill).map(t=>t.id) : []
   const final=tableTask && !delayed && resultRoll.valid
     ? taskOutcome({degrees,choice,weak:ids.includes('restriction.weak'),minimal:ids.includes('restriction.minimal')},[],selfKey).degrees

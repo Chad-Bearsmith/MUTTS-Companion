@@ -177,6 +177,15 @@ export async function postPaidRoll(user,roll,id,data){
   return globalThis.game.messages.get(id)
 }
 
+// Older worlds can have an unresolved refund for an absent Summon.
+// Do not offer to apply it until the recorded payer has returned.
+export function refundWaiting(user,roll,id){
+  const paid=user?.getFlag?.('mutts','appliedCards')?.[id+'_payment']
+  if(!paid?.funding?.length)return false
+  const combat=paymentEncounter(user,roll)
+  return paid.funding.some(({parent,amount})=>amount && !canHoldAP(parent?user.actor:user,combat))
+}
+
 // Settle against the document receipt, never against mutable chat amounts.
 // A pre-reservation card from an older world still needs its original debit.
 export function settleDebit(user,roll,id,choice,selectedPool){

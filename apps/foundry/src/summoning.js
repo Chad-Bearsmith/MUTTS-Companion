@@ -13,6 +13,28 @@ import {recordSummon,summonFlaws} from './flaw-events.js'
 import {declaring,pendingStep} from './step-lock.js'
 import {independentEntry,tokenFor,placement,removed,tokenMoves} from './zone-position.js'
 import {el} from './controls.js'
+import {openCardPrompt} from './card-prompt.js'
+import {reviewedCritical} from './critical.js'
+import {rollExpired,rollEncounter,gmChoosesCritical} from './roll-status.js'
+
+// Criticals resolve immediately. Keep the original AP pool in combat until
+// its choice is recorded. An already absent Independent may still return.
+export function pendingSummonCritical(item,combat=globalThis.game.combat){
+  for(const message of globalThis.game.messages??[]){
+    const roll=message.flags?.mutts?.rollCard
+    if(!roll?.criticalChoiceRequired || roll.criticalChoice || roll.roller!==item.uuid ||
+      !message.visible || !message.isContentVisible || rollEncounter(roll)!==combat?.id ||
+      rollExpired(roll) || reviewedCritical(message,roll).criticalChoice)continue
+    const reason=gmChoosesCritical(roll) && !globalThis.game.user.isGM
+      ? 'Awaiting GM Choice for '+item.name+'.' : 'Finish the Critical Choice for '+item.name+' first.'
+    return {message,reason}
+  }
+}
+
+function requireSettledCritical(item,combat){
+  const pending=pendingSummonCritical(item,combat)
+  if(pending)throw new Error(pending.reason)
+}
 
 export function requireSummonTurn(item,scene,combat=globalThis.game.combat) {
   const owner=item.actor
@@ -66,6 +88,7 @@ export function renderSummonPreview(container,item,scene){
 // Never hide the original token as an intermediate step of Redeploy.
 // All writes, including the paid receipt, belong to one Foundry batch.
 export async function summonOperations(item,scene,zone,redeploy,expected,encounter){
+  if(redeploy)requireSettledCritical(item,encounter)
   const owner=item.actor
   const {entry,state,plan,revive,signature}=reviewSummon(item,scene,encounter)
   if(expected && expected!==signature)throw new Error('Summon costs or turn changed. Review again.')
@@ -106,6 +129,7 @@ export async function summonOperations(item,scene,zone,redeploy,expected,encount
   const declaration={action:'create',documentName:'ChatMessage',data:[message]}
   operations.push(declaration)
   await recordSummon(operations,owner,entry,declaration)
+  if(redeploy)requireSettledCritical(item,encounter)
   if(reviewSummon(item,scene,encounter).signature!==signature)throw new Error('Review this Summon again.')
   return operations
 }
@@ -114,6 +138,12 @@ export async function unsummon(item,scene){
   const turn=requireSummonTurn(item,scene)
   const token=tokenFor(item,scene)
   if(!token||removed(item))throw new Error('Review the current deployment.')
+  const pending=pendingSummonCritical(item)
+  if(pending){
+    globalThis.ui?.notifications?.info(pending.reason)
+    await openCardPrompt(pending.message)
+    return
+  }
   const key='flags.mutts.placements.'+turn.combat+'.children.'+independentEntry(item).id
   const ops=[documentUpdate(item.actor,{[key]:null}),tokenMoves(token,null)]
   // Keep both the Independent's balance and this turn's grant receipt.
