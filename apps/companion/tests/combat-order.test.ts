@@ -711,6 +711,23 @@ test('Automatic Critical retains the player’s die until the GM settles the pay
   assert.throws(()=>applyCommand(room,'gm',decision),/pending roll/)
 })
 
+test('Automatic Critical failure only offers Overextended Effort when payment leaves AP',()=>{
+  for(const ap of [1,2]){
+    const {a,b,room,bite,pay}=reactionEncounter('trigger.on-attack','opposition.defend','restriction.reactive','restriction.automatic','range.self-only')
+    b.play.root.ap=ap
+    applyCommand(room,'gm',bite)
+    const request=pay(b,100,b,bite.useId)
+    applyCommand(room,'player',request)
+    const decision={type:'gm-critical' as const,id:b.id,useId:request.useId,choice:'Overextended Effort'}
+    assert.equal(room.actors[1].review?.gmRoll?.options.includes(decision.choice),ap>1)
+    if(ap===1)assert.throws(()=>applyCommand(room,'gm',decision),/Critical outcome/)
+    applyCommand(room,'gm',ap>1?decision:{...decision,choice:'Fail Miserably'})
+    assert.equal(b.play.root.ap,0)
+    assert.equal(b.play.root.skillUses?.[0].paymentReceipt?.includes('Overextended Effort −1 AP'),ap>1)
+    assert.equal(a.play.root.ap,2)
+  }
+})
+
 test('A lone final result Reaction sees movement, Immobile and Stamina, and cannot be skipped in Manual',()=>{
   for(const result of ['move','stamina','immobile']){
     const {a,command,room,offers}=reactionEncounter(result==='stamina'?'trigger.on-stamina':'trigger.on-move',
@@ -2193,16 +2210,17 @@ test('Edition 55 · an absent Summon keeps AP until owner turn end, skips grants
   assert.equal(pool().ap,4)
 })
 
-test('Edition 55 · transferring a removed Summon moves its pool and leaves the turn grant with the right owner',()=>{
-  for(const incoming of [0,2])for(const active of [0,1]){
+test('Edition 55 · transferring a Summon moves its pool and leaves the turn grant with the right owner',()=>{
+  for(const incoming of [0,2])for(const active of [0,1])for(const mode of ['absent','deployed','redeploy','recovery']){
+    if(!active && mode!=='absent')continue
     const a=participant('Rowan'),b=participant('Alex'),room=encounter(a,b),id=crypto.randomUUID()
     a.sheet.skills=[{id,name:'Prism',description:'',function:'Independent',total:20,buildPoints:null,
-      entity:emptyIndependentBuild(),tags:[tag('independent.summon'),tag('reward-unique.transferable'),
+      entity:emptyIndependentBuild(),tags:[tag('independent.summon'),tag('independent.detached'),tag('reward-unique.transferable'),
         tag('reward-independent.no-improvement'),tag('independent.autonomous-n',{N:'2'})]}]
     for(const h of [a,b]){
       h.play=resolveCorePlay(h.play,h.sheet)
       h.play.root.ap=4
-      Object.assign(h,{position:2,review:{children:h===a?{[id]:null}:{}}})
+      Object.assign(h,{position:2,review:{children:h===a?{[id]:mode==='absent'?null:2}:{}}})
       room.owners[h.id]=h.name
     }
     a.play.independent[0].state.ap=incoming
@@ -2223,13 +2241,27 @@ test('Edition 55 · transferring a removed Summon moves its pool and leaves the 
     transfer(a,b)
     if(!active)transfer(b,a)
     const summon=(to:number|null)=>applyCommand(room,owner.name,{type:'turn-task',id:owner.id,revision:owner.revision,round:room.round,action:'summon',owner:id,to})
-    summon(2)
-    assert.equal(owner.play.independent[0].state.ap,incoming+2)
+    assert.equal(owner.play.independent[0].state.ap,incoming,'transfer alone gives no AP')
+    if(mode==='recovery'){
+      for(const defeated of [true,false]){
+        const play=structuredClone(owner.play)
+        Object.assign(play.independent[0].state,{damage:defeated?100:0,defeated})
+        applyCommand(room,'gm',{type:'play',id:owner.id,play})
+      }
+    }else if(mode==='redeploy'){
+      room.actors[1].review!.done=[JSON.stringify([undefined,'Stamina'])]
+      applyCommand(room,owner.name,{type:'turn-task',id:owner.id,revision:owner.revision,round:3,action:'redeploy',owner:id,to:3})
+    }else{
+      if(mode==='deployed')summon(null)
+      summon(2)
+    }
+    const expected=mode==='recovery'?2:incoming+2
+    assert.equal(owner.play.independent[0].state.ap,expected,mode)
     summon(null)
     const other=active?a:b
     transfer(owner,other)
     transfer(other,owner)
     summon(2)
-    assert.equal(owner.play.independent[0].state.ap,incoming+2)
+    assert.equal(owner.play.independent[0].state.ap,expected)
   }
 })

@@ -131,7 +131,7 @@ test('Skill Rules · receipts gate every cost and cleanup closes a previously pa
   assert.throws(()=>checkRoll(message,'abc_0'),/expired/)
 })
 
-test('Paying Skill Costs · AP and Damage are prepared together, including both Critical payment choices', async()=>{
+test('Paying Skill Costs · AP and Damage are prepared together, including both Critical payment choices', async t=>{
   const {newActor}=await import('../src/exchange.ts')
   const {prepareDebit}=await import('../src/skill-debit.js')
   const actor={...newActor('character','Scout'),uuid:'Actor.scout',isOwner:true,documentName:'Actor',effects:[],getFlag:()=>undefined}
@@ -139,6 +139,13 @@ test('Paying Skill Costs · AP and Damage are prepared together, including both 
   data.play.root.ap=3
   actor.system.portable=JSON.stringify(data)
   const roll={funding:{id:'ap/Actor.scout'},payment:{amount:2},costs:[{kind:'damage',amount:1}]}
+  const original=globalThis.game
+  t.after(()=>{globalThis.game=original})
+  globalThis.game={}
+  const effort={...roll,critical:true,degrees:-2,criticalChoice:'effort'}
+  assert.throws(()=>prepareDebit(actor,effort),/No Action Points/)
+  globalThis.game.combat={started:true,round:2,combatants:[{actor}]}
+  assert.throws(()=>prepareDebit(actor,{...effort,payment:{amount:3}}),/No Action Points/)
   for(const [choice,ap] of [[undefined,1],['effort',0],['free',3]]){
     const result=prepareDebit(actor,{...roll,critical:!!choice,degrees:choice==='effort'?-2:3,criticalChoice:choice})
     const next=JSON.parse(result.changes['system.portable']).play.root

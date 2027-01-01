@@ -6,7 +6,7 @@ import type { Review } from './turn-review.ts'
 
 // Independent Tags · Autonomous N. The balance lives on the Independent.
 // The once-per-turn receipt belongs to the owner, even after a transfer.
-export function grantAutonomous(actor: {sheet?:CharacterSheet; play?:PlayState; review?:Review}, round:number) {
+export function grantAutonomous(actor: {sheet?:CharacterSheet; play?:PlayState; review?:Review}, round:number, deployed?:string) {
   const {review}=actor
   if (!actor.play || !actor.sheet || review?.arriving || round<2 || review?.round!==round || !review.autonomousDue?.length) return
   const remaining=[]
@@ -14,6 +14,11 @@ export function grantAutonomous(actor: {sheet?:CharacterSheet; play?:PlayState; 
     const skill=actor.sheet.skills.find(s=>s.id===grant.id)
     if(!skill || !autonomousAmount(coreReference,skill) || review.autonomousGranted?.includes(grant.id))continue
     if(review.children?.[grant.id]===null || entityPlay(actor.play,grant.id).defeated){
+      // Once absent or Defeated, the next deployment or recovery qualifies.
+      remaining.push(grant.onReturn ? {...grant,onReturn:false} : grant)
+      continue
+    }
+    if(grant.onReturn && grant.id!==deployed){
       remaining.push(grant)
       continue
     }
@@ -33,8 +38,9 @@ export function transferAutonomous(from:Review|undefined,to:Review|undefined,ski
     if(!from.autonomousGranted && !from.autonomousDue.some(grant=>grant.id===id))from.autonomousGranted=[id]
     from.autonomousDue=from.autonomousDue.filter(grant=>grant.id!==id)
   }
-  if(to?.round && waiting && !to.autonomousGranted?.includes(id) && !to.autonomousDue?.some(g=>g.id===id)){
-    ;(to.autonomousDue??=[]).push({id,name,ap})
+  // A transfer alone is not a deployment. Even a deployed arrival may qualify later this turn.
+  if(to?.round && !to.autonomousGranted?.includes(id) && !to.autonomousDue?.some(g=>g.id===id)){
+    ;(to.autonomousDue??=[]).push({id,name,ap,...(!waiting && {onReturn:true})})
   }
 }
 

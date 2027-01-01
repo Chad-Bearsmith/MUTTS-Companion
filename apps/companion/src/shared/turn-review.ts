@@ -58,7 +58,7 @@ export type Review = {
   initial?: string[]
   automatic?: string[]
   autonomousGranted?: string[]
-  autonomousDue?: {id:string; name:string; ap:number}[]
+  autonomousDue?: {id:string; name:string; ap:number; onReturn?:boolean}[]
 }
 export type TaskCommand = { type: 'turn-task'; id: string; revision: number; round: number } & (
   | { action:'application';event:string }
@@ -561,6 +561,7 @@ export function complete(room: Order, cmd: TaskCommand) {
     }
     if(occurrence)a.review={...a.review,lastMove:undefined,reactionTask:{...occurrence,success:position(a,cmd.owner)===cmd.to}}
     save(a,()=>next)
+    if(cmd.action!=='move' && cmd.to!==null && room.turn===a.id)grantAutonomous(a,room.round,cmd.owner)
     return transferDelays(room,a,added)
   }
   if (cmd.action === 'deploy') {

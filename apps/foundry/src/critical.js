@@ -1,7 +1,8 @@
 import { deleteField } from './field-deletion.js'
 import {settleDebit} from './skill-debit.js'
 // Basics & Dice Rules → Criticals. Specific roll tables provide their own consequences.
-import {gmChoosesCritical,rollExpired} from './roll-status.js'
+import {canHoldAP} from './combat-phases.js'
+import {gmChoosesCritical,rollExpired,rollEncounter} from './roll-status.js'
 import {affectedCharacters} from './group-check.js'
 import {commitReceipt} from './card-receipt.js'
 import {documentUpdate} from './cleanup.js'
@@ -10,6 +11,19 @@ import {button,choose,el} from './controls.js'
 
 const success={double:'Double the Outcome',free:'No Effort',flair:'Flair · Advantage on Next Roll',unhindered:'Without Hindrance'}
 const failure={double:'Double the Failure',effort:'Overextended Effort · Lose 1 AP',misery:'Fail Miserably · Disadvantage on Next Roll',complication:'Narrative Complication'}
+// Criticals · keep old receipts readable. New choices must have a real AP
+// consequence, including when a chat card is reopened or a GM answers later.
+export function criticalOptions(doc,roll,group){
+  const options={...(roll.degrees<0?failure:success)}
+  const combat=!group && !roll.deploymentCombat && (rollEncounter(roll) || roll.payment)
+  if(!combat || roll.payment?.innate || !roll.payment)delete options.free
+  if(options.effort){
+    const payer=combat && doc && (currentScope(doc).state.ap==null ? doc.actor : doc)
+    if(!payer || !canHoldAP(payer) || !(currentScope(payer).state.ap>0))delete options.effort
+  }
+  return options
+}
+
 export function nextModes(doc){
   const modes=doc?.getFlag?.('mutts','nextRollModes')??{}
   return {ids:Object.keys(modes),nextAdvantage:Object.values(modes).includes('advantage'),nextDisadvantage:Object.values(modes).includes('disadvantage')}
@@ -61,7 +75,7 @@ export function criticalControl(message,roll,delegate){
     return message.isAuthor || (message.blind && gm)
   }
   if(!allowed()){section.append(el('p',pending?'Awaiting GM Selection':gmChoosesCritical(roll)?'Awaiting GM Choice':'Awaiting Roller’s Choice'));return section}
-  const select=!pending && choose(section,'Outcome',[['','Choose an Outcome'],...Object.entries(options)])
+  const select=!pending && choose(section,'Outcome',[['','Choose an Outcome'],...Object.entries(criticalOptions(doc,roll,group))])
   const boxes=[]
   if(group?.initiator && gm){
     section.append(el('strong','Affected Characters'))
@@ -105,6 +119,8 @@ export async function commitCritical(message,roll,choice,allowed,selected){
   function check(){
     const live=message.getFlag('mutts','rollCard')
     if(rollExpired(live??roll))throw new Error('This roll has expired.')
+    if(!Object.hasOwn(criticalOptions(doc,live??roll,group),choice) && !live?.pendingCritical)
+      throw new Error('Review the available Critical outcomes.')
     if(live && gmChoosesCritical(live) && !globalThis.game.user.isGM)throw new Error('Awaiting GM Choice.')
     if(!allowed() || live?.criticalChoice || live?.pendingCritical!==roll.pendingCritical ||
       (live?.pendingCritical && live.pendingCritical!==choice))throw new Error('Review the latest Critical choice.')
@@ -138,7 +154,8 @@ export async function commitCritical(message,roll,choice,allowed,selected){
       if(payer && !payer.isOwner)throw new Error('An owner of the AP pool must resolve this choice.')
       if(payer){
         const stored=JSON.parse(payer.system.portable),state=storedState(payer,stored)
-        state.ap=Math.max(0,(state.ap??0)-1)
+        if(!(state.ap>0))throw new Error('No Action Points available to lose.')
+        state.ap--
         update(payer,{'system.portable':JSON.stringify(stored)})
       }
     }

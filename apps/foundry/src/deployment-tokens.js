@@ -1,4 +1,4 @@
-import {independentEntry, mapped, nearest, tokenFor, tokenMoves, size} from './zone-position.js'
+import {independentEntry, mapped, nearest, tokenFor, tokenPlacement, size} from './zone-position.js'
 
 // Imported Independent portraits live in the portable Skill. File-picker
 // images live on the Foundry Item, just as they do on the play sheet.
@@ -14,29 +14,46 @@ export function tokenAt(item,board,point){
   },{parent:board.scene})
 }
 
-// Plan existing and new tokens in one batch. Reserve the destination of
-// each token before looking for the next open spot, including on unmapped scenes.
+// Deployment is one batch. Every token in it vacates its starting position.
+// A null reservation contributes no footprint, including after Unsummon.
 export async function deploymentTokens(member,zone,children) {
   const main=member.token,scene=main.parent
-  const moves=tokenMoves(main,zone,undefined,children)
-  const reserved=new Map(),data=[]
-  for(const move of moves.updates){
-    const token=scene.tokens.get(move._id)
-    reserved.set(token.id,{x:move.x??token.x,y:move.y??token.y,...size(token)})
-  }
-  const origin=reserved.get(main.id)
+  const rows=[{token:main,zone,key:main.id}]
   for(const item of member.actor.items){
     if(item.type!=='skill'||!item.system.portable)continue
     const entry=independentEntry(item)
+    if(entry.function!=='Independent'||!Object.hasOwn(children,entry.id))continue
     const target=children[entry.id]
-    if(entry.function!=='Independent'||!target||tokenFor(item,scene))continue
-    const token=await tokenAt(item,{scene,grid:scene.grid},origin)
-    const coords=nearest(token,mapped(scene)?target:null,reserved,origin)
-    reserved.set(item.uuid,{...coords,...size(token)})
+    const existing=tokenFor(item,scene)
+    if(!existing && target===null)continue
+    const token=existing??await tokenAt(item,{scene,grid:scene.grid},main)
+    rows.push({token,zone:target,key:existing?.id??item.uuid,create:!existing})
+  }
+  const reserved=new Map(rows.map(row=>[row.key,null]))
+  const hasZones=mapped(scene)
+  // Larger footprints get first choice. Break ties consistently across sheet sorts.
+  const area=({token})=>{const {w,h}=size(token);return w*h}
+  const active=rows.filter(row=>row.zone!==null).sort((a,b)=>
+    area(b)-area(a) || Number(b.token===main)-Number(a.token===main) ||
+    Number(!!a.create)-Number(!!b.create) || a.key.localeCompare(b.key))
+  for(const {token,zone:target,key,create} of active){
+    const origin=create ? reserved.get(main.id)??main : token
+    const coords=nearest(token,hasZones?target:null,reserved,origin,!create)
+    reserved.set(key,{...coords,...size(token)})
+  }
+  const updates=[],data=[]
+  for(const {token,key,zone:target,create} of rows){
+    const place=reserved.get(key)
+    const coords=place && {x:place.x,y:place.y}
+    if(!create){
+      updates.push(tokenPlacement(token,target,coords))
+      continue
+    }
     const source=token.toObject()
     source.flags.mutts.zone=target
     if(main.hidden)source.hidden=true
     data.push({...source,...coords})
   }
+  const moves={action:'update',documentName:'Token',parent:scene,updates,muttsRelocate:true,animate:false}
   return data.length ? [moves,{action:'create',documentName:'Token',parent:scene,data}] : [moves]
 }

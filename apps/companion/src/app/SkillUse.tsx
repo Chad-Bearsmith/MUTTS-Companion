@@ -243,7 +243,7 @@ export function SkillUse({ character, play, owner, skill:printed,total,inTracker
   const ignored=[...ignoredBanes(skill,selfKey,state.effects,declared,picks,deferred)]
   const entry={raw:Number(die),mode:rollMode,choice:critical}
   const roll={sheet,entry,base:awaitingDamage||rollTotal===null?null:adjusted.total,ignored}
-  const resultRoll=evaluateRoll(entry,roll.base,state,skill,ignored)
+  const resultRoll=evaluateRoll(entry,roll.base,state,skill,ignored,plan)
   const gm=plan.automatic||!resultRoll.ok
   const {choice,options,degrees}=resultRoll
   const tableTask=expertise&&!tracked

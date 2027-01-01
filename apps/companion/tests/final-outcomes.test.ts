@@ -230,6 +230,9 @@ test('Edition 50 · outside combat an Expertise delay saves the roll without AP 
   const timing={when:'Indefinitely',deferred:false}
   const {combat}=prepareCombatUse(expertise,fresh(),'',60,[],[],timing)
   const id=crypto.randomUUID()
+  // Criticals and Action Points · a forged table choice cannot claim AP was lost.
+  assert.throws(()=>paySkill(a.play,expertise,undefined,'ap','parent',combat,undefined,id,undefined,'Ordinary',
+    {sheet:a.sheet,entry:{raw:100,mode:'Ordinary',choice:'Overextended Effort'},base:60,ignored:[]},[]),/Critical outcome/)
   const paid=paySkill(a.play,expertise,undefined,'ap','parent',combat,undefined,id,undefined,'Ordinary',
     {sheet:a.sheet,entry:{raw:41,mode:'Ordinary'},base:60,ignored:[]},[])
   assert.ok(isPlayState(paid,a.sheet))

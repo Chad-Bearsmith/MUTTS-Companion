@@ -59,7 +59,11 @@ test('Assisting success fixes the roller’s choice and waits for a GM before ap
   const writes=[]
   const message={author:user,getFlag:(_,key)=>key==='groupRoll'?group:roll,
     setFlag:(_,key,value)=>{writes.push([key,value]);roll.pendingCritical=value}}
-  await assert.rejects(commitCritical(message,roll,'effort',()=>true))
+  const degrees=roll.degrees
+  roll.degrees=-7
+  await assert.rejects(commitCritical(message,roll,'effort',()=>true),/available Critical/)
+  roll.degrees=degrees
+  await assert.rejects(commitCritical(message,roll,'free',()=>true),/available Critical/)
   await assert.rejects(commitCritical(message,roll,'flair',()=>false))
   await commitCritical(message,roll,'flair',()=>true)
   await assert.rejects(commitCritical(message,roll,'double',()=>true))

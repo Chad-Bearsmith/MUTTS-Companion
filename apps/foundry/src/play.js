@@ -74,15 +74,15 @@ export function actorBackup(actor) {
   return exportActor(actor)
 }
 
-export function gameplayBackup(actor, amend) {
-  const build = () => projectGameplay(actor, amend)
-  return amend ? build() : readOnce(actor, build)
+export function gameplayBackup(actor, amend, encounter) {
+  const build = () => projectGameplay(actor, amend, encounter)
+  return amend || encounter ? build() : readOnce(actor, build)
 }
 
-function projectGameplay(actor, amend) {
+function projectGameplay(actor, amend, encounter) {
   const record = actorRecord(actor)
   amend?.(record)
-  const combat=combatFor(actor)
+  const combat=encounter??combatFor(actor)
   const placement=combat && memberPlacement(memberFor(actor,actor.token,combat),combat)
   const children=placement && !recoveryRemoved(actor,combat) ? {...placement.children} : undefined
   if(children)for(const item of actor.items){
@@ -122,7 +122,7 @@ export function thresholds(doc, record, state, independent) {
   return limits
 }
 
-export function currentScope(doc, change) {
+export function currentScope(doc, change, encounter) {
   if(isZone(doc))return {state:{effects:zoneSources(doc)},limits:{}}
   const item = doc.documentName === 'Item'
   const independent = item ? independentEntry(doc) : undefined
@@ -130,7 +130,7 @@ export function currentScope(doc, change) {
     if(independent && !raw.play.independent.some(s=>s.id===independent.id))
       raw.play.independent.push({id:independent.id,state:emptyEntityPlay(null)})
     Object.assign(scope(raw,independent),change)
-  })).characters[0]
+  }),encounter).characters[0]
   const state = scope(record, independent)
   return { record, state, independent, limits: thresholds(doc, record, state, independent) }
 }
@@ -769,8 +769,8 @@ export function registerCards() {
   })
 }
 
-export async function enforceThreshold(doc) {
-  const scope=currentScope(doc)
+export async function enforceThreshold(doc,encounter) {
+  const scope=currentScope(doc,undefined,encounter)
   const { state, limits } = scope
   const result = applyDefeatThreshold(state, limits.defeat, doc.type==='enemy'||locked(doc,scope))
   if (result.damage === state.damage && result.defeated === state.defeated && result.ap === state.ap) return

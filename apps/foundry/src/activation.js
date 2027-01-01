@@ -20,9 +20,9 @@ function deploymentFor(member,record){
   const occupied=Array.from(member.parent.combatants).flatMap(c=>{
     if(!c.actor||c===member||tokenSide(c.token)===tokenSide(member.token))return []
     const p=placementOf(c)
-    return p?[zoneOf(c.token)??p.zone,...Object.values(p.children)]:[]
+    return p?[zoneOf(c.token,member.parent)??p.zone,...Object.values(p.children)]:[]
   })
-  return deployment(record.sheet,record.play,occupied,zoneOf(member.token),sceneZones(member.token?.parent ?? member.parent.scene ?? globalThis.canvas?.scene))
+  return deployment(record.sheet,record.play,occupied,zoneOf(member.token,member.parent),sceneZones(member.token?.parent ?? member.parent.scene ?? globalThis.canvas?.scene))
 }
 const deploymentQuery='mutts.confirmDeployment'
 const pending=new Set()
@@ -33,12 +33,16 @@ export function registerDeploymentQuery(){
   globalThis.CONFIG.queries[deploymentQuery]=handleDeployment
 }
 export async function handleDeployment(data,{user}){
-  const combat=currentEncounter()
+  // The active GM can be preparing another map. Resolve the Player's encounter
+  // from world documents, then revalidate it before committing the batch.
+  const encounter=()=>globalThis.game.combats?.get?.(data?.combat) ?? globalThis.game.combat
+  const combat=encounter()
   const member=combat?.combatants.get(data?.member)
   function authorize(){
     const scene=member?.token?.parent
     if(!globalThis.game.user.isActiveGM || !user?.active || !scene?.active ||
-      scene.id!==data.scene || user.viewedScene!==scene.id ||
+      scene.id!==data.scene || user.viewedScene!==scene.id || !combat.started || combat.active===false ||
+      (combat.scene && combat.scene.id!==scene.id) || encounter()!==combat || combat.combatants.get(data.member)!==member ||
       combat.id!==data.combat || combat.round!==data.round || member.token.flags?.mutts?.independentItem ||
       !member.actor?.testUserPermission(user,'OWNER'))
       throw new Error('Review ownership and the current combat scene.')
@@ -52,21 +56,22 @@ export async function handleDeployment(data,{user}){
 export function activationPrompt(doc,skill,toggle,member,request){
   if(!doc?.isOwner||removed(doc))return
   const owner=doc.documentName==='Item'?readItem(doc).entry:undefined
-  const {record,state}=currentScope(doc)
+  const encounter=request ? member.parent : undefined
+  const {record,state}=currentScope(doc,undefined,encounter)
   const {sheet,play}=record
   const groups=activationGroups(sheet,play,owner)
   const round=member?.parent.round
   const expected=JSON.stringify([sheet,state,play.root.ap,play.root.defeated])
   const validPlacement=()=>{
     const combat=member.parent
-    return doc.isOwner && combat===currentEncounter() && combat.round===round &&
+    return doc.isOwner && combat===(encounter??currentEncounter()) && combat.round===round &&
       combat.combatants.get(member.id)===member && member.actor===doc &&
       (round===1 ? combat.combatant===member : needsDeployment(member)) && !placementOf(member)
   }
   const submit=async(choice,receipt,placement)=>{
     if(removed(doc))throw new Error('Summon this Independent first.')
     if(!member && deploying(doc))throw new Error('Declare active Boons through Deployment.')
-    const live=currentScope(doc)
+    const live=currentScope(doc,undefined,encounter)
     if(!doc.isOwner || expected!==JSON.stringify([live.record.sheet,live.state,live.record.play.root.ap,live.record.play.root.defeated]))
       throw new Error('The sheet changed. Reopen the declaration.')
     const activated=groups.length?activate(sheet,play,owner,choice):play
@@ -142,7 +147,7 @@ export function activationPrompt(doc,skill,toggle,member,request){
     request?.authorize()
     if(member&&!validPlacement())throw new Error('Deployment has changed.')
     await globalThis.foundry.documents.modifyBatch(operations)
-    await enforceThreshold(doc)
+    await enforceThreshold(doc,encounter)
     return true
   }
   const confirm=async(...args)=>{

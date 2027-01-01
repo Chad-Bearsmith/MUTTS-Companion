@@ -663,11 +663,20 @@ test('Edition 54 · manual Expertise applies the selected cost once and resets I
     await expect(box).not.toBeChecked()
     await expect(dialog).toContainText('2 AP')
     await expect(dialog).not.toContainText('Action Points')
+    const die=page.locator('.roll-dice input')
+    const outcomes=dialog.getByLabel('Critical Outcome')
+    await die.fill('100')
+    await expect(outcomes).toBeVisible()
+    await expect(outcomes).not.toContainText('Overextended Effort')
+    await die.fill('11')
+    await expect(outcomes).not.toContainText('No Effort')
+    await die.fill('100')
     const mode=(await dialog.getByRole('combobox',{name:'Roll Mode'}).boundingBox())!
     const checkbox=(await box.boundingBox())!
     expect(checkbox.x).toBeGreaterThan(mode.x+mode.width)
     expect(checkbox.y).toBeLessThan(mode.y+mode.height)
     await box.check()
+    await expect(outcomes).toContainText('Overextended Effort')
     await expect(dialog).toContainText('3 → 1')
     if(width===360)await button('Close').click()
   }

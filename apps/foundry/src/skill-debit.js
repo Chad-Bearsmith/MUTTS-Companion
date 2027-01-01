@@ -96,7 +96,8 @@ export function prepareDebit(user,roll){
   }
   if(roll.criticalChoice==='effort'){
     const payer=currentScope(user).state.ap==null?user.actor:user
-    if(payer && state(payer).ap>0)spend(payer,1)
+    if(!payer || !canHoldAP(payer) || !(state(payer).ap>0))throw new Error('No Action Points available to lose.')
+    spend(payer,1)
   }
   const costsAt=receipt.length
   let effects
@@ -172,6 +173,7 @@ export function settleDebit(user,roll,id,choice){
       const tracker=target.trackers.find(t=>t.id===paid.counter)
       if(tracker)tracker.count=Math.min(tracker.resetTo??Number.MAX_SAFE_INTEGER,tracker.count+1)
     }
+    if(amount<0 && (live.defeated || !canHoldAP(doc) || !(live.ap>0)))throw new Error('No Action Points available to lose.')
     if(live.ap!=null && !live.defeated && amount && canHoldAP(doc)){
       target.ap=Math.max(0,live.ap+amount)
       if(!Number.isSafeInteger(target.ap))throw new Error('Action Points out of range.')

@@ -687,10 +687,11 @@ function applyRoomCommand(room: Room, key: string, cmd: Command, deciding=false)
         if(!gm && printed.tags.some(t=>t.reference?.definitionId==='restriction.automatic')){
           check(cmd.type==='combat-pay'&&roll&&cmd.useId&&isId(cmd.useId),'Enter the D100 result.')
           check(!actor.review?.gmRoll,'Awaiting GM Choice')
-          const rolled=evaluateRoll(roll.entry,roll.base,entityPlay(resolveCorePlay(actor.play??emptyPlay(),actor.sheet),cmd.owner),skill,roll.ignored)
+          const cost=skillCostPlan(skill,actor.play!,independent,cmd.payment,cmd.pool,false,undefined,!deployed)
+          const rolled=evaluateRoll(roll.entry,roll.base,entityPlay(resolveCorePlay(actor.play??emptyPlay(),actor.sheet),cmd.owner),skill,roll.ignored,cost)
           if(rolled.crit){
             if(!cmd.timing?.deferred)declareCompulsion(skillEffectOptions(skill,[]),cmd.compulsion)
-            check(skillCostPlan(skill,actor.play!,independent,cmd.payment,cmd.pool,false,undefined,!deployed).available,'Review the current resources.')
+            check(cost.available,'Review the current resources.')
             check(!cmd.entry?.choice&&cmd.payment!=='critical','Only the GM may choose this Critical outcome.')
             actor.review={...actor.review,gmRoll:{reserved:true,command:structuredClone({...cmd,reactionRole:role,interpose:redirect}),...(trigger&&{trigger:{source:trigger.source,recipients:trigger.recipients}}),name:skill.name,options:rolled.options,degrees:rolled.deg}}
             actor.revision++

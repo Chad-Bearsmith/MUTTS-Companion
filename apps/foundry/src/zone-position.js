@@ -77,11 +77,11 @@ export function at(t, position) {
     elevation: position.elevation ?? t.elevation,
   })
 }
-export function zoneOf(t) {
+export function zoneOf(t,combat=currentEncounter()) {
   if (!t) return
   const doc = tokenDoc(t)
-  if (removed(doc)) return
-  const place = placement(doc)
+  if (removed(doc,combat)) return
+  const place = placement(doc,combat)
   const saved =
     t.flags?.mutts?.zone ??
     (doc?.documentName === 'Item' ? place?.children?.[independentEntry(doc).id] : place?.zone)
@@ -98,14 +98,17 @@ export function fixed(doc) {
 }
 // Test actual token footprints against other tokens. Prefer grid positions,
 // falling back to a finer scan for narrow Regions and gridless scenes.
-export function nearest(t, to, reserved = new Map(), origin = t) {
+export function nearest(t, to, reserved = new Map(), origin = t, keep = false) {
   const { w, h } = size(t),
     scene = t.parent,
     { sceneRect: r } = scene.dimensions
   const blocked = Array.from(scene.tokens)
     .filter((o) => o !== t && !o.flags?.mutts?.removed && !reserved.has(o.id))
     .map((o) => ({ ...size(o), x: o.x, y: o.y }))
-    .concat([...reserved.values()])
+    .concat([...reserved.values()].filter(Boolean))
+  const open = (x,y) => (to == null || at(t, {x,y}).includes(to)) &&
+    !blocked.some(b => b.x < x+w && x < b.x+b.w && b.y < y+h && y < b.y+b.h)
+  if (keep && open(t.x,t.y)) return {x:t.x,y:t.y}
   let best,
     min = Infinity
   for (const step of [scene.grid.size, Math.max(8, scene.grid.size / 4)]) {
@@ -114,8 +117,7 @@ export function nearest(t, to, reserved = new Map(), origin = t) {
         const distance = (origin.x - x) ** 2 + (origin.y - y) ** 2
         if (
           distance >= min ||
-          (to != null && !at(t, { x, y }).includes(to)) ||
-          blocked.some((b) => b.x < x + w && x < b.x + b.w && b.y < y + h && y < b.y + b.h)
+          !open(x,y)
         )
           continue
         min = distance
@@ -129,27 +131,25 @@ export function nearest(t, to, reserved = new Map(), origin = t) {
     )
   return best
 }
-export function tokenMoves(t, to, point, children) {
-  const scene = t.parent,
-    reserved = new Map(),
-    updates = []
+// Removal hides the token without forgetting a GM's existing visibility choice.
+export function tokenPlacement(token, zone, coords) {
+  if (zone === null) return { _id:token.id, hidden:true, 'flags.mutts.removed':true,
+    ...(!token.flags?.mutts?.removed && token.hidden && {'flags.mutts.hiddenBeforeRemoval':true}) }
+  return { _id:token.id, 'flags.mutts.zone':zone, ...coords,
+    ...(coords && mapped(token.parent) && {'flags.mutts.gap':''}),
+    ...(token.flags?.mutts?.removed && {hidden:!!token.flags.mutts.hiddenBeforeRemoval, 'flags.mutts.removed':false,
+      ...(token.flags.mutts.hiddenBeforeRemoval && {'flags.mutts.hiddenBeforeRemoval':false})}) }
+}
+
+export function tokenMoves(t, to, point) {
+  const scene = t.parent, reserved = new Map(), updates = []
   function add(token, n, coords) {
-    if (n === null) {
-      updates.push({ _id: token.id, hidden: true, 'flags.mutts.removed': true,
-        ...(!token.flags?.mutts?.removed && token.hidden && {'flags.mutts.hiddenBeforeRemoval': true}) })
-      return
+    let chosen
+    if (n !== null && mapped(scene)) {
+      chosen = coords ?? (at(token,token).includes(n) && !reserved.size ? {x:token.x,y:token.y} : nearest(token,n,reserved))
+      reserved.set(token.id, {...chosen,...size(token)})
     }
-    const data = { _id: token.id, 'flags.mutts.zone': n }
-    if (token.flags?.mutts?.removed) Object.assign(data, { hidden: !!token.flags.mutts.hiddenBeforeRemoval, 'flags.mutts.removed': false,
-      ...(token.flags.mutts.hiddenBeforeRemoval && {'flags.mutts.hiddenBeforeRemoval':false}) })
-    if (mapped(scene)) {
-      const chosen =
-        coords ??
-        (at(token, token).includes(n) && !reserved.size ? { x: token.x, y: token.y } : nearest(token, n, reserved))
-      Object.assign(data, chosen, { 'flags.mutts.gap': '' })
-      reserved.set(token.id, { ...chosen, ...size(token) })
-    }
-    updates.push(data)
+    updates.push(tokenPlacement(token,n,chosen))
   }
   add(t, to, point)
   if (!t.flags?.mutts?.independentItem)
@@ -158,8 +158,7 @@ export function tokenMoves(t, to, point, children) {
       const item = tokenDoc(other)
       if (!item || item.actor?.uuid !== t.actor?.uuid) continue
       const entry = independentEntry(item)
-      if (children && Object.hasOwn(children, entry.id)) add(other, children[entry.id])
-      else if (!removed(item) && independentRules(entry).anchored) add(other, to)
+      if (!removed(item) && independentRules(entry).anchored) add(other, to)
     }
   return { action: 'update', documentName: 'Token', parent: scene, updates, muttsRelocate: true, animate: false }
 }

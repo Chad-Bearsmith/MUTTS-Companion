@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { EncounterStorage, privatePart } from './storage.js'
+import { EncounterStorage, privatePart, stageEncounter } from './storage.js'
 import { encounterParts, differences, applyUpdate } from '../../apps/companion/src/shared/parts.ts'
 
 function database() {
@@ -117,4 +117,31 @@ test('an empty roster keeps pending delays private across Worker hibernation unt
   delete room.waitingDelays
   records.commit({put:[['private',privatePart(room)]],remove:[]},1001)
   assert.deepEqual(new EncounterStorage(db).load(),room)
+})
+
+test('A rejected GM decision preserves the pending die and Autonomous grant for retry', () => {
+  const db=database(), records=new EncounterStorage(db)
+  const review={gmRoll:{command:{entry:{raw:22}}}, autonomousDue:[{id:'pet',ap:2}], autonomousGranted:[], automatic:[]}
+  const actor={id:'a',revision:1,targets:{},review}
+  const room={actors:[actor],round:3,revision:1,turn:'a',gmKey:'gm',owners:{a:'player'},numbers:{}}
+  records.commit({put:[...encounterParts(room),['private',privatePart(room)]],remove:[]},1)
+  const before=structuredClone(room)
+  function save(tooLarge) {
+    const staged=stageEncounter(room)
+    const next=staged.actors[0].review
+    assert.equal(next.gmRoll.command.entry.raw,22)
+    delete next.gmRoll
+    next.autonomousGranted.push(next.autonomousDue.shift().id)
+    next.automatic.push('Autonomous · +2 AP')
+    if(tooLarge)staged.actors[0].sheet={art:'P'.repeat(5*1024*1024)}
+    staged.revision++
+    records.commit(differences(encounterParts(room),encounterParts(staged)),2)
+    return staged
+  }
+  assert.throws(()=>save(true),/storage is full/)
+  assert.deepEqual(room,before)
+  assert.deepEqual(new EncounterStorage(db).load(),before)
+  const saved=save(false)
+  assert.deepEqual(new EncounterStorage(db).load(),saved)
+  assert.deepEqual(saved.actors[0].review.autonomousGranted,['pet'])
 })

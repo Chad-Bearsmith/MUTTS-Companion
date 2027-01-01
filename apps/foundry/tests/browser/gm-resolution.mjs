@@ -3,6 +3,7 @@ import test from 'node:test'
 import process from 'node:process'
 import {URL,fileURLToPath} from 'node:url'
 import {build} from 'vite'
+import {newActor} from '../../src/exchange.ts'
 import {chromium} from 'playwright'
 
 test('The roller confirms private effects while legacy declarations and Critical choices retain GM review',async t=>{
@@ -137,8 +138,8 @@ test('The roller confirms private effects while legacy declarations and Critical
 
   // The roller chooses generic Critical Success. Only the GM can choose a Critical Failure.
   for(const page of [player,gm]){
-    await page.evaluate(isGM=>{
-      const roller={uuid:'Actor.pc',id:'pc',documentName:'Actor',isOwner:true,effects:new Map(),flags:{},getFlag:(_,k)=>roller.flags[k]}
+    await page.evaluate(({isGM,actor})=>{
+      const roller={...actor,items:[],uuid:'Actor.pc',id:'pc',documentName:'Actor',isOwner:true,effects:new Map(),flags:{},getFlag:(_,k)=>roller.flags[k]}
       const msg={id:'criticalCard',documentName:'ChatMessage',isAuthor:!isGM,
         getFlag:()=>({}),canUserModify:()=>true}
       globalThis.fromUuidSync=()=>roller
@@ -158,15 +159,19 @@ test('The roller confirms private effects while legacy declarations and Critical
         }
       }}}
       const content=globalThis.document.querySelector('main')
-      globalThis.renderCritical=(degrees,automatic=false)=>{
+      globalThis.renderCritical=(degrees,automatic=false,tracked=true)=>{
+        globalThis.game.combat=tracked?{id:'encounter',started:true,round:2,combatants:[{actor:roller}]}:undefined
+        const data=JSON.parse(roller.system.portable)
+        data.play.root.ap=tracked?1:0
+        roller.system.portable=JSON.stringify(data)
         const message={...msg,id:degrees<0?'failedCard':msg.id}
         globalThis.game.messages.set(message.id,message)
-        const roll={roller:roller.uuid,degrees,automatic,criticalChoiceRequired:true}
+        const roll={roller:roller.uuid,degrees,automatic,criticalChoiceRequired:true,...(tracked?{payment:{amount:1},encounterId:'encounter'}:{previousEncounter:null})}
         message.getFlag=(_,key)=>key==='rollCard'?roll:undefined
         content.replaceChildren(globalThis.surface.criticalControl(message,roll))
       }
       globalThis.renderCritical(7)
-    },page===gm)
+    },{isGM:page===gm,actor:newActor('character','Scout')})
   }
   // Edition 42 · [Automatic] gives the GM all four success choices, even on a player-authored roll.
   const confirm=page=>page.getByRole('button',{name:'Confirm Critical Choice'})
@@ -181,9 +186,15 @@ test('The roller confirms private effects while legacy declarations and Critical
   await gm.getByLabel('Outcome',{exact:true}).selectOption('free')
   await confirm(gm).click()
   await gm.waitForFunction(()=>globalThis.savedChoice==='free')
+  await player.evaluate(()=>globalThis.renderCritical(7,false,false))
+  assert.equal(await player.locator('option[value=free]').count(),0)
+  await gm.evaluate(()=>globalThis.renderCritical(-7,false,false))
+  assert.deepEqual(await gm.getByLabel('Outcome',{exact:true}).locator('option').evaluateAll(rows=>rows.map(o=>o.value)),
+    ['','double','misery','complication'])
   for(const page of [player,gm])await page.evaluate(()=>globalThis.renderCritical(-7))
   assert.equal(await player.getByText('Awaiting GM Choice').count(),1)
   assert.equal(await player.getByRole('button',{name:'Confirm Critical Choice'}).count(),0)
+  assert.equal(await gm.locator('option[value=effort]').count(),1)
   await gm.getByLabel('Outcome',{exact:true}).selectOption('misery')
   await gm.getByRole('button',{name:'Confirm Critical Choice'}).click()
   await gm.waitForFunction(()=>globalThis.savedChoice==='misery')

@@ -5,6 +5,28 @@ import { fileURLToPath, URL } from 'node:url'
 import { chromium } from 'playwright'
 import { build } from 'vite'
 
+// Keep the actual one-shot ready registration in all four Zone fixtures.
+async function installZoneHooks(page){
+  await page.evaluate(()=>{
+    globalThis.startZones=()=>{
+      const pending=new Map()
+      globalThis.Hooks.once=(name,callback)=>pending.set(name,callback)
+      const menus=[]
+      globalThis.game.settings??={}
+      globalThis.game.settings.registerMenu=(namespace,key,config)=>menus.push([namespace,key,config.restricted])
+      globalThis.foundry??={}
+      globalThis.foundry.applications??={api:{ApplicationV2:class {}}}
+      globalThis.zoneUI.registerZones()
+      const ready=pending.get('ready')
+      if(!ready)throw Error('Missing Zone Setup registration')
+      pending.delete('ready')
+      ready()
+      const expected=globalThis.game.user.isGM ? [['mutts','zoneSetup',true]] : []
+      if(JSON.stringify(menus)!==JSON.stringify(expected))throw Error('Invalid Zone Setup settings menu')
+    }
+  })
+}
+
 test('End of Turn stays centered and the carousel pin scales opposite Initiative', async t => {
   const browser = await chromium.launch({ executablePath: process.env.MUTTS_CHROMIUM_PATH })
   t.after(() => browser.close())
@@ -54,6 +76,7 @@ test('Carolingian portraits leave Initiative clickable before combat and after c
     entry: fileURLToPath(new URL('../../src/zone-controls.js', import.meta.url)), name: 'zoneUI', formats: ['iife']
   } } })
   await page.addScriptTag({ content: assets[0].output[0].code })
+  await installZoneHooks(page)
   await page.evaluate(() => {
     const token = { uuid:'Token.one', actor: { type: 'character', isOwner: true }, flags: { mutts: { zone: 2 } } }
     const combatants = new Map([['one', { token }]])
@@ -63,7 +86,7 @@ test('Carolingian portraits leave Initiative clickable before combat and after c
       if (name === 'ready') callback()
       if (name === 'updateCombat') globalThis.refreshCombat = callback
     } }
-    globalThis.zoneUI.registerZones()
+    globalThis.startZones()
   })
   const pin = page.locator('#combat-popout .mz-pin')
   await page.locator('#combat-popout button.roll').click({ trial: true, timeout: 3000 })
@@ -173,6 +196,7 @@ test('Paid Move refreshes both open controls after leaving, returning and losing
   const assets=await build({configFile:false,logLevel:'silent',build:{write:false,lib:{
     entry:fileURLToPath(new URL('../../src/zone-controls.js',import.meta.url)),name:'zoneUI',formats:['iife']}}})
   await page.addScriptTag({content:assets[0].output[0].code})
+  await installZoneHooks(page)
   await page.evaluate(data=>{
     const {document}=globalThis
     const hooks={}
@@ -185,7 +209,7 @@ test('Paid Move refreshes both open controls after leaving, returning and losing
     const member={actor,token,id:'one'}
     const combat={id:'fight',round:2,started:true,combatant:member,combatants:[member]}
     globalThis.game={user:{isGM:true},combat,messages:new Map([['step',message]])}
-    globalThis.zoneUI.registerZones()
+    globalThis.startZones()
     for(const tag of ['div','dialog']){
       const panel=document.createElement(tag)
       panel.innerHTML='<div class="message-content"></div>'
@@ -219,6 +243,7 @@ test('Token HUD leaves Summons on sheets and allows pointer clicks only on edita
       <div class="col right"><button data-action="combat"></button></div></form></body>`)
     await page.addStyleTag({path:fileURLToPath(new URL('../../public/mutts.css',import.meta.url))})
     await page.addScriptTag({content:assets[0].output[0].code})
+    await installZoneHooks(page)
     await page.evaluate(()=>{
       const scene={id:'map',tokens:[],regions:[]}
       const token={parent:scene,id:'owner',actor:{type:'character',isOwner:true},flags:{mutts:{zone:2}}}
@@ -226,7 +251,7 @@ test('Token HUD leaves Summons on sheets and allows pointer clicks only on edita
       globalThis.canvas={tokens:{hud},scene}
       globalThis.game={user:{isGM:false},messages:[]}
       globalThis.Hooks={on(name,fn){if(name==='renderTokenHUD')globalThis.refreshHUD=()=>fn(hud)}}
-      globalThis.zoneUI.registerZones()
+      globalThis.startZones()
       globalThis.refreshHUD()
     })
     const pin=page.locator('#token-hud .mutts-zone')
@@ -271,6 +296,7 @@ test('Detached Stationary Summon retains its last Zone across a gap and offers o
     entry:fileURLToPath(new URL('../../src/zone-controls.js',import.meta.url)),name:'zoneUI',formats:['iife']
   }}})
   await page.addScriptTag({content:assets[0].output[0].code})
+  await installZoneHooks(page)
   const actual=await page.evaluate(({root,item,id})=>{
     const prior={zone:2,children:{[id]:1}}
     const actor={...root,uuid:'Actor.a',documentName:'Actor',isOwner:true,
@@ -290,7 +316,7 @@ test('Detached Stationary Summon retains its last Zone across a gap and offers o
     globalThis.canvas={scene}
     globalThis.fromUuidSync=()=>child
     globalThis.Hooks={on(name,fn){if(name==='updateActor')globalThis.placement=z=>{prior.children[id]=z;fn()}}}
-    globalThis.zoneUI.registerZones()
+    globalThis.startZones()
     globalThis.placement(1)
     const drag=x=>globalThis.zoneUI.handleDrag(token,{x,y:0})!==false
     const gap=drag(200)

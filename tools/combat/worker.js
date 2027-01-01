@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers'
 import { applyCommand, encounterStarted, membership, publicView } from '../../apps/companion/src/shared/model.ts'
 
 import { differences, encounterParts } from '../../apps/companion/src/shared/parts.ts'
-import { EncounterStorage, privatePart } from './storage.js'
+import { EncounterStorage, privatePart, stageEncounter } from './storage.js'
 
 const maxBytes = 5 * 1024 * 1024
 const lifetime = 7 * 24 * 60 * 60 * 1000
@@ -98,10 +98,7 @@ export class CombatRoom extends DurableObject {
     if (!previous || previous.instance !== instance) return reject('This encounter is no longer active.', 404)
     if (method === 'GET') return expected === previous.revision ? new Response(null, {status:204}) : Response.json(publicView(previous, key))
     if (expected !== previous.revision) return reject('The encounter changed. Review the current state and try again.', 409)
-    // Commands replace play state and mutate actor metadata, ownership, numbering and target selections.
-    // Stage those changes independently so a rejected command cannot leak into the next request.
-    const room = {...previous, departed:structuredClone(previous.departed), owners:{...previous.owners}, numbers:{...previous.numbers},
-      actors:previous.actors.map(a => ({...a, targets:{...a.targets}}))}
+    const room = stageEncounter(previous)
     let changes
     const membershipChanged = command?.type === 'add' || command?.type === 'remove'
     try {

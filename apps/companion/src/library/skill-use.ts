@@ -173,12 +173,16 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
   if(!use.table && removal?.pending?.length===0 && !removal.delay)use=removalReceipt(use,'',true,removal.targets.length?'No conditions selected':'Handled at Table')
   let spent=spendPlan(play,owner,plan)
   if(roll){
-    const r=evaluateRoll(roll.entry,roll.base,state,skill,roll.ignored)
+    const r=evaluateRoll(roll.entry,roll.base,state,skill,roll.ignored,plan)
     const {raw,die,degrees,choice}=r
     if((r.crit&&!choice)||(payment==='critical')!==(choice==='No Effort'&&payment!=='deployment'))throw new Error('Review the Critical outcome and payment.')
     const extra=choice==='Overextended Effort'
-    if(extra)use.paymentReceipt+=' · Overextended Effort −1 AP'
-    if(extra && !outsideCombat)spent=editEntity(spent,plan.poolId,s=>({...s,ap:Math.max(0,(s.ap??0)-1)}))
+    if(extra){
+      const balance=entityPlay(spent,plan.poolId).ap??0
+      if(outsideCombat || balance<1)throw new Error('Review the Critical outcome and payment.')
+      spent=editEntity(spent,plan.poolId,s=>({...s,ap:balance-1}))
+      use.paymentReceipt+=' · Overextended Effort −1 AP'
+    }
     const nextMode=choice==='Flair'?'Advantage':choice==='Fail Miserably'?'Disadvantage':undefined
     // No pending use, trigger or delayed outcome Flaw for an immediate table task.
     if(outside && !combat?.delay)return recordRoll(spent,roll.sheet,r,skill,owner,nextMode).play
@@ -201,7 +205,7 @@ export function paySkill(play: PlayState, skill: Skill, owner: IndependentSkill 
 export function paymentOptions(skill:Skill,play:PlayState,owner:IndependentSkill|undefined,method:string,preferred:string,tracked:boolean,inCombat=tracked || skill.function!=='Expertise') {
   const pools=paymentPools(owner)
   if(!inCombat){
-    const payment=method==='critical'?'critical':'ap'
+    const payment='ap'
     const pool=pools.includes(preferred)?preferred:pools[0]??''
     return {methods:[payment],payment,pool,plan:skillCostPlan(skill,play,owner,payment,pool,false,undefined,true),pools:[]}
   }

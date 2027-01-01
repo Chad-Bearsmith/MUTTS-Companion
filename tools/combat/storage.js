@@ -26,6 +26,18 @@ export function privatePart({ gmKey, owners, numbers, instance, hostCharacters, 
   }
 }
 
+// Stage every mutable turn review, including GM choices and grant receipts.
+// Sheet and play changes replace their records, so large portraits can stay shared.
+export function stageEncounter(previous) {
+  return {
+    ...previous, ...(previous.departed && {departed: structuredClone(previous.departed)}),
+    owners: {...previous.owners}, numbers: {...previous.numbers},
+    actors: previous.actors.map(a => ({
+      ...a, targets: {...a.targets}, ...(a.review && {review: structuredClone(a.review)}),
+    })),
+  }
+}
+
 export class EncounterStorage {
   constructor(storage) {
     this.storage = storage

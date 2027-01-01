@@ -517,6 +517,40 @@ test('Deployment · place the missing portrait in its Region, reuse existing tok
   assert.equal(token.flags.mutts.zone,2)
   assert.equal(token.x,200)
   assert.equal((await deploymentTokens(member,1,{[entry.id]:1,[id]:null})).length,1)
+  // Only two squares in Zone 1. A departing Summon leaves its square free.
+  scene.dimensions.sceneRect.bottom=100
+  for(const removed of [true,false]){
+    existing.flags.mutts.removed=existing.hidden=removed
+    const [depart,arrive]=await deploymentTokens(member,1,{[entry.id]:null,[id]:1})
+    assert.equal(depart.updates[1]['flags.mutts.removed'],true)
+    assert.equal(arrive.data[0].x,100)
+  }
+  scene.tokens.push({id:'hidden',parent:scene,x:100,y:0,width:1,height:1,hidden:true})
+  await assert.rejects(deploymentTokens(member,1,{[entry.id]:null,[id]:1}),/No open position/)
+  scene.tokens.pop()
+  // Swap occupied squares between Zones, even with a larger Independent.
+  scene.regions[0].testPoint=p=>p.x<=100
+  scene.regions[1].testPoint=p=>p.x>100
+  existing.x=0
+  for(const width of [1,2]){
+    existing.width=width
+    member.token.x=width*100
+    scene.dimensions.sceneRect.right=member.token.x+100
+    const [swap]=await deploymentTokens(member,1,{[entry.id]:2,[id]:null})
+    assert.deepEqual(swap.updates.map(m=>m.x),[0,100])
+  }
+  scene.dimensions.sceneRect.right=400
+  // Three occupied destinations, with priority for the two-square token.
+  for(let i=0;i<2;i++){
+    actor.items.reverse()
+    const [swap,add]=await deploymentTokens(member,1,{[entry.id]:2,[id]:2})
+    assert.deepEqual(swap.updates.map(m=>m.x),[0,100])
+    assert.equal(add.data[0].x,300)
+  }
+  member.token.x=0
+  existing.x=100
+  existing.width=1
+  scene.dimensions.sceneRect.bottom=200
   scene.regions=[]
   const [,free]=await deploymentTokens(member,1,{[entry.id]:1,[id]:1})
   assert.equal(free.data[0].y,100)
@@ -538,6 +572,14 @@ test('Deployment · the active GM checks the requesting player and scene before 
   await assert.rejects(handleDeployment({...input,scene:'other'},{user}),/ownership/)
   await assert.rejects(handleDeployment(input,{user:{...user,active:false}}),/ownership/)
   await assert.rejects(handleDeployment({...input,round:1},{user}),/ownership/)
+  globalThis.game.combats.get=id=>id===combat.id?combat:undefined
+  globalThis.game.combat=undefined
+  globalThis.canvas.scene={id:'other'}
+  // Already placed on the Player's Scene. The GM still reaches the duplicate check.
+  await assert.rejects(handleDeployment(input,{user}),/Deployment has changed/)
+  await assert.rejects(handleDeployment({...input,combat:'other'},{user}),/ownership/)
+  combat.active=false
+  await assert.rejects(handleDeployment(input,{user}),/ownership/)
 })
 
 test('MUTTS world settings · one plain-text line per Reaction mode, then the mandatory rule',async()=>{

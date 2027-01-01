@@ -1,8 +1,10 @@
 # MUTTS for Foundry VTT
 
-## Independent deployment and settings in 0.15.284
+## Deployment and Critical choices in 0.15.285
 
-Confirm Deployment to place the owner's Independents. Foundry reuses linked tokens and creates missing ones with the Independent's portrait. Players who need the GM to create tokens should have the same active Scene open as the GM. A Detached Independent follows your Zone choice until you pick a separate Zone. Summons marked as removed stay off the map.
+Confirm Deployment to place the owner's Independents. Foundry reuses linked tokens and creates missing ones with the Independent's portrait. Keep the combat Scene open when confirming your deployment. An active GM can handle the request while viewing another map. A removed or relocating token frees its old space for the rest of the deployment. Other hidden tokens still occupy space. A Detached Independent follows your Zone choice until you pick a separate Zone. Summons marked as removed stay off the map.
+
+Group, Assisting and other out-of-combat rolls omit No Effort and Overextended Effort. Overextended Effort requires 1 AP left after payment. No Effort can still save a Free use.
 
 Unsummoning preserves an Autonomous Independent's unspent AP within this combat. The Summon preview separates retained AP from a new grant. The owner's End of Turn applies the threshold even when the Independent is absent.
 

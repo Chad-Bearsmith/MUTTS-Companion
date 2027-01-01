@@ -26,6 +26,7 @@ export function evaluateRoll(
   state: EntityPlay,
   target: RollTarget,
   ignored: string[] = [],
+  cost?: {canWaive:boolean; canLose:boolean},
 ) {
   const { raw, mode: selected, choice = '' } = entry
   const universal = typeof target === 'string'
@@ -59,7 +60,8 @@ export function evaluateRoll(
     validD100(raw) && Number.isSafeInteger(base) && modes.includes(selected) && Number.isSafeInteger((base ?? 0) - die)
   const crit = valid && critical,
     ok = deg >= 0
-  const options = ok ? successes : failures
+  const options = (ok ? successes : failures).filter(option =>
+    !cost || (option !== 'No Effort' || cost.canWaive) && (option !== 'Overextended Effort' || cost.canLose))
   const accepted = crit && options.includes(choice) ? choice : ''
   const degrees = deg * (accepted.startsWith('Double') ? 2 : 1)
   const sources = [
